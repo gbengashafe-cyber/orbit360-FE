@@ -3,9 +3,11 @@
  * The restyled shadcn primitives (Button, Input, Select, DropdownMenu, Dialog, Sheet, Popover, Calendar, Table,
  * Tabs, Tooltip, Badge, Card) stay in '@/components/ui'; toasts use `toast` from 'sonner'.
  */
+export { BackButton } from './BackButton';
 export { ConfirmDialog } from './ConfirmDialog';
 export { DataPanel, TablePagination } from './DataPanel';
 export { EmptyState } from './EmptyState';
+export { FileField } from './FileField';
 export { FormField, FormSection } from './FormSection';
 export { PageHeader } from './PageHeader';
 export { RowActions } from './RowActions';

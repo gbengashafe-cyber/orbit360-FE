@@ -2,8 +2,8 @@ import { APIWithoutAuth } from '@/api/apiClient';
 import { ApiRoutes } from '@/api/apiRoutes';
 import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/system';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
@@ -71,40 +71,33 @@ export const LoginPage = () => {
           <form className="w-[75%] mx-auto block" onSubmit={handleSubmit}>
             <div className="grid gap-y-4 text-center">
               <h2 className="text-2xl my-2 text-slate-900 tracking-tight">Sign in</h2>
-              {/* Email field */}
-              <div className="relative">
-                <Label className="absolute -top-2.5 left-3 text-xs text-slate-500 bg-white px-1 font-medium z-10">
-                  Email address
-                </Label>
-                <Input
-                  type="email"
-                  id="email"
-                  className="w-full px-3.5 py-6 border border-slate-200 rounded-xl text-sm outline-none focus:border-blue-400 transition-colors bg-white"
-                />
-              </div>
+              {/* Both fields use the shared FormField + Input: label above, same height, border and focus ring. */}
+              <FormField label="Email address" htmlFor="email" className="text-left">
+                <Input type="email" id="email" autoComplete="email" placeholder="you@company.com" className="h-11" />
+              </FormField>
 
-              {/* Password field */}
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Password"
-                  className="w-full px-3.5 py-6 pr-11 border border-slate-200 rounded-xl text-sm outline-none focus:border-blue-400 transition-colors bg-white placeholder:text-slate-400"
-                />
-                <button
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
+              <FormField label="Password" htmlFor="password" className="text-left">
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    className="h-11 pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </FormField>
 
               {/* Login button */}
-              <Button
-                disabled={loading}
-                className="w-full py-6 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold tracking-wide"
-              >
+              <Button type="submit" disabled={loading} className="h-11 w-full font-semibold">
                 {loading ? 'Logging In...' : 'Log In'}
               </Button>
             </div>

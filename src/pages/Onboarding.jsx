@@ -4,17 +4,15 @@ import { useGlobalContext } from '@/state/context';
 import { useDebounce } from '@/api/apiClient';
 import { showToast } from '@/utils/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { PageHeader } from '@/components/system';
+import Combobox from '@/components/shared/combobox';
+import { FileField, FormField, PageHeader } from '@/components/system';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Upload, Loader2, FileText, CheckCircle2, Circle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Upload, Loader2, FileText, CheckCircle2, Circle, Trash2 } from 'lucide-react';
+
+const employeeName = (emp) => `${emp.firstName || emp.first_name || ''} ${emp.lastName || emp.last_name || ''}`.trim();
 
 const DOCUMENT_TYPES = [
   'Offer Letter',
@@ -39,24 +37,42 @@ export default function Onboarding() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [docToDelete, setDocToDelete] = useState(null);
   const [accessDenied, setAccessDenied] = useState(false);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
 
   const debouncedQuery = useDebounce(query, 600);
 
+  const { currentUser, isLoadingUser } = useGlobalContext();
+  // Mirrors the backend: every onboarding endpoint requires MANAGE_ONBOARDING.
+  const canManageOnboarding = (currentUser?.permissions ?? []).some(
+    (permission) => permission?.toString().toUpperCase() === 'MANAGE_ONBOARDING',
+  );
+
   useEffect(() => {
+    if (isLoadingUser) return;
+    if (!canManageOnboarding) {
+      setAccessDenied(true);
+      setLoading(false);
+      return;
+    }
     loadData();
-  }, []);
+    // loadData is redefined each render; run once the user's permissions are known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingUser, canManageOnboarding]);
+
+  // With no search text, the dropdown lists the loaded employees. This must re-run when the employee list
+  // arrives; previously it only ran once on mount (before loading finished), so the dropdown stayed empty.
+  useEffect(() => {
+    if (debouncedQuery.length === 0) {
+      setSearchResults(employees);
+      setSearchLoading(false);
+    }
+  }, [debouncedQuery, employees]);
 
   useEffect(() => {
     const searchEmployees = async () => {
-      if (debouncedQuery.length === 0) {
-        setSearchResults(employees);
-        setSearchLoading(false);
-        return;
-      }
+      if (debouncedQuery.length === 0) return;
 
       setSearchLoading(true);
       try {
@@ -80,7 +96,6 @@ export default function Onboarding() {
     searchEmployees();
   }, [debouncedQuery]);
 
-  const { currentUser } = useGlobalContext();
 
   const loadData = async () => {
     setLoading(true);
@@ -164,6 +179,10 @@ export default function Onboarding() {
     }
   };
 
+  const selectedEmployee =
+    employees.find((emp) => String(emp.id) === selectedEmployeeId) ??
+    searchResults.find((emp) => String(emp.id) === selectedEmployeeId);
+
   const selectedEmployeeDocs = onboardingDocs.filter(
     (doc) => String(doc.employeeId || doc.employee_id) === String(selectedEmployeeId),
   );
@@ -222,7 +241,7 @@ export default function Onboarding() {
                 </div>
                 <div>
                   <h2 className="text-2xl font-bold text-red-900">Access Denied</h2>
-                  <p className="text-red-700 mt-2">Only HR personnel can access the Employee Onboarding module.</p>
+                  <p className="text-red-700 mt-2">Your account doesn&apos;t have access to employee onboarding.</p>
                   <p className="text-red-600 text-sm mt-2">
                     If you believe you should have access, please contact your HR administrator.
                   </p>
@@ -245,79 +264,32 @@ export default function Onboarding() {
             <CardTitle>Select Employee to Onboard</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2 flex flex-col">
-              <Label htmlFor="employee-search">Employee</Label>
-              <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="employee-search"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full md:w-1/2 justify-between font-normal border-slate-200"
-                  >
-                    {selectedEmployeeId
-                      ? employees.find((emp) => String(emp.id) === selectedEmployeeId)
-                        ? `${employees.find((emp) => String(emp.id) === selectedEmployeeId).firstName || employees.find((emp) => String(emp.id) === selectedEmployeeId).first_name} ${employees.find((emp) => String(emp.id) === selectedEmployeeId).lastName || employees.find((emp) => String(emp.id) === selectedEmployeeId).last_name}`.toUpperCase()
-                        : 'Select an employee...'
-                      : 'Select an employee...'}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                  <Command shouldFilter={false}>
-                    <CommandInput placeholder="Search by name, email..." value={query} onValueChange={setQuery} />
-                    <CommandList className="max-h-[300px] overflow-y-auto">
-                      {searchLoading ? (
-                        <div className="flex items-center justify-center py-6">
-                          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                          <span className="ml-2 text-sm text-muted-foreground">Searching...</span>
-                        </div>
-                      ) : (
-                        <>
-                          {searchResults?.length === 0 && query.length > 0 ? (
-                            <CommandEmpty>No employee found.</CommandEmpty>
-                          ) : searchResults?.length === 0 ? (
-                            <div className="py-6 text-center text-sm text-muted-foreground">Start typing to search...</div>
-                          ) : (
-                            <CommandGroup>
-                              {searchResults?.map((emp) => (
-                                <CommandItem
-                                  key={emp.id}
-                                  value={String(emp.id)}
-                                  onSelect={() => {
-                                    setSelectedEmployeeId(String(emp.id));
-                                    setOpen(false);
-                                    setQuery('');
-                                  }}
-                                  className="flex flex-col items-start py-2"
-                                >
-                                  <div className="flex items-center w-full">
-                                    <Check
-                                      className={cn(
-                                        'mr-2 h-4 w-4',
-                                        String(selectedEmployeeId) === String(emp.id) ? 'opacity-100' : 'opacity-0',
-                                      )}
-                                    />
-                                    <span className="font-medium">
-                                      {(emp.firstName || emp.first_name) + ' ' + (emp.lastName || emp.last_name)}
-                                    </span>
-                                  </div>
-                                  <span className="text-xs text-muted-foreground ml-6">
-                                    {emp.jobRole?.title || emp.job_role?.title || 'N/A'} •{' '}
-                                    {emp.department?.name || emp.department?.name || 'N/A'}
-                                  </span>
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          )}
-                        </>
-                      )}
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </div>
+            <FormField label="Employee" htmlFor="employee-search" className="md:w-1/2">
+              <Combobox
+                id="employee-search"
+                value={selectedEmployeeId}
+                // Keep the selected employee available even when the current search doesn't include them.
+                items={
+                  selectedEmployee && !searchResults.some((emp) => String(emp.id) === selectedEmployeeId)
+                    ? [selectedEmployee, ...searchResults]
+                    : searchResults
+                }
+                getValue={(emp) => String(emp.id)}
+                getLabel={employeeName}
+                getDescription={(emp) =>
+                  `${emp.jobRole?.title || emp.job_role?.title || 'N/A'} • ${emp.department?.name || 'N/A'}`
+                }
+                placeholder="Select an employee"
+                searchPlaceholder="Search by name or email"
+                emptyText="No employee found."
+                isLoading={searchLoading}
+                onSearchChange={setQuery}
+                onSelect={(emp) => {
+                  setSelectedEmployeeId(String(emp.id));
+                  setQuery('');
+                }}
+              />
+            </FormField>
           </CardContent>
         </Card>
 
@@ -328,15 +300,14 @@ export default function Onboarding() {
                 <CardHeader>
                   <CardTitle>Upload Document</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <Label htmlFor="documentType">Document Type</Label>
+                <CardContent className="flex flex-col gap-4">
+                  <FormField label="Document type" htmlFor="documentType">
                     <Select
                       onValueChange={(value) => setUploadForm({ ...uploadForm, documentType: value })}
                       value={uploadForm.documentType}
                     >
                       <SelectTrigger id="documentType">
-                        <SelectValue placeholder="Select document type..." />
+                        <SelectValue placeholder="Select document type" />
                       </SelectTrigger>
                       <SelectContent>
                         {DOCUMENT_TYPES.map((type) => (
@@ -346,15 +317,14 @@ export default function Onboarding() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="fileUpload">Select File</Label>
-                    <Input
+                  </FormField>
+                  <FormField label="File" htmlFor="fileUpload">
+                    <FileField
                       id="fileUpload"
-                      type="file"
-                      onChange={(e) => setUploadForm({ ...uploadForm, file: e.target.files[0] })}
+                      file={uploadForm.file}
+                      onChange={(file) => setUploadForm({ ...uploadForm, file })}
                     />
-                  </div>
+                  </FormField>
                   <Button onClick={handleUpload} disabled={isUploading} className="w-full">
                     {isUploading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
                     Upload Document

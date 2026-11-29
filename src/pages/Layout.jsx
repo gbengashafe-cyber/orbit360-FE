@@ -8,7 +8,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -18,12 +17,11 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { NotificationCenterProvider, useNotificationCenter } from '@/context/NotificationCenterContext';
+import { NotificationCenterProvider } from '@/context/NotificationCenterContext';
 import { GlobalContextProvider, useGlobalContext } from '@/state/context';
 import { createPageUrl } from '@/utils';
 import {
   Banknote,
-  Bell,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
@@ -43,6 +41,7 @@ import {
   UserRoundX,
   Users,
   Users2,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
@@ -51,91 +50,176 @@ import EmployeeGate from '../components/EmployeeGate';
 import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 import logo from '../ORBIT360_logo_white.png';
 
-const authorizationItem = { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList, requiresSupervisor: true };
+/*
+ * Navigation hierarchy (see docs/NAVIGATION-RESTRUCTURE.md and DESIGN.md §10).
+ * - Dashboard is always the first item of each workspace.
+ * - Section `heading`s are non-interactive labels; a heading is hidden when none of its items are visible.
+ * - Visibility only reads existing flags (isHR, isSupervisor, isAdmin, permissions, employee record). It never grants access.
+ */
 
-const movementItem = { title: 'Staff Movement', url: '/staff-movement', icon: Users2 };
-const hrNav = [
-  movementItem,
-  { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
-  authorizationItem,
-  { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
-  { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
-  { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
-  { title: 'Cooperative & Loans', url: createPageUrl('Cooperative'), icon: HandCoins },
-  { title: 'Training Requests Review', url: createPageUrl('training-request-reviews'), icon: NotebookPen },
-  { title: 'Recruitment', url: createPageUrl('Recruitment'), icon: UserCheck },
-  { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
-  { title: 'Onboarding', url: createPageUrl('Onboarding'), icon: ClipboardList },
-  { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
-  { title: 'Exit Review', url: '/ExitApprovals', icon: UserRoundX },
-  { title: 'Documents', url: createPageUrl('DocumentManagement'), icon: FolderArchive },
-  { title: 'Staff Complaints', url: createPageUrl('complaint-management'), icon: MessageSquareWarning, permissions: ['MANAGE_COMPLAINTS', 'APPROVE_COMPLAINTS'] },
+// Supervisor-initiated Staff Movement is not built yet: /staff-movement still presents the employee self-initiation flow
+// to non-HR users. Keep the Team management entry off until the revised workflow ships.
+const SUPERVISOR_STAFF_MOVEMENT_READY = false;
+
+const NAV = {
+  // Employee portal
+  dashboard: { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
+  authorization: {
+    title: 'Authorization Center',
+    url: createPageUrl('authorization-center'),
+    icon: ClipboardList,
+    requiresSupervisor: true,
+  },
+  teamStaffMovement: {
+    title: 'Staff Movement',
+    url: '/staff-movement',
+    icon: Users2,
+    requiresEmployeeRecord: true,
+    enabled: SUPERVISOR_STAFF_MOVEMENT_READY,
+  },
+  leave: { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
+  loans: { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
+  myPayslips: { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
+  training: { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
+  documentHub: { title: 'Document Hub', url: createPageUrl('CompanyDocuments'), icon: FileBox },
+  complaints: { title: 'Staff Complaints', url: createPageUrl('staff-complaints'), icon: MessageSquareWarning },
+  exit: { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
+
+  // HR resources
+  hrDashboard: { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
+  employees: { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
+  recruitment: { title: 'Recruitment', url: createPageUrl('Recruitment'), icon: UserCheck },
+  recruitmentApprovals: { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
+  // The onboarding API requires MANAGE_ONBOARDING, so the item is hidden for users without it.
+  onboarding: { title: 'Onboarding', url: createPageUrl('Onboarding'), icon: ClipboardList, permissions: ['MANAGE_ONBOARDING'] },
+  staffMovement: { title: 'Staff Movement', url: '/staff-movement', icon: Users2, requiresEmployeeRecord: true },
+  exitReview: { title: 'Exit Review', url: '/ExitApprovals', icon: UserRoundX },
+  leaveApprovals: { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
+  payrolls: { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
+  payslips: { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
+  cooperative: { title: 'Cooperative & Loans', url: createPageUrl('Cooperative'), icon: HandCoins },
+  trainingReview: { title: 'Training Requests Review', url: createPageUrl('training-request-reviews'), icon: NotebookPen },
+  hrDocuments: { title: 'Documents', url: createPageUrl('DocumentManagement'), icon: FolderArchive },
+  complaintManagement: {
+    title: 'Staff Complaints',
+    url: createPageUrl('complaint-management'),
+    icon: MessageSquareWarning,
+    permissions: ['MANAGE_COMPLAINTS', 'APPROVE_COMPLAINTS'],
+  },
+
+  // Administration
+  userManagement: { title: 'User Management', url: createPageUrl('UserManagement'), icon: Users },
+  installApp: { title: 'Install App', url: createPageUrl('InstallApp'), icon: Download },
+};
+
+const SELF_SERVICE_ITEMS = [NAV.leave, NAV.loans, NAV.myPayslips, NAV.training, NAV.documentHub, NAV.complaints, NAV.exit];
+
+// Employee workspace. Supervisors get headings; ordinary employees get a flat list (headings hide when Team management is empty).
+const employeeSections = ({ includeAuthorization }) => [
+  // Notification history is an inner page, opened from the top-bar bell ("View all"), not a sidebar item.
+  { key: 'home', items: [NAV.dashboard] },
+  {
+    key: 'team',
+    heading: 'Team management',
+    items: [...(includeAuthorization ? [NAV.authorization] : []), NAV.teamStaffMovement],
+  },
+  { key: 'self', heading: 'Self service', items: SELF_SERVICE_ITEMS },
 ];
 
-const employeePortalNav = [
-  { ...movementItem, employeeMovement: true },
-  { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
-  authorizationItem,
-  { title: 'Notification Hub', url: '/notifications', icon: Bell, notificationHub: true },
-  { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
-  { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
-  { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
-  { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
-  { title: 'Document Hub', url: createPageUrl('CompanyDocuments'), icon: FileBox },
-  { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
-  { title: 'Staff Complaints', url: createPageUrl('staff-complaints'), icon: MessageSquareWarning },
+// KPI Management, Performance, Appraisals and Disciplinary Action have no routes yet, so their headings are not rendered.
+const HR_SECTIONS = [
+  { key: 'hr-home', items: [NAV.hrDashboard] },
+  {
+    key: 'workforce',
+    heading: 'Workforce management',
+    items: [NAV.employees, NAV.recruitment, NAV.recruitmentApprovals, NAV.onboarding, NAV.staffMovement, NAV.exitReview],
+  },
+  {
+    key: 'operations',
+    heading: 'HR operations',
+    items: [NAV.leaveApprovals, NAV.payrolls, NAV.payslips, NAV.cooperative, NAV.trainingReview, NAV.hrDocuments],
+  },
+  { key: 'relations', heading: 'Employee relations', items: [NAV.complaintManagement] },
 ];
 
-const adminNav = [
-  { title: 'User Management', url: createPageUrl('UserManagement'), icon: Users },
-  { title: 'Install App', url: createPageUrl('InstallApp'), icon: Download },
-];
+const AUTHORIZATION_SECTIONS = [{ key: 'authorization', items: [NAV.authorization] }];
+const ADMIN_SECTIONS = [{ key: 'admin', items: [NAV.userManagement, NAV.installApp] }];
 
 const hasAnyPermission = (user, permissions) => {
   const userPermissions = (user?.permissions ?? []).map((permission) => permission?.toString().toUpperCase());
   return permissions.some((permission) => userPermissions.includes(permission));
 };
 
+// Matches "HR Manager", "Human Resource Manager" and "Human Resources Manager" (e.g. "Chief Human Resource Manager").
 const isHRManager = (user) => {
   const roleTitle = user?.employeeData?.jobRole?.title ?? user?.employeeData?.jobRole?.name ?? '';
-  return /HUMAN RESOURCES MANAGER|HR MANAGER/i.test(roleTitle);
+  return /HUMAN RESOURCES? MANAGER|HR MANAGER/i.test(roleTitle);
 };
 
 const isVisible = (item, user) => {
-  if ((item.url === movementItem.url && !user?.employeeData?.id) || (item.employeeMovement && user?.isHR)) return false;
+  if (item.enabled === false) return false;
+  if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
   if (item.permissions && !hasAnyPermission(user, item.permissions)) return false;
   if (item.requiresSupervisor && !user?.isSupervisor) return false;
   return true;
 };
 
+const visibleSections = (sections, user) =>
+  sections
+    .map((section) => ({ ...section, items: section.items.filter((item) => isVisible(item, user)) }))
+    .filter((section) => section.items.length > 0);
+
+const flattenItems = (sections) => sections.flatMap((section) => section.items);
+
+const isActivePath = (pathname, url) => {
+  const current = pathname.toLowerCase().replace(/\/$/, '');
+  const target = url.toLowerCase();
+  return current === target || current.startsWith(`${target}/`);
+};
+
 const LayoutContent = ({ children }) => {
   const location = useLocation();
   const [isHrNavOpen, setHrNavOpen] = useState(true);
+  const [isAuthorizationNavOpen, setAuthorizationNavOpen] = useState(false);
   const [isEmployeePortalNavOpen, setEmployeePortalNavOpen] = useState(false);
   const [isAdminNavOpen, setIsAdminNavOpen] = useState(false);
   const initializedNavigation = useRef(false);
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
-  const { setOpenMobile, state, toggleSidebar } = useSidebar();
-  const { unread } = useNotificationCenter();
+  const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
   const userIsHR = Boolean(currentUser?.isHR);
   const userIsHRManager = userIsHR && isHRManager(currentUser);
+  const showAuthorizationGroup = userIsHRManager && Boolean(currentUser?.isSupervisor);
 
-  useEffect(() => { setOpenMobile(false); }, [location.pathname, setOpenMobile]);
+  const hrSections = userIsHR ? visibleSections(HR_SECTIONS, currentUser) : [];
+  const authorizationSections = showAuthorizationGroup ? visibleSections(AUTHORIZATION_SECTIONS, currentUser) : [];
+  // HR Managers see the Authorization Center in its own group, so it is not repeated in their employee portal.
+  const portalSections = visibleSections(employeeSections({ includeAuthorization: !showAuthorizationGroup }), currentUser);
+  const adminSections = isAdmin ? visibleSections(ADMIN_SECTIONS, currentUser) : [];
+
+  const inGroup = (sections) => flattenItems(sections).some((item) => isActivePath(location.pathname, item.url));
 
   useEffect(() => {
-    if (isLoadingUser) return;
-    if (userIsHR && !initializedNavigation.current) {
-      setHrNavOpen(true);
-      setEmployeePortalNavOpen(false);
-      initializedNavigation.current = true;
-      return;
-    }
+    setOpenMobile(false);
+  }, [location.pathname, setOpenMobile]);
 
-    initializedNavigation.current = true;
-    setHrNavOpen(hrNav.some((item) => location.pathname === item.url));
-    setEmployeePortalNavOpen(employeePortalNav.some((item) => location.pathname === item.url));
-    setIsAdminNavOpen(adminNav.some((item) => location.pathname === item.url));
-  }, [isLoadingUser, location.pathname, userIsHR]);
+  // Defaults: HR resources expanded; Employee portal, Authorization and Administration collapsed.
+  // The group that contains the current page is opened (on refresh and navigation) so its active item stays visible.
+  // Exception: everyone lands on the employee dashboard after sign-in, so the landing page alone does not
+  // expand the Employee portal; the collapsed default wins there.
+  useEffect(() => {
+    if (isLoadingUser) return;
+    if (!initializedNavigation.current) {
+      initializedNavigation.current = true;
+      setHrNavOpen(true);
+    }
+    const onLandingPage = ['/', '/dashboard'].includes(location.pathname.toLowerCase().replace(/(.)\/$/, '$1'));
+    if (inGroup(hrSections)) setHrNavOpen(true);
+    if (inGroup(authorizationSections)) setAuthorizationNavOpen(true);
+    if (inGroup(portalSections) && !onLandingPage) setEmployeePortalNavOpen(true);
+    if (inGroup(adminSections)) setIsAdminNavOpen(true);
+    // Section arrays are rebuilt each render from currentUser; re-run only when the user or page changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingUser, location.pathname, currentUser?.id]);
 
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
 
@@ -148,42 +232,77 @@ const LayoutContent = ({ children }) => {
   };
 
   const NavItem = ({ item }) => {
-    const active = location.pathname === item.url;
+    const active = isActivePath(location.pathname, item.url);
     return (
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-9 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">
+        <SidebarMenuButton
+          asChild
+          isActive={active}
+          tooltip={item.title}
+          className="h-9 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+        >
           <Link to={item.url} onClick={() => setOpenMobile(false)} className="flex items-center gap-2.5">
             <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
             <span className="flex-1 truncate">{item.title}</span>
-            {item.notificationHub && unread.total > 0 ? <span className="rounded-sm bg-primary px-1.5 text-xs font-semibold leading-5 text-primary-foreground">{unread.total > 99 ? '99+' : unread.total}</span> : null}
           </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
   };
 
-  const NavigationItems = ({ items, excludeAuthorization = false }) => (
-    <SidebarMenu className="space-y-1">
-      {items.filter((item) => isVisible(item, currentUser) && (!excludeAuthorization || item.url !== authorizationItem.url)).map((item) => <NavItem key={item.title} item={item} />)}
-    </SidebarMenu>
-  );
+  // Renders sections in order. Headings are plain, non-interactive labels, subordinate to the items.
+  // They are shown only when the workspace has more than one headed section (so ordinary employees get a flat list).
+  const NavSections = ({ sections }) => {
+    const showHeadings = sections.filter((section) => section.heading).length > 1;
+    return (
+      <div className="space-y-1">
+        {sections.map((section) => {
+          const headingId = `nav-heading-${section.key}`;
+          const heading = showHeadings && section.heading;
+          return (
+            <div key={section.key} className={heading ? 'pt-3 first:pt-0' : undefined}>
+              {heading ? (
+                <p id={headingId} className="px-2.5 pb-1 text-caption font-medium uppercase tracking-wide text-muted-foreground">
+                  {section.heading}
+                </p>
+              ) : null}
+              <SidebarMenu className="space-y-1" aria-labelledby={heading ? headingId : undefined}>
+                {section.items.map((item) => (
+                  <NavItem key={`${section.key}-${item.title}`} item={item} />
+                ))}
+              </SidebarMenu>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
-  const NavGroup = ({ title, isOpen, onOpenChange, items, excludeAuthorization }) => (
+  const NavGroup = ({ title, isOpen, onOpenChange, sections }) => (
     <Collapsible open={isOpen} onOpenChange={onOpenChange} className="group/collapsible">
       <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-label font-semibold text-muted-foreground hover:bg-accent hover:text-foreground">
         {title}
         <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" strokeWidth={1.75} />
       </CollapsibleTrigger>
       <CollapsibleContent className="pt-1">
-        <NavigationItems items={items} excludeAuthorization={excludeAuthorization} />
+        <NavSections sections={sections} />
       </CollapsibleContent>
     </Collapsible>
   );
 
-  const employeeItems = employeePortalNav.filter((item) => isVisible(item, currentUser));
-  const compactHrItems = userIsHR ? hrNav.filter((item) => isVisible(item, currentUser)) : [];
-  const compactEmployeeItems = employeeItems.filter((item) => !compactHrItems.some((hrItem) => hrItem.url === item.url));
-  const compactAdminItems = adminNav.filter((item) => ![...compactHrItems, ...compactEmployeeItems].some((other) => other.url === item.url));
+  // Collapsed desktop sidebar: icons only, no headings, groups separated by separators, no duplicate destinations.
+  const compactGroups = (() => {
+    const seen = new Set();
+    return [authorizationSections, hrSections, portalSections, adminSections]
+      .map((sections) =>
+        flattenItems(sections).filter((item) => {
+          if (seen.has(item.url)) return false;
+          seen.add(item.url);
+          return true;
+        }),
+      )
+      .filter((items) => items.length > 0);
+  })();
   const isSidebarCollapsed = state === 'collapsed';
 
   return (
@@ -196,6 +315,17 @@ const LayoutContent = ({ children }) => {
           <div className="hidden w-8 overflow-hidden group-data-[collapsible=icon]:block" aria-label="Orbit 360">
             <img src={logo} alt="" className="h-auto w-24 max-w-none" />
           </div>
+          {isMobile ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setOpenMobile(false)}
+              className="ml-auto text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
+              aria-label="Close navigation menu"
+            >
+              <X />
+            </Button>
+          ) : null}
         </SidebarHeader>
 
         {isLoadingUser ? (
@@ -205,57 +335,74 @@ const LayoutContent = ({ children }) => {
         ) : (
           <SidebarContent className="overflow-x-hidden overflow-y-auto px-3 py-4 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
             {isSidebarCollapsed ? (
-              <>
-                {userIsHR && compactHrItems.length > 0 ? (
+              compactGroups.map((items, index) => (
+                <div key={index} className="shrink-0">
+                  {index > 0 ? <SidebarSeparator className="mx-0 my-2 w-full shrink-0" /> : null}
                   <SidebarGroup className="shrink-0 p-0">
-                    <SidebarGroupContent><NavigationItems items={compactHrItems} /></SidebarGroupContent>
+                    <SidebarGroupContent>
+                      <SidebarMenu className="space-y-1">
+                        {items.map((item) => (
+                          <NavItem key={item.url} item={item} />
+                        ))}
+                      </SidebarMenu>
+                    </SidebarGroupContent>
+                  </SidebarGroup>
+                </div>
+              ))
+            ) : userIsHR ? (
+              <>
+                {/* HR Managers: Authorization comes first, above HR resources. */}
+                {authorizationSections.length > 0 ? (
+                  <>
+                    <SidebarGroup className="p-0">
+                      <NavGroup
+                        title="Authorization"
+                        isOpen={isAuthorizationNavOpen}
+                        onOpenChange={setAuthorizationNavOpen}
+                        sections={authorizationSections}
+                      />
+                    </SidebarGroup>
+                    <SidebarSeparator className="my-3" />
+                  </>
+                ) : null}
+
+                {hrSections.length > 0 ? (
+                  <SidebarGroup className="p-0">
+                    <NavGroup title="HR resources" isOpen={isHrNavOpen} onOpenChange={setHrNavOpen} sections={hrSections} />
                   </SidebarGroup>
                 ) : null}
-                {userIsHR && compactHrItems.length > 0 && compactEmployeeItems.length > 0 ? <SidebarSeparator className="mx-0 my-2 w-full shrink-0" /> : null}
-                <SidebarGroup className="shrink-0 p-0">
-                  <SidebarGroupContent><NavigationItems items={compactEmployeeItems} /></SidebarGroupContent>
+
+                <SidebarSeparator className="my-3" />
+                <SidebarGroup className="p-0">
+                  <NavGroup
+                    title="Employee portal"
+                    isOpen={isEmployeePortalNavOpen}
+                    onOpenChange={setEmployeePortalNavOpen}
+                    sections={portalSections}
+                  />
                 </SidebarGroup>
-                {isAdmin && compactAdminItems.length > 0 ? (
+
+                {adminSections.length > 0 ? (
                   <>
-                    <SidebarSeparator className="mx-0 my-2 w-full shrink-0" />
-                    <SidebarGroup className="shrink-0 p-0"><SidebarGroupContent><NavigationItems items={compactAdminItems} /></SidebarGroupContent></SidebarGroup>
+                    <SidebarSeparator className="my-3" />
+                    <SidebarGroup className="p-0">
+                      <NavGroup
+                        title="Administration"
+                        isOpen={isAdminNavOpen}
+                        onOpenChange={setIsAdminNavOpen}
+                        sections={adminSections}
+                      />
+                    </SidebarGroup>
                   </>
                 ) : null}
               </>
             ) : (
-              <>
-                {userIsHR ? (
+              // Employees and supervisors: direct navigation, no portal dropdowns.
               <SidebarGroup className="p-0">
-                <NavGroup title="HR resources" isOpen={isHrNavOpen} onOpenChange={setHrNavOpen} items={hrNav} excludeAuthorization={userIsHRManager} />
+                <SidebarGroupContent>
+                  <NavSections sections={portalSections} />
+                </SidebarGroupContent>
               </SidebarGroup>
-                ) : null}
-
-                {userIsHRManager && currentUser?.isSupervisor ? (
-              <>
-                <SidebarSeparator className="my-3" />
-                <SidebarGroup className="p-0">
-                  <SidebarGroupLabel className="px-2.5 py-1.5 text-label font-semibold text-muted-foreground">Authorization</SidebarGroupLabel>
-                  <SidebarGroupContent><NavigationItems items={[authorizationItem]} /></SidebarGroupContent>
-                </SidebarGroup>
-              </>
-                ) : null}
-
-                {userIsHR ? <SidebarSeparator className="my-3" /> : null}
-                <SidebarGroup className="p-0">
-                  {userIsHR ? (
-                    <NavGroup title="Employee portal" isOpen={isEmployeePortalNavOpen} onOpenChange={setEmployeePortalNavOpen} items={employeePortalNav} excludeAuthorization={userIsHRManager} />
-                  ) : (
-                    <SidebarGroupContent><NavigationItems items={employeeItems} /></SidebarGroupContent>
-                  )}
-                </SidebarGroup>
-
-                {isAdmin ? (
-              <>
-                <SidebarSeparator className="my-3" />
-                <SidebarGroup className="p-0"><NavGroup title="Administration" isOpen={isAdminNavOpen} onOpenChange={setIsAdminNavOpen} items={adminNav} /></SidebarGroup>
-              </>
-                ) : null}
-              </>
             )}
           </SidebarContent>
         )}
@@ -263,9 +410,24 @@ const LayoutContent = ({ children }) => {
         {isLoadingUser ? null : (
           <SidebarFooter className="border-t border-sidebar-border p-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-primary"><UserCheck className="h-[18px] w-[18px]" strokeWidth={1.75} /></div>
-              <div className="min-w-0 flex-1"><p className="truncate text-label font-medium text-foreground">{currentUser?.firstName} {currentUser?.lastName}</p><p className="truncate text-caption text-muted-foreground">{currentUser?.email}</p></div>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground" onClick={handleLogout} aria-label="Log out"><LogOut /></Button>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-primary">
+                <UserCheck className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-label font-medium text-foreground">
+                  {currentUser?.firstName} {currentUser?.lastName}
+                </p>
+                <p className="truncate text-caption text-muted-foreground">{currentUser?.email}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={handleLogout}
+                aria-label="Log out"
+              >
+                <LogOut />
+              </Button>
             </div>
           </SidebarFooter>
         )}
@@ -273,11 +435,15 @@ const LayoutContent = ({ children }) => {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-white px-3 sm:px-5">
-          <Button variant="ghost" size="icon" onClick={toggleSidebar} className="md:hidden" aria-label="Open navigation menu"><Menu /></Button>
+          <Button variant="ghost" size="icon" onClick={toggleSidebar} className="md:hidden" aria-label="Open navigation menu">
+            <Menu />
+          </Button>
           <SidebarTrigger aria-label="Toggle navigation" className="hidden md:inline-flex" />
           <NotificationBell />
         </header>
-        <div className="min-h-0 flex-1 overflow-auto"><div className="min-h-full">{children}</div></div>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="min-h-full">{children}</div>
+        </div>
       </main>
     </div>
   );
@@ -290,7 +456,9 @@ export default function Layout({ children, currentPageName }) {
     <EmployeeGate>
       <GlobalContextProvider>
         <SidebarProvider style={{ '--sidebar-width': '18rem', '--sidebar-width-mobile': '20rem' }}>
-          <NotificationCenterProvider><LayoutContent>{children}</LayoutContent></NotificationCenterProvider>
+          <NotificationCenterProvider>
+            <LayoutContent>{children}</LayoutContent>
+          </NotificationCenterProvider>
         </SidebarProvider>
       </GlobalContextProvider>
     </EmployeeGate>

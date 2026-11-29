@@ -119,6 +119,17 @@ One family: **Inter** (self-hosted with the app so the installable app works off
 - Sizes: 36px default, 32px small. Text buttons have **no icons**.
 - Icon-only buttons are allowed for universal actions (refresh, close, more, previous/next) and always have an `aria-label` and tooltip.
 
+### Inner pages (`BackButton`)
+
+A page that isn't in the sidebar (opened from the bell, a link or a row) shows an icon-only `BackButton` to the left of its `PageHeader`. It returns to the previous in-app page; if the page was opened directly, it goes to its `fallback` route (default `/dashboard`). It always carries an `aria-label` and tooltip ("Go back"). Don't add a sidebar item for an inner page.
+
+```jsx
+<div className="flex items-start gap-2">
+  <BackButton fallback="/dashboard" />
+  <PageHeader className="flex-1" title="Notifications" description="…" actions={…} />
+</div>
+```
+
 ### Page header (`PageHeader`)
 
 Title (what the page is), one-line description (what you can do there), actions on the right. **No icon or coloured tile beside the title.**
@@ -134,6 +145,8 @@ Keep the page title, description and content hierarchy consistent across feature
 ### Forms
 
 Label above the field (13px/500), 36px inputs with gray-300 border and brand focus ring, hint or error text under the field (12px). Field errors are shown inline under the field, never in a toast.
+
+Wrap every field in `FormField` so labels and spacing match. Text inputs (`Input`), selects (`SelectTrigger`), searchable lookups (`Combobox` from `@/components/shared/combobox`) and file pickers (`FileField`) share the same 36px height, border, padding, muted placeholder and focus ring. Don't use the browser's native file control (`<Input type="file">`); use `FileField`, which shows a "Choose file" button and the selected file name.
 
 ### Select (single value from a list)
 
@@ -216,20 +229,35 @@ One set (`lucide-react`), 16px (18px in the sidebar), stroke 1.75.
 
 Step 2 implements the shared sidebar, top bar and mobile navigation drawer. The app shell uses the sidebar design tokens, 18px Lucide navigation icons, compact 36px navigation rows, and the standard active state (`brand-50` background with brand text). On desktop, collapsing the sidebar retains every permitted navigation destination as an icon with a hover label. It uses borders and separators for hierarchy; navigation surfaces do not use gradients or decorative shadows.
 
-### Role-based navigation
+### Navigation principles (permanent)
 
-| User type | Sidebar behaviour |
+1. **Dashboard comes first** in every workspace: the flat employee list, HR resources and the Employee portal.
+2. **Employees and supervisors get direct navigation.** No collapsible portal groups.
+3. **Collapsible groups are for HR and admins only.** HR resources starts expanded. Employee portal, Authorization and Administration start collapsed. The group containing the current page opens on load and refresh so the active item is always visible.
+4. **Section headings group related items.** They are plain, non-interactive labels (12px caption, medium weight, uppercase, muted), subordinate to the items. They are never dropdowns and never nested. A heading is hidden when none of its items are visible. Ordinary employees, who have only one section, see no headings.
+5. **No duplicate destinations.** An item appears once per user. HR users find Staff Movement in HR resources, and HR Managers find the Authorization Center in Authorization, which is their first group.
+6. **Inner pages aren't sidebar items.** Pages reached from somewhere else, such as notification history (from the bell's "View all") and notification preferences, use a `BackButton` instead of a sidebar entry.
+6. **Navigation never grants access.** Visibility only reads existing flags (`isHR`, `isSupervisor`, `isAdmin`, permissions, employee record). Hiding a link does not secure its route; enforce access in the route and API.
+7. **Unfinished features stay out of the navigation.** Add an item only when its route works for that audience, and add a heading only when it has a working item.
+8. Items keep the shell styling: 36px rows, 18px icons, `brand-50` active background. Nested routes (`/staff-movement/123`) keep their parent item active.
+
+### Approved hierarchy (29 Nov 2026)
+
+Full audit, permission matrix and route map: [`docs/NAVIGATION-RESTRUCTURE.md`](docs/NAVIGATION-RESTRUCTURE.md). Existing labels are kept where they differ from the conceptual names.
+
+| User type | Sidebar |
 | --- | --- |
-| Regular employee | Employee Portal items appear directly, without expandable section headings. |
-| Employee supervisor | Employee Portal items appear directly, including the existing Authorization Center item when the current supervisor entitlement permits it. |
-| HR Officer | HR resources and Employee portal are expandable sections. HR resources starts expanded and Employee portal starts collapsed. |
-| HR Manager | HR resources and Employee portal are expandable sections. HR resources starts expanded and Employee portal starts collapsed. The existing Authorization Center item is shown as its own section when the current supervisor entitlement permits it. |
+| Employee | Dashboard, Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management. No headings. |
+| Supervisor | Dashboard · **Team management:** Authorization Center (Staff Movement once the supervisor-initiated workflow ships) · **Self service:** the employee items above. |
+| HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): the employee or supervisor list. |
+| HR Manager | **Authorization** first (collapsed): Authorization Center, shown once and not repeated in the Employee portal. Then the HR Officer groups. |
+| Super Admin | HR resources, Employee portal and **Administration** (collapsed): User Management, Install App. |
 
-Navigation visibility continues to use the existing user context, supervisor flag and permission list. The shell does not grant routes or permissions. HR users retain their employee-side navigation, and permission-bound HR items remain hidden without their existing permission.
+Reserved headings, added only when their modules ship: **Performance & development** (KPI Management, Performance, Appraisals) and Disciplinary Action under **Employee relations**.
 
 ### Top bar and mobile drawer
 
-The shared top bar contains the navigation control and the existing Notification Center bell. It does not replace the Notification Hub sidebar entry or alter notification polling, preferences, read state, acknowledgement or duplicate-alert suppression.
+The shared top bar contains the navigation control and the existing Notification Center bell. The bell is the only entry point to notification history: its "View all" link opens `/notifications`, an inner page with a back control. The shell does not alter notification polling, preferences, read state, acknowledgement or duplicate-alert suppression.
 
 On mobile, the sidebar is a closed-by-default drawer. The menu button opens it, the backdrop closes it, and selecting a navigation item closes it. The notification bell remains in the top bar at every breakpoint.
 

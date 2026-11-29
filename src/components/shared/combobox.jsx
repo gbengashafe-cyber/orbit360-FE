@@ -41,9 +41,16 @@ export default function Combobox({
           role="combobox"
           aria-invalid={invalid}
           aria-expanded={open}
-          className="w-full justify-between font-normal border-input"
+          // Matches Input and SelectTrigger (DESIGN.md §6 Forms): muted placeholder, 10px padding, brand focus ring.
+          className={cn(
+            'w-full justify-between border-input px-2.5 font-normal',
+            'focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-brand-100 focus-visible:ring-offset-0',
+            'aria-[expanded=true]:border-primary aria-[expanded=true]:ring-[3px] aria-[expanded=true]:ring-brand-100',
+            'aria-[invalid=true]:border-destructive',
+            !selectedItem && 'text-muted-foreground',
+          )}
         >
-          {selectedItem ? getLabel(selectedItem) : placeholder}
+          <span className="truncate">{selectedItem ? getLabel(selectedItem) : placeholder}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -86,7 +93,8 @@ export default function Combobox({
                         setOpen(false);
                         setQuery('');
                       }}
-                      className="flex flex-col items-start py-2"
+                      // h-auto: rows with a description are two lines tall; the base item's fixed h-8 made them overlap.
+                      className="flex h-auto flex-col items-start gap-0.5 py-2"
                     >
                       <div className="flex items-center w-full">
                         <Check className={cn('mr-2 h-4 w-4', isSelected ? 'opacity-100' : 'opacity-0')} />
