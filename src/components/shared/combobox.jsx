@@ -6,6 +6,10 @@ import { Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function Combobox({
+  id,
+  disabled = false,
+  invalid,
+  localSearch = false,
   value,
   items = [],
   placeholder = 'Select...',
@@ -23,14 +27,21 @@ export default function Combobox({
 
   const selectedItem = useMemo(() => items.find((item) => getValue(item) === value), [items, value, getValue]);
 
+  const visible = localSearch
+    ? items.filter((item) => String(getLabel(item)).toLowerCase().includes(query.trim().toLowerCase()))
+    : items;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
+          disabled={disabled}
+          type="button"
           variant="outline"
           role="combobox"
+          aria-invalid={invalid}
           aria-expanded={open}
-          className="w-full justify-between font-normal border-slate-200"
+          className="w-full justify-between font-normal border-input"
         >
           {selectedItem ? getLabel(selectedItem) : placeholder}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -54,13 +65,15 @@ export default function Combobox({
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 <span className="ml-2 text-sm text-muted-foreground">Searching...</span>
               </div>
-            ) : items.length === 0 && query ? (
+            ) : visible.length === 0 && query ? (
               <CommandEmpty>{emptyText}</CommandEmpty>
-            ) : items.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">Start typing to search...</div>
+            ) : visible.length === 0 ? (
+              <div className="py-6 text-center text-sm text-muted-foreground">
+                {localSearch ? emptyText : 'Start typing to search...'}
+              </div>
             ) : (
               <CommandGroup>
-                {items.map((item) => {
+                {visible.map((item) => {
                   const itemValue = getValue(item);
                   const isSelected = itemValue === value;
 

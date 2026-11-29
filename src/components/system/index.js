@@ -14,3 +14,5 @@ export { StatusBadge } from './StatusBadge';
 export { DatePicker, DateRangePicker } from '@/components/shared/date-picker';
 export { APP_TIMEZONE, countWorkingDays, formatCurrency, formatDate, formatDateRange, formatDateTime, toIsoDate } from './format';
 export { getStatusLabel, getStatusMeta, getStatusTone, STATUS_TONES } from './status';
+
+export { Stepper } from './Stepper';

@@ -1,3 +1,4 @@
+import MovementPage from './staff-movement/MovementPage';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
@@ -103,6 +104,7 @@ function PagesContent() {
   return (
     <Layout currentPageName={currentPage}>
       <Routes>
+        <Route path="/staff-movement/:id?" element={<MovementPage />} />
         <Route path="/login" element={isLoggedIn() ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/" element={<Dashboard />} />
         <Route path="/hr-dashboard" element={<HRDashboard />} />

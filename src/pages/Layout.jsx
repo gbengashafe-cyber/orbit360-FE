@@ -53,7 +53,9 @@ import logo from '../ORBIT360_logo_white.png';
 
 const authorizationItem = { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList, requiresSupervisor: true };
 
+const movementItem = { title: 'Staff Movement', url: '/staff-movement', icon: Users2 };
 const hrNav = [
+  movementItem,
   { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
   authorizationItem,
   { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
@@ -71,6 +73,7 @@ const hrNav = [
 ];
 
 const employeePortalNav = [
+  { ...movementItem, employeeMovement: true },
   { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
   authorizationItem,
   { title: 'Notification Hub', url: '/notifications', icon: Bell, notificationHub: true },
@@ -99,6 +102,7 @@ const isHRManager = (user) => {
 };
 
 const isVisible = (item, user) => {
+  if ((item.url === movementItem.url && !user?.employeeData?.id) || (item.employeeMovement && user?.isHR)) return false;
   if (item.permissions && !hasAnyPermission(user, item.permissions)) return false;
   if (item.requiresSupervisor && !user?.isSupervisor) return false;
   return true;

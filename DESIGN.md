@@ -265,3 +265,11 @@ This checklist captures earlier implementation notes before the product designer
 - [ ] Other legacy pages, forms and tables — pending.
 
 Latest hierarchy pass: HR and employee complaints, employee exit management, exit approvals, payroll, HR training review, payslips, and document hubs have updated main headings and page surfaces. Their forms, tables and dialogs remain subject to the partial/pending items above.
+
+## Live verification for user-facing changes
+
+Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorized test accounts and remove temporary fixtures after verification.
+
+Report backend automated tests, frontend automated tests, mocked browser tests, live browser tests and product-owner acceptance separately. Record the specific tooling or setup blocker and the journeys still pending whenever a live check cannot run. Fixture responses alone do not establish live acceptance.
+
+Use the shared `Stepper` for sequential forms. Mark the current step, allow revisiting completed stages and validate before advancing. Use shared Select for short lists and searchable Combobox for employee and organizational lookups. Retain selected values on validation failures and explain empty scoped lookups beside the field.

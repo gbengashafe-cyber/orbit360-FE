@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import {
   complaintService,
   employeeService,
@@ -73,7 +74,7 @@ export default function AuthorizationCenterWIP() {
 
   const loadPendingModuleItems = useCallback(async () => {
     try {
-      if (!pendingStats.breakdown[activeModule]) {
+      if (activeModule === 'staffMovement' || !pendingStats.breakdown[activeModule]) {
         return;
       }
       setTabIsLoading(true);
@@ -210,13 +211,14 @@ export default function AuthorizationCenterWIP() {
                 {Object.keys(pendingStats.breakdown)?.length
                   ? Object.keys(pendingStats.breakdown).map((_module, index) => (
                       <TabsTrigger value={_module} key={index} className="capitalize py-3 px-8">
-                        {_module} ({pendingStats?.breakdown?.[_module]})
+                        {_module === 'staffMovement' ? 'Staff movement' : _module} ({pendingStats?.breakdown?.[_module]})
                       </TabsTrigger>
                     ))
                   : null}
               </TabsList>
 
               <TabsContent value={activeModule} className=" mt-6">
+                {activeModule === 'staffMovement' ? <Button asChild variant="secondary"><Link to="/staff-movement?view=assigned">Open my movement approvals</Link></Button> : <>
                 <TransactionsTable
                   moduleName={activeModule}
                   transactions={pendingItems[activeModule]}
@@ -239,6 +241,7 @@ export default function AuthorizationCenterWIP() {
                     rows={rows}
                   />
                 </div>
+                </>}
               </TabsContent>
             </Tabs>
           </CardContent>

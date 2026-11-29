@@ -23,6 +23,7 @@ const ownerPages = {
 };
 
 export function notificationDestination(item, permissions = []) {
+  if (item.entityType === 'staff_movement' && ['MOVEMENT_REVIEW_REQUIRED','MOVEMENT_CORRECTION_REQUIRED','MOVEMENT_OUTCOME'].includes(item.eventType) && /^[1-9]\d*$/.test(String(item.entityId)) && Number.isSafeInteger(Number(item.entityId))) return '/staff-movement/'+item.entityId;
   if (item.audience === 'ACTOR_QUEUE') {
     const destination = queues[item.eventType];
     if (!destination) return '/notifications';
