@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useGlobalContext } from '@/state/context';
 import { showToast } from '@/utils/toast';
 import { Briefcase, Calendar, Check, Copy, FileText, Linkedin, Plus, TrendingUp, Users, View, X } from 'lucide-react';
+import JobbermanIcon from '@/components/ui/JobbermanIcon';
 import { useEffect, useState } from 'react';
 
 import ApplicationPipeline from '../components/recruitment/ApplicationPipeline';
@@ -134,10 +135,20 @@ export default function Recruitment() {
   // Helper function to create full public page URLs (e.g., "https://example.com/PublicJobView?id=...")
   const createPublicPageUrl = (pathWithQuery) => `${window.location.origin}${createPagePathSegment(pathWithQuery)}`;
 
+  const handleShareOnJobberman = (job) => {
+    const params = new URLSearchParams({
+      title: job.title,
+      description: `${job.description}\n\nRequirements: ${job.requirements || ''}`,
+      location: job.location || '',
+      job_type: job.employment_type?.replace('_', ' ') || '',
+    });
+    window.open(`https://www.jobberman.com/post-a-job?${params.toString()}`, '_blank');
+  };
+
   const handleShareOnLinkedIn = (job) => {
-    // Assuming a public job page URL structure
     const jobUrl = createPublicPageUrl(`PublicJobView?id=${job.id}`);
-    const shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(jobUrl)}&title=${encodeURIComponent(job.title)}&summary=${encodeURIComponent(job.description.substring(0, 200) + '...')}`;
+    const text = `${job.title}\n\n${job.description}\n\nLocation: ${job.location}\nType: ${job.employment_type?.replace('_', ' ')}`;
+    const shareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(jobUrl)}&text=${encodeURIComponent(text)}`;
     window.open(shareUrl, '_blank');
   };
 
@@ -431,6 +442,24 @@ export default function Recruitment() {
                               </TooltipTrigger>
                               <TooltipContent>
                                 {job.status === 'active' ? 'Share on LinkedIn' : 'Only available for active jobs'}
+                              </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="pointer-events-auto">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="text-green-700 border-green-700 hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    onClick={() => handleShareOnJobberman(job)}
+                                    disabled={job.status !== 'active'}
+                                  >
+                                    <JobbermanIcon className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {job.status === 'active' ? 'Post on Jobberman' : 'Only available for active jobs'}
                               </TooltipContent>
                             </Tooltip>
                             <Tooltip>
