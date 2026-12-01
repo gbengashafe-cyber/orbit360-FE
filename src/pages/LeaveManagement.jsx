@@ -149,17 +149,18 @@ export default function LeaveManagementPage() {
         const approvals = allLeaves.filter(
           (leave) =>
             leave.status === 'pending' &&
-            (leave.approverId === userEmployeeRecord.id || leave.current_approver_id === userEmployeeRecord.id),
+            leave.employee?.supervisorId === userEmployeeRecord.id &&
+            leave.employeeId !== userEmployeeRecord.id,
         );
 
         if (approvals.length > 0) {
           setIsApprover(true);
           const enrichedApprovals = await Promise.all(
             approvals.map(async (req) => {
-              const empData = allEmpsData.find((e) => e.id === req.employeeId);
+              const empData = allEmpsData.find((e) => e.id === req.employeeId) || req.employee;
               return {
                 ...req,
-                employee_name: empData ? `${empData.first_name} ${empData.last_name}` : 'Unknown',
+                employee_name: empData ? `${empData.first_name || empData.firstName} ${empData.last_name || empData.lastName}` : 'Unknown',
                 employee_department: empData ? empData.department : 'Unknown',
                 employee_email: empData ? empData.email : '',
                 start_date: req.startDate,

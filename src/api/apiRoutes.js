@@ -10,7 +10,6 @@ export class ApiRoutes {
   static RefreshToken = '/auth/refresh';
   static Logout = '/auth/logout';
   static GetCurrentUser = '/auth/me';
-  static GoogleCallback = '/auth/google/callback';
 
   static pendingAuthorization = {
     pendingItems: '/v1/pending-authorization',
@@ -106,7 +105,7 @@ export class ApiRoutes {
   static GetLeavesByEmployee = (employeeId) => `/v1/leaves/employee/${employeeId}`;
   static GetLeaveTypes = '/v1/leaves/types';
   static GetLeaveBalance = (employeeId) => `/v1/leaves/balance/${employeeId}`;
-  static CalculateLeaveDays = '/v1/leave/calculate/days';
+  static CalculateLeaveDays = '/v1/leaves/calculate/days';
   static UpdateLeaveStatus = (id) => `/v1/leaves/${id}/status`;
 
   // Exit Management

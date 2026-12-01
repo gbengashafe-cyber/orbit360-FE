@@ -25,7 +25,8 @@ import RecruitmentApprovals from './RecruitmentApprovals';
 import StaffComplaints from './StaffComplaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
-import UserManagement from './UserManagement';
+import UserManagement from './user-management/user-change-management';
+import AuditLeaves from './audit/audit-leaves';
 
 const PAGES = {
   HRDashboard: HRDashboard,

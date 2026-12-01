@@ -148,9 +148,9 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
     setLoading(true);
     try {
       // Use department-specific endpoint to get employees
-      const deptId = employee?.department.id;
+      const deptId = employee?.department?.id;
       const promisesToAwait = [
-        leaveService.getLeaves(1, 100),
+        employee?.id ? leaveService.getLeavesByEmployee(employee.id, 1, 100) : Promise.resolve({ data: [] }),
         employee?.id ? leaveService.getLeaveBalance(employee.id) : Promise.resolve({ data: [] }),
       ];
 
@@ -214,7 +214,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
     } finally {
       setLoading(false);
     }
-  }, [calculateLeaveBalance, employee?.annual_leave_entitlement, employee?.id, employee?.department.id]);
+  }, [calculateLeaveBalance, employee?.annual_leave_entitlement, employee?.id, employee?.department?.id]);
 
   useEffect(() => {
     loadData();

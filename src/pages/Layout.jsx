@@ -20,7 +20,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  Download,
   FileBox,
   FileText,
   FolderArchive,
@@ -68,14 +67,12 @@ const employeePortalNav = [
   { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
   { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
   { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
-  { title: 'Document Hub', url: createPageUrl('CompanyDocuments'), icon: FileBox },
+  { title: 'Document Hub', url: createPageUrl('company-documents'), icon: FileBox },
   { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
 ];
 
-const adminNav = [
-  { title: 'User Management', url: createPageUrl('UserManagement'), icon: Users },
-  { title: 'Install App', url: createPageUrl('InstallApp'), icon: Download },
-];
+const adminNav = [{ title: 'User Management', url: createPageUrl('user-management'), icon: Users }];
+const auditNav = [{ title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList }];
 
 const LayoutContent = ({ children }) => {
   const location = useLocation();
@@ -83,6 +80,7 @@ const LayoutContent = ({ children }) => {
   const [isHrNavOpen, setHrNavOpen] = useState(false);
   const [isEmployeePortalNavOpen, setEmployeePortalNavOpen] = useState(false);
   const [isAdminNavOpen, setIsAdminNavOpen] = useState(false);
+  const [isAuditNavOpen, setIsAuditNavOpen] = useState(false);
 
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
 
@@ -92,6 +90,7 @@ const LayoutContent = ({ children }) => {
     setHrNavOpen(hrNav.some((item) => path === item.url) || isDashboard);
     setEmployeePortalNavOpen(employeePortalNav.some((item) => path === item.url));
     setIsAdminNavOpen(adminNav.some((item) => path === item.url));
+    setIsAuditNavOpen(auditNav.some((item) => path === item.url));
   }, [location.pathname]);
 
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
@@ -243,6 +242,9 @@ const LayoutContent = ({ children }) => {
 
             {isAdmin && (
               <NavGroup title="Administration" isOpen={isAdminNavOpen} onOpenChange={setIsAdminNavOpen} navItems={adminNav} />
+            )}
+            {currentUser?.permissions?.includes('AUDIT_LIST_LEAVES') && (
+              <NavGroup title="Audit" isOpen={isAuditNavOpen} onOpenChange={setIsAuditNavOpen} navItems={auditNav} />
             )}
           </SidebarContent>
         )}

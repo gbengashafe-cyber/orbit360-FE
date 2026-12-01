@@ -27,6 +27,7 @@ export const LoginPage = () => {
 
       const response = await APIWithoutAuth.post(ApiRoutes.Login, { email, password });
 
+      LocalStorageUtil.delete(localStorageKeys.CURRENT_USER);
       LocalStorageUtil.save(response.data.data.expiresAt * 1000, localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
       LocalStorageUtil.save(response.data.data.accessToken, localStorageKeys.ACCESS_TOKEN);
 
