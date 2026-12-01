@@ -10,6 +10,10 @@ export const leaveService = {
     return apiClient.get(ApiRoutes.GetLeaveById(id));
   },
 
+  async downloadDocument(id, documentId) {
+    return apiClient.get(ApiRoutes.GetLeaveDocument(id, documentId), { responseType: 'blob' });
+  },
+
   async getLeavesByEmployee(employeeId, page = 1, rows = 10) {
     return apiClient.get(`${ApiRoutes.GetLeavesByEmployee(employeeId)}?page=${page}&rows=${rows}`);
   },

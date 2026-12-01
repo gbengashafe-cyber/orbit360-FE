@@ -99,6 +99,7 @@ export class ApiRoutes {
   // Leave Management
   static GetLeaves = '/v1/leaves';
   static GetLeaveById = (id) => `/v1/leaves/${id}`;
+  static GetLeaveDocument = (id, documentId) => `/v1/leaves/${id}/documents/${documentId}`;
   static CreateLeave = '/v1/leaves';
   static UpdateLeave = (id) => `/v1/leaves/${id}`;
   static DeleteLeave = (id) => `/v1/leaves/${id}`;

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useNotification } from '@/context/NotificationContext';
+import LeaveReviewDetails from '@/components/leave/LeaveReviewDetails';
 import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
 import { logger } from '@/utils';
 import { calculateBusinessDays, formatLeaveType, getLeaveTypeDisplay } from '@/utils/leaveCalculator';
@@ -199,6 +200,8 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
         setLeaveBalanceByType(computedBalances);
       } else {
         setLeaveBalanceByType(balances);
+        const annualBalance = balances.find((balance) => balance.leaveType === 'annual' || balance.leaveType === 'vacation');
+        setLeaveBalance(annualBalance?.remainingDays ?? 0);
       }
 
       // Calculate total balance for backward compatibility
@@ -290,13 +293,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
         throw new Error(response?.message || 'Failed to create leave request');
       }
 
-      // Backend automatically sends emails to supervisor, HR, and employee
-      // No need to send emails from frontend
-
-      addNotification(
-        'Leave request submitted successfully! Notification emails have been sent to your supervisor and HR.',
-        'success',
-      );
+      addNotification('Leave request submitted successfully!', 'success');
       setShowForm(false);
       resetForm();
       loadData();
@@ -551,6 +548,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                         </TableCell>
                         <TableCell>{new Date(request.createdAt || request.created_date).toLocaleDateString()}</TableCell>
                         <TableCell>
+                          <LeaveReviewDetails request={{ ...request, employee_name: `${employee.firstName || employee.first_name} ${employee.lastName || employee.last_name}` }} />
                           {!['approved', 'cancelled'].includes(request.status) && (
                             <Button
                               variant="outline"

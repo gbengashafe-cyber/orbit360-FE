@@ -7,6 +7,8 @@ import { showToast } from '@/utils/toast';
 import { Calendar, CheckCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import LeaveManagementComponent from '../components/selfservice/LeaveManagement';
+import EmployeeLeaveRequests from '../components/leave/EmployeeLeaveRequests';
+import LeaveReviewDetails from '../components/leave/LeaveReviewDetails';
 
 const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
   if (requests.length === 0) {
@@ -58,6 +60,7 @@ const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
                 <TableCell>{req.days_requested}</TableCell>
                 <TableCell className="max-w-xs truncate">{req.reason}</TableCell>
                 <TableCell className="flex gap-2">
+                  <LeaveReviewDetails request={req} />
                   <Button
                     size="sm"
                     variant="outline"
@@ -258,6 +261,10 @@ export default function LeaveManagementPage() {
   if (isApprover) {
     tabs.push({ id: 'approvals', label: 'Leave Approvals', icon: CheckCircle });
   }
+  const canManageEmployees = currentUser?.permissions?.includes('MANAGE_EMPLOYEES');
+  if (canManageEmployees) {
+    tabs.push({ id: 'employee_leaves', label: 'Employee Leave', icon: Calendar });
+  }
 
   return (
     <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
@@ -314,6 +321,11 @@ export default function LeaveManagementPage() {
                     onAction={handleApprovalAction}
                     isProcessingAction={isProcessingAction}
                   />
+                </TabsContent>
+              )}
+              {canManageEmployees && (
+                <TabsContent value="employee_leaves">
+                  <EmployeeLeaveRequests />
                 </TabsContent>
               )}
             </div>
