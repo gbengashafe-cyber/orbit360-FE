@@ -28,6 +28,7 @@ import StaffComplaints from './complaints/staff-complaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './UserManagement';
+import PublicJobView from './PublicJobView';
 
 // Development-only reference for DESIGN.md. Not included in production builds.
 const DesignSystemPage = import.meta.env.DEV ? lazy(() => import('./design-system')) : null;
@@ -176,9 +177,17 @@ function PagesContent() {
 export default function Pages() {
   return (
     <Router>
-      <RequireAuth>
-        <PagesContent />
-      </RequireAuth>
+      <Routes>
+        <Route path="/PublicJobView" element={<PublicJobView />} />
+        <Route
+          path="/*"
+          element={
+            <RequireAuth>
+              <PagesContent />
+            </RequireAuth>
+          }
+        />
+      </Routes>
     </Router>
   );
 }
