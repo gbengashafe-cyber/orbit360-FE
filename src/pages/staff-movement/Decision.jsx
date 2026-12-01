@@ -1,91 +1,105 @@
-import { Link } from 'react-router';
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { FormSection, ConfirmDialog } from '@/components/system';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ConfirmDialog, FormSection } from '@/components/system';
 import { movements } from '@/api/staff-movement.service';
 import { Field } from './fields';
-import { label, findings, reasonRequired, message } from './contract';
-export default function Decision({ record: r, action, o, onDone, onClose, onConflict }) {
-  const [values, setValues] = useState({}),
-    [errors, setErrors] = useState({}),
-    [confirm, setConfirm] = useState(action === 'WITHDRAW'),
-    [busy, setBusy] = useState(false),
-    [failure, setFailure] = useState('');
-  const lock = useRef(false),
-    fields = findings(action, r),
-    required = reasonRequired(action, r.status);
-  const reason = ['CANCEL', 'RESOLVE', 'DECLINE', 'OBJECT'].includes(action) ? 'Recorded reason' : 'Comments';
+import { actionLabel, isRevisionConflict, lagosDate, message } from './contract';
+
+const reasonActions = new Set(['RETURN', 'DECLINE', 'CANCEL']);
+
+export default function Decision({ record, action, onDone, onClose, onConflict }) {
+  const isPayrollAuthorization = action === 'AUTHORIZE' && record.status === 'PENDING_HR_MANAGER_AUTHORIZATION' && record.crossSbu;
+  const [values, setValues] = useState({ actualResumptionDate: lagosDate(), confirmed: false });
+  const [errors, setErrors] = useState({});
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  const lock = useRef(false);
+  const late = action === 'CONFIRM_RESUMPTION' && values.actualResumptionDate > record.expectedResumptionDate;
+  const commentsRequired = reasonActions.has(action) || action === 'AUTHORIZE_RESUMPTION_DATE' || late || (action === 'WITHDRAW' && record.legacy);
+
   function review() {
-    const errors = {};
-    for (const k of [...fields, ...(required ? ['comments'] : []), ...(action === 'ASSIGN_HR' ? ['hrUserId'] : [])])
-      if (!values[k]?.trim()) errors[k] = 'Complete this field.';
-    setErrors(errors);
-    if (!Object.keys(errors).length) setConfirm(true);
+    const next = {};
+    if (commentsRequired && !values.comments?.trim()) next.comments = late ? 'Enter the reason for the late resumption.' : 'Enter a reason.';
+    if (isPayrollAuthorization && !values.confirmed) next.confirmed = 'Confirm destination payroll readiness.';
+    if (isPayrollAuthorization && !/^\d{4}-\d{2}$/.test(values.payrollPeriod || '')) next.payrollPeriod = 'Choose the first destination payroll month.';
+    if (action === 'AUTHORIZE_RESUMPTION_DATE' && !values.revisedResumptionDate) next.revisedResumptionDate = 'Choose the authorized resumption date.';
+    if (action === 'CONFIRM_RESUMPTION' && !values.actualResumptionDate) next.actualResumptionDate = 'Choose the actual resumption date.';
+    setErrors(next);
+    if (!Object.keys(next).length) setConfirm(true);
   }
+
   async function send() {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
+    setFailure('');
     try {
-      await movements.act(r.id, {
-        revision: r.revision,
+      await movements.act(record.id, {
+        revision: record.revision,
         action,
-        comments: values.comments || undefined,
-        hrUserId: values.hrUserId ? Number(values.hrUserId) : undefined,
-        evidence: fields.length ? Object.fromEntries(fields.map((k) => [k, values[k]])) : undefined,
+        comments: values.comments?.trim() || undefined,
+        revisedResumptionDate: values.revisedResumptionDate || undefined,
+        actualResumptionDate: values.actualResumptionDate || undefined,
+        payrollReadiness: isPayrollAuthorization
+          ? { confirmed: true, payrollPeriod: values.payrollPeriod }
+          : undefined,
       });
       onDone();
-    } catch (e) {
-      setFailure(message(e));
+    } catch (error) {
+      setFailure(message(error));
       setConfirm(false);
-      if (/stale|concurrent|authority|unavailable for this actor/i.test(message(e))) onConflict();
+      if (isRevisionConflict(error)) onConflict?.();
     } finally {
-      setBusy(false);
       lock.current = false;
+      setBusy(false);
     }
   }
-  const control = (k, props) => (
-    <Field key={k} name={k} value={values[k]} error={errors[k]} onChange={(v) => setValues({ ...values, [k]: v })} {...props} />
-  );
+
+  const destructive = ['WITHDRAW', 'DECLINE', 'CANCEL'].includes(action);
   return (
     <section className="space-y-4 rounded-lg border bg-card p-4">
-      <FormSection title={label(action)} description={'Request revision ' + r.revision}>
-        {fields.map((k) =>
-          control(k, {
-            required: true,
-            type: ['earliestRelease', 'resumption', 'handoverDeadline'].includes(k) ? 'date' : 'textarea',
-          }),
+      <FormSection title={actionLabel[action]} description={'Request revision ' + record.revision}>
+        {isPayrollAuthorization && (
+          <>
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-start gap-2">
+                <Checkbox id="sm-payroll-ready" checked={values.confirmed} onCheckedChange={(checked) => setValues((current) => ({ ...current, confirmed: checked === true }))} />
+                <label htmlFor="sm-payroll-ready" className="text-sm">I confirm that the destination SBU is ready to take payroll responsibility from the selected month.</label>
+              </div>
+              {errors.confirmed && <p className="text-xs text-danger">{errors.confirmed}</p>}
+              <p className="text-xs text-muted-foreground">The originating SBU remains responsible for applicable earlier payroll periods. Readiness is revalidated at completion and cannot override a payroll conflict.</p>
+            </div>
+            <Field name="payrollPeriod" title="First destination payroll month" type="month" value={values.payrollPeriod} error={errors.payrollPeriod} required onChange={(value) => setValues((current) => ({ ...current, payrollPeriod: value }))} />
+          </>
         )}
-        {action === 'ASSIGN_HR' && control('hrUserId', { title: 'Independent HR reviewer', required: true, options: o.users })}
-        {control('comments', { title: reason, type: 'textarea', required })}
+        {action === 'AUTHORIZE_RESUMPTION_DATE' && (
+          <Field name="revisedResumptionDate" title="Authorized early resumption date" type="date" value={values.revisedResumptionDate} error={errors.revisedResumptionDate} required onChange={(value) => setValues((current) => ({ ...current, revisedResumptionDate: value }))} />
+        )}
+        {action === 'CONFIRM_RESUMPTION' && (
+          <>
+            <Field name="actualResumptionDate" title="Actual resumption date" type="date" value={values.actualResumptionDate} error={errors.actualResumptionDate} required onChange={(value) => setValues((current) => ({ ...current, actualResumptionDate: value }))} />
+            <p className="text-sm text-muted-foreground sm:col-span-2">Confirmation updates the approved employee SBU, department and supervisor automatically. Historical payroll records remain with their original SBU.</p>
+          </>
+        )}
+        {(commentsRequired || ['AUTHORIZE', 'ACCEPT'].includes(action)) && (
+          <Field name="comments" title={late ? 'Late resumption reason' : reasonActions.has(action) ? 'Reason' : 'Comments'} type="textarea" value={values.comments} error={errors.comments} required={commentsRequired} onChange={(value) => setValues((current) => ({ ...current, comments: value }))} />
+        )}
       </FormSection>
-      {failure && (
-        <p role="alert">
-          {failure}{' '}
-          {o.configure && /workflow/i.test(failure) && (
-            <Link to="/staff-movement?view=configuration" className="text-primary">
-              Open configuration
-            </Link>
-          )}
-        </p>
-      )}
+      {action === 'ACCEPT' && <p className="text-sm text-muted-foreground">Acceptance moves the request to Awaiting resumption. It does not change the employee assignment.</p>}
+      {failure && <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{failure}</p>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Back to details
-        </Button>
-        <Button onClick={review}>Review decision</Button>
+        <Button variant="secondary" disabled={busy} onClick={onClose}>Back to details</Button>
+        <Button disabled={busy} onClick={review}>Review decision</Button>
       </div>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title={action === 'WITHDRAW' ? 'Discard this draft?' : label(action) + ' this request?'}
-        description={
-          action === 'APPROVE'
-            ? 'Approval records this decision. Employee assignments and payroll take effect only through a later implementation process.'
-            : 'Your decision will be recorded in the request history.'
-        }
-        confirmLabel={action === 'WITHDRAW' ? 'Discard Draft' : label(action)}
-        destructive={['CANCEL', 'WITHDRAW', 'DECLINE'].includes(action)}
+        title={actionLabel[action] + '?'}
+        description={action === 'CONFIRM_RESUMPTION' ? 'The approved organizational assignment will be applied after the backend completes every safety check.' : 'This decision will be recorded in the movement history.'}
+        confirmLabel={actionLabel[action]}
+        destructive={destructive}
         loading={busy}
         onConfirm={send}
       />

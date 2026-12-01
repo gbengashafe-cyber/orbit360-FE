@@ -10,7 +10,7 @@ These requirements are mandatory for all frontend development:
 - Reuse the existing design tokens, shared components and formatting utilities. Do not introduce hardcoded colours, inconsistent spacing, unnecessary gradients or independent styling systems.
 - Follow established patterns for page headers, tables, tabs, buttons, forms, dialogs, status indicators and feedback. Preserve role-based navigation and responsive behaviour.
 - When a new reusable UI pattern is required, extend the shared design system rather than building an isolated implementation, and document the pattern in `DESIGN.md`.
-- Before developing every new feature or significant UX improvement, create a Markdown implementation plan. Include design system compliance in the verification criteria for every frontend feature.
+- Create a Markdown implementation plan only when requirements or material product/technical decisions are not already approved. Reuse approved specifications, revision records and handovers; do not create a redundant plan for established work.
 
 Rules that are most often broken:
 
@@ -28,14 +28,79 @@ When you touch an existing screen, bring it in line with DESIGN.md in the same c
 ## Project basics
 
 - Before feature development, read the canonical cross-repository backlog at `../Orbit360-BE/docs/PROJECT-TODO.md` and the relevant feature specification. If a specification is missing, record the gap and resolve unclear product decisions before implementing.
-- Create a Markdown implementation plan before building a new feature. Update the canonical backlog after completing or partially completing a task, recording blockers and unresolved product decisions. Never mark a feature complete without appropriate verification and recorded results. Do not create a duplicate project backlog.
+- When approved requirements and a handover already exist, proceed directly with implementation. Create a plan only for genuinely new or unresolved scope. Update the canonical backlog after completing or partially completing a task, recording blockers and unresolved product decisions. Never mark a feature complete without appropriate verification and recorded results. Do not create a duplicate project backlog.
 
 - React 18 + Vite, JSX, Tailwind CSS, shadcn/ui components in `src/components/ui/`, icons from `lucide-react`.
 - API calls go through `src/api/*.service.js` and `apiClient`.
 - Run `npm run lint` and `npm run build` before handing work back.
+
+## Development execution principles
+
+- Reuse approved specifications, revision records and handover documents as the source of truth.
+- Do not create redundant implementation plans for approved requirements; proceed directly when the scope is established.
+- Keep Markdown documentation concise and update it alongside implementation.
+- Avoid repeated discovery and unnecessary approval checkpoints. Ask only for an unapproved product/technical decision, destructive action or authority the task does not already grant.
+- Live browser testing against the actual frontend, backend and database remains mandatory for user-facing workflows. Mocked tests are separate evidence, not a substitute.
+- Report blockers, unverified functionality and unapproved technical decisions explicitly. Never infer approval from an implementation detail.
+- The developer personally handles all Git staging, commits and pushes. Agents may report commands and status but must not perform those operations unless the developer explicitly changes this rule.
 
 ## Live verification for user-facing changes
 
 Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorized test accounts and remove temporary fixtures after verification.
 
 Report backend automated tests, frontend automated tests, mocked browser tests, live browser tests and product-owner acceptance separately. Record the specific tooling or setup blocker and the journeys still pending whenever a live check cannot run. Fixture responses alone do not establish live acceptance.
+
+## Reusable isolated browser testing
+
+Use the checked-in Playwright Core tests with the installed Microsoft Edge executable. `playwright-core` is a tracked development dependency and uses the existing browser; do not download another browser, attach to a personal Chrome/Edge session, reuse a personal profile or bypass browser/security restrictions.
+
+Discover Edge in PowerShell:
+
+```powershell
+$edgeCandidates = @(
+  'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+  'C:\Program Files\Microsoft\Edge\Application\msedge.exe'
+)
+$edge = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $edge) { throw 'Microsoft Edge executable not found' }
+$env:BROWSER_BIN = $edge
+```
+
+Start the real services in separate terminals:
+
+```powershell
+cd ..\Orbit360-BE
+npm.cmd run dev
+```
+
+```powershell
+cd ..\orbit360-FE
+npm.cmd run dev -- --host localhost
+```
+
+For Staff Movement live acceptance, prepare and always remove the local-only synthetic fixtures:
+
+```powershell
+cd ..\Orbit360-BE
+npm.cmd run seed:staff-movement:test-access
+npm.cmd run seed:staff-movement:fixtures -- --remove
+npm.cmd run seed:staff-movement:fixtures
+```
+
+`seed:staff-movement:test-access` is an idempotent approved local role/scope setup; do not revoke it unless requested. The fixture seed refuses non-local/non-`orbit360_dev` databases. Run the real and mocked browser tests from the frontend:
+
+```powershell
+cd ..\orbit360-FE
+$env:BROWSER_BIN = $edge
+node tests/staff-movement.live.mjs
+node tests/staff-movement.browser.mjs
+```
+
+Cleanup is mandatory even after a failure:
+
+```powershell
+cd ..\Orbit360-BE
+npm.cmd run seed:staff-movement:fixtures -- --remove
+```
+
+The tests create isolated profiles with `mkdtemp()` under the OS temporary directory (`orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*`) and close/remove them in `finally`. Generated screenshots and reports belong under ignored `test-results/`; reusable scripts in `tests/`, `package.json`, and `package-lock.json` remain tracked. The live script must continue to use actual UI/API/MySQL traffic without request interception or response mocking.

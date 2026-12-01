@@ -3,38 +3,20 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { FormField, formatDate, DatePicker } from '@/components/system';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { label, display } from './contract';
-export function Field({ name, title, value, onChange, options, type = 'text', error, disabled = false, required = false }) {
-  const id = 'sm-' + name,
-    props = { id, disabled, value: value ?? '', onChange: (e) => onChange(e.target.value), 'aria-invalid': !!error };
+import { label } from './contract';
+
+export function Field({ name, title, value, onChange, options, type = 'text', error, hint, disabled = false, required = false }) {
+  const id = 'sm-' + name;
   const fieldLabel = title || label(name).replace(/ id$/, '');
-  const empty =
-    {
-      departmentId: 'No departments configured.',
-      positionId: 'No positions available for this department.',
-      designationId: 'No designations available for this department.',
-      managerId: 'No eligible managers found.',
-      branchId: 'No branches configured.',
-      locationId: 'No locations configured.',
-      gradeId: 'No grades configured.',
-      costCentreId: 'No cost centres configured.',
-      legalEntityId: 'No legal entities configured.',
-    }[name] || 'No matching records.';
-  const items = options?.map((x) =>
-    typeof x === 'object' ? { id: String(x.id), name: x.name } : { id: String(x), name: label(x) },
+  const items = options?.map((option) =>
+    typeof option === 'object' ? { id: String(option.id), name: option.name } : { id: String(option), name: label(option) },
   );
   const selected = value == null ? '' : String(value);
-  const placeholder = 'Select ' + fieldLabel.toLowerCase();
+  const useCombobox = items && (name.endsWith('Id') || items.length > 8);
   return (
-    <FormField
-      hint={items && !items.length ? empty : undefined}
-      label={title || label(name).replace(/ id$/, '')}
-      htmlFor={id}
-      error={error}
-      required={required}
-    >
-      {options ? (
-        name.endsWith('Id') || items.length > 12 ? (
+    <FormField label={fieldLabel} htmlFor={id} error={error} hint={hint} required={required}>
+      {items ? (
+        useCombobox ? (
           <Combobox
             id={id}
             disabled={disabled}
@@ -42,22 +24,22 @@ export function Field({ name, title, value, onChange, options, type = 'text', er
             localSearch
             items={items}
             value={selected}
-            getValue={(x) => x.id}
-            getLabel={(x) => x.name}
-            onSelect={(x) => onChange(x.id)}
-            placeholder={placeholder}
+            getValue={(item) => item.id}
+            getLabel={(item) => item.name}
+            onSelect={(item) => onChange(item.id)}
+            placeholder={'Select ' + fieldLabel.toLowerCase()}
             searchPlaceholder={'Search ' + fieldLabel.toLowerCase()}
-            emptyText={empty}
+            emptyText="No eligible options found."
           />
         ) : (
           <Select value={selected} disabled={disabled} onValueChange={onChange}>
             <SelectTrigger id={id} aria-invalid={!!error}>
-              <SelectValue placeholder={placeholder} />
+              <SelectValue placeholder={'Select ' + fieldLabel.toLowerCase()} />
             </SelectTrigger>
             <SelectContent>
-              {items.map((x) => (
-                <SelectItem key={x.id} value={x.id}>
-                  {x.name}
+              {items.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -66,45 +48,32 @@ export function Field({ name, title, value, onChange, options, type = 'text', er
       ) : type === 'date' ? (
         <DatePicker id={id} value={value || ''} onChange={onChange} disabled={disabled} />
       ) : type === 'textarea' ? (
-        <Textarea {...props} maxLength={4000} />
+        <Textarea id={id} disabled={disabled} value={value ?? ''} aria-invalid={!!error} maxLength={4000} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <Input {...props} type={type} />
+        <Input id={id} disabled={disabled} value={value ?? ''} aria-invalid={!!error} type={type} onChange={(event) => onChange(event.target.value)} />
       )}
     </FormField>
   );
 }
-export function Comparison({ source = {}, target = {}, o }) {
+
+const assignmentValue = (assignment, key) =>
+  assignment?.[key + 'Name'] ||
+  (key === 'receivingSupervisor' ? assignment?.supervisorName : undefined) ||
+  assignment?.[key] ||
+  '—';
+
+export function Comparison({ current = {}, proposed = {} }) {
+  const rows = [['SBU', 'company'], ['Department', 'department'], ['Supervisor', 'supervisor']];
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full text-left text-sm">
-        <thead>
-          <tr>
-            {['Assignment', 'Current', 'Proposed'].map((t) => (
-              <th className="p-2" key={t}>
-                {t}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <thead><tr><th className="p-3 font-medium">Assignment</th><th className="p-3 font-medium">Current</th><th className="p-3 font-medium">Proposed</th></tr></thead>
         <tbody>
-          {[
-            'departmentId',
-            'designationId',
-            'positionId',
-            'managerId',
-            'gradeId',
-            'branchId',
-            'locationId',
-            'costCentreId',
-            'legalEntityId',
-          ].map((k) => (
-            <tr className="border-t" key={k}>
-              <th className="p-2 font-medium">{label(k).replace(/ id$/, '')}</th>
-              {[source, target].map((x, i) => (
-                <td className="p-2" key={i}>
-                  {x[k.replace(/Id$/, 'Name')] || display(k, x[k], o)}
-                </td>
-              ))}
+          {rows.map(([title, key]) => (
+            <tr className="border-t" key={key}>
+              <th className="p-3 font-medium">{title}</th>
+              <td className="p-3">{assignmentValue(current, key)}</td>
+              <td className="p-3">{assignmentValue(proposed, key === 'supervisor' ? 'receivingSupervisor' : key)}</td>
             </tr>
           ))}
         </tbody>
@@ -112,19 +81,16 @@ export function Comparison({ source = {}, target = {}, o }) {
     </div>
   );
 }
-export function Facts({ values, o, showMissing = false }) {
+
+export function Facts({ values, labels = {} }) {
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
-      {Object.entries(values || {})
-        .filter(([k, v]) => (v == null ? showMissing : typeof v !== 'object') && k !== 'documentIds')
-        .map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-muted-foreground">{label(k).replace(/ id$/, '')}</dt>
-            <dd className="whitespace-pre-wrap break-words">
-              {/^\d{4}-\d\d-\d\d$/.test(String(v)) ? formatDate(v) : display(k, v, o)}
-            </dd>
-          </div>
-        ))}
+      {Object.entries(values || {}).filter(([, fieldValue]) => fieldValue != null && fieldValue !== '' && typeof fieldValue !== 'object').map(([key, fieldValue]) => (
+        <div key={key}>
+          <dt className="text-muted-foreground">{labels[key] || label(key).replace(/ id$/, '')}</dt>
+          <dd className="whitespace-pre-wrap break-words tabular-nums">{/^\d{4}-\d\d-\d\d$/.test(String(fieldValue)) ? formatDate(fieldValue) : String(fieldValue)}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

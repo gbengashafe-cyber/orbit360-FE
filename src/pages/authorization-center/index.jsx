@@ -12,7 +12,7 @@ import { authorizationService } from '@/api/authorization.service';
 import { loanService } from '@/api/loan.service';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { PageHeader, StatCard } from '@/components/system';
+import { DataPanel, PageHeader, StatCard, StatusBadge, formatDate } from '@/components/system';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGlobalContext } from '@/state/context';
@@ -74,7 +74,7 @@ export default function AuthorizationCenterWIP() {
 
   const loadPendingModuleItems = useCallback(async () => {
     try {
-      if (activeModule === 'staffMovement' || !pendingStats.breakdown[activeModule]) {
+      if (!pendingStats.breakdown[activeModule]) {
         return;
       }
       setTabIsLoading(true);
@@ -218,7 +218,38 @@ export default function AuthorizationCenterWIP() {
               </TabsList>
 
               <TabsContent value={activeModule} className=" mt-6">
-                {activeModule === 'staffMovement' ? <Button asChild variant="secondary"><Link to="/staff-movement?view=assigned">Open my movement approvals</Link></Button> : <>
+                {activeModule === 'staffMovement' ? (
+                  <DataPanel
+                    loading={tabIsLoading}
+                    isEmpty={!pendingItems.staffMovement?.length}
+                    empty={{ title: 'No Staff Movement authorizations', description: 'Requests requiring your authorization will appear here.' }}
+                  >
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr>
+                            <th className="p-3 font-medium">Reference</th>
+                            <th className="p-3 font-medium">Employee</th>
+                            <th className="p-3 font-medium">Proposed assignment</th>
+                            <th className="p-3 font-medium">Expected resumption</th>
+                            <th className="p-3 font-medium">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(pendingItems.staffMovement || []).map((item) => (
+                            <tr key={item.id} className="border-t hover:bg-muted/30">
+                              <td className="p-3"><Link className="text-primary" to={'/staff-movement/' + item.id} state={{ action: 'AUTHORIZE' }}>{item.reference || 'Movement #' + item.id}</Link></td>
+                              <td className="p-3">{item.employee?.name || 'Restricted'}</td>
+                              <td className="p-3">{item.proposed?.departmentName || '—'}<span className="block text-xs text-muted-foreground">{item.proposed?.companyName}</span></td>
+                              <td className="p-3 tabular-nums">{formatDate(item.expectedResumptionDate)}</td>
+                              <td className="p-3"><StatusBadge status={item.status} /></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </DataPanel>
+                ) : <>
                 <TransactionsTable
                   moduleName={activeModule}
                   transactions={pendingItems[activeModule]}

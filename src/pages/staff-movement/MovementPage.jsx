@@ -1,338 +1,256 @@
-import { useRead } from './useRead';
 import { useState } from 'react';
-import { useNavigate, useParams, useLocation, Link } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import {
-  PageHeader,
+  BackButton,
   DataPanel,
+  PageHeader,
   RowActions,
-  TablePagination,
   StatusBadge,
-  StatCard,
+  TablePagination,
   formatDate,
   formatDateTime,
 } from '@/components/system';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useGlobalContext } from '@/state/context';
 import { movements } from '@/api/staff-movement.service';
 import { Comparison, Facts, Field } from './fields';
-import { tabs, tabNames, label, display, statuses } from './contract';
-import RequestForm from './RequestForm';
-import Decision from './Decision';
+import { actionLabel, availableTabs, label, statuses, terminalStatuses } from './contract';
+import { useRead } from './useRead';
 import Configuration from './Configuration';
+import Decision from './Decision';
+import RequestForm from './RequestForm';
+
 const base = '/staff-movement';
+const successCopy = {
+  SUBMIT: 'Movement request submitted',
+  RESUBMIT: 'Movement request resubmitted',
+  WITHDRAW: 'Movement request withdrawn',
+  AUTHORIZE: 'Movement request authorized',
+  RETURN: 'Movement request returned',
+  ACCEPT: 'Movement accepted; resumption is still pending',
+  DECLINE: 'Movement returned to the initiating supervisor',
+  AUTHORIZE_RESUMPTION_DATE: 'Early resumption date authorized',
+  CONFIRM_RESUMPTION: 'Resumption confirmed and employee assignment updated',
+  CANCEL: 'Movement cancelled',
+};
+
 function Load({ state }) {
   return <DataPanel loading={state.loading} error={state.error} onRetry={state.reload} />;
 }
-function Detail({ id, o }) {
+
+function assignmentFromSnapshot(record, kind) {
+  return record.snapshots?.find((snapshot) => snapshot.kind === kind)?.assignment;
+}
+
+function Detail({ id, options }) {
   const state = useRead(() => movements.get(id), [id]);
-  const nav = useNavigate(),
-    location = useLocation();
-  const [action, setAction] = useState(location.state?.action),
-    [notice, setNotice] = useState('');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [action, setAction] = useState(location.state?.action || null);
+  const [notice, setNotice] = useState('');
   if (!state.data) return <Load state={state} />;
-  const r = state.data;
-  const active = r.permittedActions.includes(action) ? action : null;
-  const refresh = () => {
+  const record = state.data;
+  const selectedAction = record.permittedActions.includes(action) ? action : null;
+  const edit = selectedAction === 'EDIT' || selectedAction === 'RESUBMIT';
+  const current = assignmentFromSnapshot(record, 'CURRENT') || record.current;
+  const proposedSnapshot = assignmentFromSnapshot(record, 'PROPOSED');
+  const proposed = proposedSnapshot || {
+    ...record.proposed,
+    companyName: record.proposed?.companyName,
+    departmentName: record.proposed?.departmentName,
+    supervisorName: record.proposed?.receivingSupervisorName,
+  };
+
+  const conflict = () => {
     setAction(null);
-    setNotice('This request has changed. Review its current details before taking another action.');
+    setNotice('This request changed while you were working. Review the latest revision before trying again.');
     state.reload();
   };
-  if (active === 'EDIT')
+
+  if (edit && !record.legacy) {
     return (
       <RequestForm
-        o={o}
-        record={r}
+        o={options}
+        record={record}
         onClose={() => setAction(null)}
-        onConflict={refresh}
-        onSaved={(_, next) => {
-          if (!next && r.status === 'DRAFT') {
+        onConflict={conflict}
+        onSaved={(result, completedAction) => {
+          if (!completedAction) {
             toast.success('Draft saved');
-            nav(base + '?view=drafts');
+            navigate(base + '?view=drafts');
             return;
           }
-          setAction(next);
+          toast.success(successCopy[completedAction]);
+          setAction(null);
           state.reload();
-          toast.success('Changes saved');
         }}
       />
     );
-  const source = r.snapshots?.find((x) => x.kind === 'CURRENT')?.assignment || o.employees.find((e) => e.id === r.employeeId);
-  const target = r.snapshots?.find((x) => x.kind === 'PROPOSED')?.assignment;
+  }
+
+  const visibleActions = record.permittedActions.filter((item) => !(record.status === 'RETURNED' && item === 'RESUBMIT'));
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={r.reference || 'Movement draft #' + r.id}
-        description={r.status === 'APPROVED' ? 'Approved. Implementation is pending.' : display('employeeId', r.employeeId, o)}
-        actions={
-          <Button variant="secondary" onClick={() => nav(base)}>
-            Back to requests
-          </Button>
-        }
-      />
-      <StatusBadge status={r.status} />
-      {notice && <p role="status">{notice}</p>}
-      {active ? (
+    <div className="space-y-6">
+      <div className="flex items-start gap-2">
+        <BackButton fallback={base} />
+        <PageHeader
+          className="flex-1"
+          title={record.reference || (record.legacy ? 'Legacy movement #' + record.id : 'Movement draft #' + record.id)}
+          description={record.employee ? record.employee.name + ' · ' + record.employee.staffId : 'Read-only legacy movement'}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StatusBadge status={record.status} />
+        {!selectedAction && visibleActions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {visibleActions.map((item, index) => (
+              <Button key={item} variant={index === 0 ? 'default' : 'secondary'} onClick={() => setAction(item)}>
+                {record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionLabel[item] || label(item)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      {notice && <p role="status" className="rounded-md border bg-muted/30 p-3 text-sm">{notice}</p>}
+      {selectedAction && !edit && (
         <Decision
-          key={active + r.revision}
-          record={r}
-          action={active}
-          o={o}
+          key={selectedAction + record.revision}
+          record={record}
+          action={selectedAction}
           onClose={() => setAction(null)}
-          onConflict={refresh}
+          onConflict={conflict}
           onDone={() => {
-            if (['WITHDRAW', 'SUBMIT'].includes(active)) {
-              toast.success(active === 'WITHDRAW' ? 'Draft discarded' : 'Request submitted');
-              nav(base + '?view=' + (active === 'WITHDRAW' ? 'drafts' : 'initiated'));
-              return;
-            }
+            toast.success(successCopy[selectedAction] || 'Movement request updated');
             setAction(null);
             setNotice('');
             state.reload();
-            toast.success('Movement request updated');
           }}
         />
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {r.permittedActions.map((v, i) => (
-            <Button key={v} variant={i ? 'secondary' : 'default'} onClick={() => setAction(v)}>
-              {label(v)}
-            </Button>
-          ))}
-        </div>
       )}
-      <Facts
-        o={o}
-        values={{
-          categoryId: r.categoryId,
-          path: label(r.path),
-          stage: r.stage ? label(r.stage) : undefined,
-          effectiveDate: r.effectiveDate,
-          workflowVersion: r.workflowVersionId,
-        }}
-      />
-      {r.form && (
-        <>
-          <h2 className="text-lg font-semibold">Assignment comparison</h2>
-          <Comparison source={source} target={r.form} o={o} />
-          {target && (
-            <details>
-              <summary>Original proposed assignment</summary>
-              <Facts values={target} o={o} />
-            </details>
-          )}
-          <h2 className="text-lg font-semibold">Request information</h2>
-          <Facts values={r.form} o={o} />
-          <p className="text-sm text-muted-foreground">
-            Unavailable assignment data and headcount require documented HR verification.
-          </p>
-        </>
-      )}
-      {r.correction && <p>Requested correction: {r.correction.notes}</p>}
-      {r.decisions && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Approval timeline</h2>
-          {!r.decisions.length && <p>No decisions recorded.</p>}
-          {r.decisions.map((d, i) => (
-            <article key={d.id || i} className="rounded-md border p-3">
-              <strong>{label(d.decision)}</strong>
-              <p className="text-sm text-muted-foreground">
-                {formatDateTime(d.createdAt)} / Revision {d.requestRevision}
-                {d.actorUserId ? ' / User #' + d.actorUserId : ''}
-              </p>
-              {d.notes && <p>{d.notes}</p>}
-              <Facts o={o} values={d.evidence} />
-            </article>
-          ))}
+
+      <section className="space-y-4 rounded-lg border bg-card p-4">
+        <h2 className="text-section-title font-semibold">Assignment</h2>
+        <Comparison current={current} proposed={proposed} />
+        <Facts
+          values={{
+            expectedResumptionDate: record.expectedResumptionDate,
+            actualResumptionDate: record.resumption?.actualDate,
+            confirmedAt: record.resumption?.confirmedAt ? formatDateTime(record.resumption.confirmedAt) : undefined,
+          }}
+          labels={{ confirmedAt: 'Resumption confirmed at' }}
+        />
+      </section>
+
+      {record.form && (
+        <section className="space-y-4 rounded-lg border bg-card p-4">
+          <h2 className="text-section-title font-semibold">Movement information</h2>
+          <Facts values={{ reason: record.form.reason, additionalInformation: record.form.additionalInformation }} />
+          {record.returnReason && <div className="rounded-md border bg-muted/30 p-3 text-sm"><strong>Returned for correction</strong><p>{record.returnReason.reason}</p><p className="text-muted-foreground">{formatDateTime(record.returnReason.at)}</p></div>}
         </section>
       )}
-      {r.history && (
-        <details>
-          <summary>Audit history</summary>
-          {r.history.map((h) => (
-            <p key={h.id} className="border-b py-2 text-sm">
-              {formatDateTime(h.createdAt)} / {label(h.changes?.action || h.action)} / User #{h.actorUserId} / Revision{' '}
-              {h.changes?.revision}
-            </p>
-          ))}
-        </details>
+
+      {record.crossSbu && (
+        <section className="space-y-3 rounded-lg border bg-card p-4">
+          <h2 className="text-section-title font-semibold">Payroll readiness</h2>
+          {record.payrollReadiness ? (
+            <Facts values={{ confirmed: record.payrollReadiness.confirmed ? 'Confirmed' : 'Not confirmed', firstDestinationPayrollMonth: record.payrollReadiness.payrollPeriod }} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Destination payroll readiness has not been confirmed for the current authorization cycle.</p>
+          )}
+          <p className="text-sm text-muted-foreground">The originating SBU is responsible through the preceding payroll month. Historical payroll remains with the SBU that generated it.</p>
+        </section>
       )}
-      {r.submissions?.length > 0 && (
-        <details>
-          <summary>Previous submissions</summary>
-          {r.submissions.map((s) => (
-            <div key={s.id} className="border-t py-3">
-              <strong>{s.kind}</strong>
-              <Facts values={s.assignment?.form} o={o} />
-            </div>
-          ))}
+
+      <section className="space-y-3">
+        <h2 className="text-section-title font-semibold">Decision timeline</h2>
+        {!record.decisions?.length && <p className="text-sm text-muted-foreground">No decisions have been recorded.</p>}
+        {record.decisions?.map((decision, index) => (
+          <article key={decision.id || index} className="rounded-lg border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><strong>{label(decision.decision)}</strong><span className="text-sm text-muted-foreground">Cycle {decision.cycle || 1}</span></div>
+            <p className="text-sm text-muted-foreground">{label(decision.stage || 'Workflow')} · {formatDateTime(decision.createdAt)} · Request revision {decision.requestRevision}</p>
+            {decision.notes && <p className="mt-2 text-sm">{decision.notes}</p>}
+          </article>
+        ))}
+      </section>
+
+      {record.history && (
+        <details className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer font-semibold">Audit history</summary>
+          <div className="mt-3 space-y-2">{record.history.map((entry, index) => <p key={entry.id || index} className="border-t pt-2 text-sm">{formatDateTime(entry.createdAt)} · {label(entry.changes?.action || entry.action)} · Revision {entry.changes?.revision || '—'}</p>)}</div>
         </details>
       )}
     </div>
   );
 }
-function Dashboard({ o, hr }) {
-  const nav = useNavigate();
+
+function filterRows(rows, filter) {
+  if (filter === 'inProgress') return rows.filter((row) => !terminalStatuses.includes(row.status) && row.status !== 'DRAFT');
+  if (filter === 'closed') return rows.filter((row) => row.status !== 'COMPLETED' && (terminalStatuses.includes(row.status) || (row.legacy && row.status === 'DRAFT')));
+  return rows;
+}
+
+function Dashboard({ options }) {
+  const navigate = useNavigate();
   const location = useLocation();
-  const [view, setView] = useState(new URLSearchParams(location.search).get('view') || (hr ? 'accessible' : 'initiated')),
-    [page, setPage] = useState(1),
-    [search, setSearch] = useState(''),
-    [status, setStatus] = useState('');
-  const counts = useRead(async () => {
-    const views = hr ? ['accessible', 'assigned', 'initiated', 'drafts'] : ['initiated', 'incoming', 'assigned', 'drafts'];
-    return Object.fromEntries(
-      await Promise.all(views.map(async (key) => [key, (await movements.list({ view: key, rows: 1 })).total])),
-    );
-  }, [hr]);
-  const allowed = tabs(o, hr, counts.data?.assigned),
-    selected = allowed.includes(view) ? view : allowed[0];
+  const tabList = availableTabs(options);
+  const requested = new URLSearchParams(location.search).get('view');
+  const initial = tabList.some((tab) => tab.key === requested) ? requested : tabList[0]?.key;
+  const [selected, setSelected] = useState(initial);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const tab = tabList.find((item) => item.key === selected) || tabList[0];
+  const semanticFilter = tab?.filter;
   const list = useRead(
-    () =>
-      selected === 'configuration'
-        ? null
-        : movements.list({ view: selected, page, rows: 15, search: search || undefined, status: status || undefined }),
-    [selected, page, status, search],
+    () => tab?.key === 'configuration' ? null : movements.list({
+      view: tab?.view,
+      page: semanticFilter ? 1 : page,
+      rows: semanticFilter ? 100 : 15,
+      search: search || undefined,
+      status: tab?.status || status || undefined,
+    }),
+    [tab?.key, page, search, status],
   );
-  const rows = list.data?.rows || [];
+  const rows = filterRows(list.data?.rows || [], semanticFilter);
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Staff movement"
-        description="Request a change of assignment and track its reviews."
-        actions={<Button onClick={() => nav(base + '/new')}>New request</Button>}
+        description="Initiate, authorize and track employee movements through confirmed resumption."
+        actions={options.capabilities.initiate ? <Button onClick={() => navigate(base + '/new')}>New movement</Button> : null}
       />
-      {counts.data && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {Object.entries(counts.data)
-            .filter(([v]) => allowed.includes(v))
-            .map(([v, n]) => (
-              <StatCard key={v} label={tabNames[v]} value={n} />
-            ))}
-        </div>
-      )}
-      <Tabs
-        value={selected}
-        onValueChange={(v) => {
-          setView(v);
-          setPage(1);
-          setSearch('');
-          setStatus('');
-        }}
-      >
+      <Tabs value={tab?.key} onValueChange={(key) => { setSelected(key); setPage(1); setSearch(''); setStatus(''); navigate(base + '?view=' + key, { replace: true }); }}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start">
-          {allowed.map((v) => (
-            <TabsTrigger key={v} value={v}>
-              {tabNames[v]}
-              {v === 'drafts' && counts.data ? ' (' + counts.data.drafts + ')' : ''}
-            </TabsTrigger>
-          ))}
+          {tabList.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}
         </TabsList>
       </Tabs>
-      {selected === 'configuration' ? (
-        <Configuration o={o} />
-      ) : (
+      {tab?.key === 'configuration' ? <Configuration o={options} /> : (
         <DataPanel
           loading={list.loading}
           error={list.error}
           onRetry={list.reload}
           isEmpty={!rows.length}
-          empty={{ title: 'No matching requests', description: 'Requests in this view will appear here.' }}
-          toolbar={
-            <div className="flex flex-wrap gap-2">
-              <Input
-                aria-label="Search by reference or request ID"
-                placeholder="Search reference or ID"
-                className="w-56"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-              />
-              {selected !== 'drafts' && (
-                <Field
-                  name="statusFilter"
-                  title="Status"
-                  value={status || 'ALL'}
-                  options={[
-                    { id: 'ALL', name: 'All statuses' },
-                    ...statuses.filter((v) => v !== 'DRAFT').map((v) => ({ id: v, name: label(v) })),
-                  ]}
-                  onChange={(v) => {
-                    setStatus(v === 'ALL' ? '' : v);
-                    setPage(1);
-                  }}
-                />
-              )}
-            </div>
-          }
-          footer={list.data && <TablePagination page={page} pageSize={15} total={list.data.total} onPageChange={setPage} />}
+          empty={{ title: 'No matching movements', description: 'Requests available in this view will appear here.' }}
+          toolbar={<div className="flex flex-wrap gap-3"><Input aria-label="Search movements" placeholder="Search reference or employee" className="w-64" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />{!semanticFilter && !tab?.status && tab?.view !== 'drafts' && <Field name="statusFilter" title="Status" value={status || 'ALL'} options={[{ id: 'ALL', name: 'All statuses' }, ...statuses.map((item) => ({ id: item, name: label(item) }))]} onChange={(value) => { setStatus(value === 'ALL' ? '' : value); setPage(1); }} />}</div>}
+          footer={!semanticFilter && list.data && <TablePagination page={page} pageSize={15} total={list.data.total} onPageChange={setPage} />}
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  {[
-                    'Reference',
-                    'Employee',
-                    'Category',
-                    'Current department',
-                    'Proposed department',
-                    selected === 'drafts' ? 'Last updated' : 'Effective date',
-                    'Stage',
-                    'Status',
-                    'Actions',
-                  ].map((k) => (
-                    <th key={k} className="whitespace-nowrap p-2 font-medium">
-                      {k}
-                    </th>
-                  ))}
+              <thead><tr><th className="p-3 font-medium">Reference</th><th className="p-3 font-medium">Employee</th><th className="p-3 font-medium">Current assignment</th><th className="p-3 font-medium">Proposed assignment</th><th className="p-3 font-medium">Expected resumption</th><th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Actions</th></tr></thead>
+              <tbody>{rows.map((record) => (
+                <tr key={record.id} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => navigate(base + '/' + record.id)}>
+                  <td className="p-3"><Link className="text-primary" to={base + '/' + record.id}>{record.reference || (record.legacy ? 'Legacy #' : 'Draft #') + record.id}</Link></td>
+                  <td className="p-3">{record.employee?.name || 'Restricted'}</td>
+                  <td className="p-3">{record.current?.departmentName || '—'}<span className="block text-xs text-muted-foreground">{record.current?.companyName}</span></td>
+                  <td className="p-3">{record.proposed?.departmentName || 'Incomplete draft'}<span className="block text-xs text-muted-foreground">{record.proposed?.companyName}</span></td>
+                  <td className="p-3 tabular-nums">{formatDate(record.expectedResumptionDate)}</td>
+                  <td className="p-3"><StatusBadge status={record.status} /></td>
+                  <td className="p-3"><RowActions items={[{ label: 'View details', onSelect: () => navigate(base + '/' + record.id) }, ...record.permittedActions.filter((item) => item !== 'RESUBMIT').map((item) => ({ label: record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionLabel[item], destructive: ['WITHDRAW', 'CANCEL'].includes(item), onSelect: () => navigate(base + '/' + record.id, { state: { action: item } }) }))]} /></td>
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="p-2">
-                      <Link className="text-primary" to={base + '/' + r.id}>
-                        {r.reference || 'Draft #' + r.id}
-                      </Link>
-                    </td>
-                    {[
-                      ['employeeId', r.employeeId],
-                      ['categoryId', r.categoryId],
-                      ['departmentId', r.currentDepartmentId],
-                      ['departmentId', r.proposedDepartmentId],
-                    ].map(([k, v], i) => (
-                      <td key={i} className="p-2">
-                        {display(k, v, o)}
-                      </td>
-                    ))}
-                    <td>{selected === 'drafts' ? formatDateTime(r.updatedAt) : formatDate(r.effectiveDate)}</td>
-                    <td>{label(r.stage) || 'None'}</td>
-                    <td>
-                      <StatusBadge status={r.status} />
-                    </td>
-                    <td>
-                      <RowActions
-                        items={[
-                          { label: 'View details', onSelect: () => nav(base + '/' + r.id) },
-                          ...r.permittedActions.map((action) => ({
-                            label:
-                              r.status === 'DRAFT' && action === 'EDIT'
-                                ? 'Continue Editing'
-                                : r.status === 'DRAFT' && action === 'WITHDRAW'
-                                  ? 'Discard Draft'
-                                  : label(action),
-                            onSelect: () => nav(base + '/' + r.id, { state: { action } }),
-                          })),
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              ))}</tbody>
             </table>
           </div>
         </DataPanel>
@@ -340,29 +258,28 @@ function Dashboard({ o, hr }) {
     </div>
   );
 }
+
 export default function MovementPage() {
-  const { currentUser } = useGlobalContext();
-  const { id } = useParams(),
-    nav = useNavigate();
-  const state = useRead(() => movements.options(), [currentUser?.id, id]);
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const state = useRead(() => movements.options(), [id]);
+  if (state.error && /access|required|identity|forbidden/i.test(state.error)) {
+    return <main className="mx-auto w-full max-w-7xl p-4 sm:p-6"><PageHeader title="Access denied" description="You do not have an authorized Staff Movement role or organizational scope." /></main>;
+  }
   return (
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6">
-      {!state.data ? (
-        <Load state={state} />
-      ) : id === 'new' ? (
-        <RequestForm
-          o={state.data}
-          onClose={() => nav(base)}
-          onSaved={(r, action) => {
-            toast.success('Draft saved');
-            nav(action ? base + '/' + r.id : base + '?view=drafts', { replace: true, state: { action } });
-          }}
-        />
-      ) : id ? (
-        <Detail key={id} id={id} o={state.data} />
-      ) : (
-        <Dashboard o={state.data} hr={!!currentUser?.isHR} />
-      )}
+      {!state.data ? <Load state={state} /> : id === 'new' ? (
+        state.data.capabilities.initiate ? (
+          <RequestForm
+            o={state.data}
+            onClose={() => navigate(base)}
+            onSaved={(result, action) => {
+              toast.success(action ? successCopy[action] : 'Draft saved');
+              navigate(action ? base + '/' + result.id : base + '?view=drafts', { replace: true });
+            }}
+          />
+        ) : <PageHeader title="Access denied" description="Only a current supervisor can initiate a Staff Movement request." />
+      ) : id ? <Detail key={id} id={id} options={state.data} /> : <Dashboard options={state.data} />}
     </main>
   );
 }

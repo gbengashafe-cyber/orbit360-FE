@@ -57,9 +57,7 @@ import logo from '../ORBIT360_logo_white.png';
  * - Visibility only reads existing flags (isHR, isSupervisor, isAdmin, permissions, employee record). It never grants access.
  */
 
-// Supervisor-initiated Staff Movement is not built yet: /staff-movement still presents the employee self-initiation flow
-// to non-HR users. Keep the Team management entry off until the revised workflow ships.
-const SUPERVISOR_STAFF_MOVEMENT_READY = false;
+const SUPERVISOR_STAFF_MOVEMENT_READY = true;
 
 const NAV = {
   // Employee portal
@@ -70,11 +68,17 @@ const NAV = {
     icon: ClipboardList,
     requiresSupervisor: true,
   },
+  hrAuthorization: {
+    title: 'Authorization Center',
+    url: createPageUrl('authorization-center'),
+    icon: ClipboardList,
+  },
   teamStaffMovement: {
     title: 'Staff Movement',
     url: '/staff-movement',
     icon: Users2,
     requiresEmployeeRecord: true,
+    requiresSupervisor: true,
     enabled: SUPERVISOR_STAFF_MOVEMENT_READY,
   },
   leave: { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
@@ -92,7 +96,13 @@ const NAV = {
   recruitmentApprovals: { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
   // The onboarding API requires MANAGE_ONBOARDING, so the item is hidden for users without it.
   onboarding: { title: 'Onboarding', url: createPageUrl('Onboarding'), icon: ClipboardList, permissions: ['MANAGE_ONBOARDING'] },
-  staffMovement: { title: 'Staff Movement', url: '/staff-movement', icon: Users2, requiresEmployeeRecord: true },
+  staffMovement: {
+    title: 'Staff Movement',
+    url: '/staff-movement',
+    icon: Users2,
+    requiresEmployeeRecord: true,
+    permissions: ['REVIEW_STAFF_MOVEMENT', 'APPROVE_STAFF_MOVEMENT', 'MANAGE_STAFF_MOVEMENT_CONFIGURATION'],
+  },
   exitReview: { title: 'Exit Review', url: '/ExitApprovals', icon: UserRoundX },
   leaveApprovals: { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
   payrolls: { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
@@ -142,7 +152,7 @@ const HR_SECTIONS = [
   { key: 'relations', heading: 'Employee relations', items: [NAV.complaintManagement] },
 ];
 
-const AUTHORIZATION_SECTIONS = [{ key: 'authorization', items: [NAV.authorization] }];
+const AUTHORIZATION_SECTIONS = [{ key: 'authorization', items: [NAV.hrAuthorization] }];
 const ADMIN_SECTIONS = [{ key: 'admin', items: [NAV.userManagement, NAV.installApp] }];
 
 const hasAnyPermission = (user, permissions) => {
@@ -188,7 +198,7 @@ const LayoutContent = ({ children }) => {
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
   const userIsHR = Boolean(currentUser?.isHR);
   const userIsHRManager = userIsHR && isHRManager(currentUser);
-  const showAuthorizationGroup = userIsHRManager && Boolean(currentUser?.isSupervisor);
+  const showAuthorizationGroup = userIsHRManager;
 
   const hrSections = userIsHR ? visibleSections(HR_SECTIONS, currentUser) : [];
   const authorizationSections = showAuthorizationGroup ? visibleSections(AUTHORIZATION_SECTIONS, currentUser) : [];
