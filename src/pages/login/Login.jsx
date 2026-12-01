@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import logo from '../../orbit360_logo-new.png';
 
 export const LoginPage = () => {
@@ -108,6 +108,9 @@ export const LoginPage = () => {
               >
                 {loading ? 'Logging In...' : 'Log In'}
               </Button>
+              <Link className="text-sm text-blue-700 underline" to="/request-password-setup">
+                Set or reset your password
+              </Link>
             </div>
             {error ? (
               <div className="my-4">

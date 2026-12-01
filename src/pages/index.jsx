@@ -18,6 +18,7 @@ import Layout from './Layout.jsx';
 import LeaveApprovals from './LeaveApprovals';
 import LeaveManagement from './LeaveManagement';
 import { LoginPage } from './login/Login';
+import { CompletePasswordSetup, RequestPasswordSetup } from './login/PasswordSetup';
 import Onboarding from './Onboarding';
 import Payroll from './Payroll';
 import Recruitment from './Recruitment';
@@ -91,60 +92,56 @@ function _getCurrentPage(url) {
 
 function PagesContent() {
   const location = useLocation();
-  const currentPage = _getCurrentPage(location.pathname);
+  const isPasswordSetupPage = ['/setup-password', '/request-password-setup'].includes(location.pathname);
+  const currentPage = isPasswordSetupPage ? 'login' : _getCurrentPage(location.pathname);
 
   return (
     <Layout currentPageName={currentPage}>
       <Routes>
         <Route path="/login" element={isLoggedIn() ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+        <Route path="/setup-password" element={<CompletePasswordSetup />} />
+        <Route path="/request-password-setup" element={<RequestPasswordSetup />} />
         <Route path="/" element={<Dashboard />} />
+
+        {/* HR Routes */}
         <Route path="/hr-dashboard" element={<HRDashboard />} />
-        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/authorization-center" element={<AuthorizationCenterWIP />} />
         <Route path="/training-request-reviews" element={<TrainingRequestReview />} />
-
-        <Route path="/UserManagement" element={<UserManagement />} />
-
+        <Route path="/DocumentManagement" element={<DocumentManagement />} />
         <Route path="/payroll" element={<Payroll />} />
+        <Route path="/employees" element={<Employees />} />
+        <Route path="/payslips" element={<MyPayslips />} />
+        <Route path="/leave-approvals" element={<LeaveApprovals />} />
+        <Route path="/ExitApprovals" element={<ExitApprovals />} />
+
+        {/* Employee routes */}
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/my-payslips" element={<MyPayslips />} />
+        <Route path="/employee-cooperative" element={<EmployeeCooperative />} />
+        <Route path="/leave-management" element={<LeaveManagement />} />
+        <Route path="/exit-management" element={<ExitManagement />} />
+        <Route path="/company-documents" element={<CompanyDocuments />} />
+        <Route path="/request-training" element={<RequestTraining />} />
+
+        {/* Admin routes */}
+        <Route path="/user-management" element={<UserManagement />} />
+        <Route path="/audit/leaves" element={<AuditLeaves />} />
+
+        <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />
 
         <Route path="/Recruitment" element={<Recruitment />} />
 
         <Route path="/RecruitmentApprovals" element={<RecruitmentApprovals />} />
 
-        <Route path="/Employees" element={<Employees />} />
-
         <Route path="/TaxCalculator" element={<TaxCalculator />} />
 
-        <Route path="/HRDashboard" element={<HRDashboard />} />
-
-        <Route path="/DocumentManagement" element={<DocumentManagement />} />
-
-        <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />
-
         <Route path="/Onboarding" element={<Onboarding />} />
-
-        <Route path="/my-payslips" element={<MyPayslips />} />
-
-        <Route path="/payslips" element={<MyPayslips />} />
-
-        <Route path="/leave-management" element={<LeaveManagement />} />
-
-        <Route path="/leave-approvals" element={<LeaveApprovals />} />
-
-        <Route path="/exit-management" element={<ExitManagement />} />
-
-        <Route path="/ExitApprovals" element={<ExitApprovals />} />
 
         <Route path="/StaffComplaints" element={<StaffComplaints />} />
 
         <Route path="/ComplaintManagement" element={<ComplaintManagement />} />
 
-        <Route path="/request-training" element={<RequestTraining />} />
-
         <Route path="/cooperative" element={<Cooperative />} />
-        <Route path="/employee-cooperative" element={<EmployeeCooperative />} />
-
-        <Route path="/CompanyDocuments" element={<CompanyDocuments />} />
       </Routes>
     </Layout>
   );
