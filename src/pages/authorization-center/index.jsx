@@ -1,4 +1,4 @@
-import { employeeService, exitService, leaveService, payrollService, recruitmentService, trainingService } from '@/api';
+import { employeeService, exitService, leaveService, payrollService, recruitmentService, trainingService, userService } from '@/api';
 import { authorizationService } from '@/api/authorization.service';
 import { loanService } from '@/api/loan.service';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
@@ -50,6 +50,11 @@ export default function AuthorizationCenterWIP() {
   }, [getPendingCount, refreshKey]);
 
   useEffect(() => {
+    const modules = Object.keys(pendingStats.breakdown);
+    if (modules.length && !modules.includes(activeModule)) setActiveModule(modules[0]);
+  }, [activeModule, pendingStats.breakdown]);
+
+  useEffect(() => {
     return () => {
       setAuthorizeError(null);
     };
@@ -87,12 +92,15 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (action === 'reject' && !approverNote) {
+      if (action === 'reject' && !approverNote && moduleName !== 'user changes') {
         setAuthorizeError('Note is required if action is `Reject`');
         return;
       }
 
       switch (moduleName) {
+        case 'user changes':
+          responsePayload = await userService.reviewChangeRequest(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+          break;
         case 'loans': {
           action === 'approve'
             ? (responsePayload = await loanService.approveLoan(item.id, { approverNote }))
@@ -144,8 +152,7 @@ export default function AuthorizationCenterWIP() {
         });
       }
       setViewingItem(null);
-      await getPendingCount();
-      await loadPendingModuleItems();
+      refresh();
     } catch (error) {
       logger.error({ caller: 'Handle item authorization', payload: error });
       setAuthorizeError(error.message || 'Unable to process this request. Kindly contact the system administrator');
@@ -168,7 +175,21 @@ export default function AuthorizationCenterWIP() {
     permissions.includes('approve_all_requests') ||
     permissions.some((permission) => permission.includes('approve'));
 
-  const canAuthorize = hasApprovalPermission || userRole === 'admin';
+  const isUserAdmin = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
+  const supervisorCanAuthorize = currentUser?.isSupervisor && activeModule === 'leaves';
+  const canAuthorize = activeModule === 'user changes'
+    ? isUserAdmin && Number(viewingItem?.requestedBy) !== Number(currentUser?.id)
+    : hasApprovalPermission || userRole === 'admin' || supervisorCanAuthorize;
+
+  const openItem = async (item) => {
+    if (activeModule !== 'user changes') return setViewingItem(item);
+    try {
+      const response = await userService.getUserById(item.userId);
+      setViewingItem({ ...item, currentUserState: response.data });
+    } catch (error) {
+      toast.error('Error', { description: error.message || 'Unable to load the current account.' });
+    }
+  };
 
   return (
     <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
@@ -221,7 +242,7 @@ export default function AuthorizationCenterWIP() {
                 <TransactionsTable
                   moduleName={activeModule}
                   transactions={pendingItems[activeModule]}
-                  setViewingItem={setViewingItem}
+                  setViewingItem={openItem}
                   pagination={pendingItemsPagination[activeModule]}
                   setRows={setRows}
                   isLoading={tabIsLoading}

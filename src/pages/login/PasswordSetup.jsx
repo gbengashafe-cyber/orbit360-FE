@@ -4,6 +4,22 @@ import { APIWithoutAuth } from '@/api/apiClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import logo from '../../orbit360_logo-new.png';
+
+function AuthenticationPage({ title, children }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-blue-600 px-5 py-10">
+      <Card className="w-full max-w-md rounded-3xl border-0 shadow-xl">
+        <CardHeader className="space-y-5">
+          <img src={logo} alt="Orbit360" className="mx-auto w-40" />
+          <CardTitle className="text-center text-2xl text-blue-700">{title}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">{children}</CardContent>
+      </Card>
+    </main>
+  );
+}
 
 export function RequestPasswordSetup() {
   const [email, setEmail] = useState('');
@@ -26,8 +42,7 @@ export function RequestPasswordSetup() {
   };
 
   return (
-    <main className="mx-auto mt-16 max-w-md space-y-5 rounded-xl border bg-white p-6">
-      <h1 className="text-2xl font-bold">Set or reset your password</h1>
+    <AuthenticationPage title="Set or reset your password">
       <p>Enter your employee email address. If your account is eligible, we will send a password link.</p>
       {message ? (
         <p role="status">{message}</p>
@@ -47,13 +62,13 @@ export function RequestPasswordSetup() {
               {error}
             </p>
           )}
-          <Button disabled={loading}>{loading ? 'Sending…' : 'Send password link'}</Button>
+          <Button className="w-full bg-blue-600 hover:bg-blue-700" disabled={loading}>{loading ? 'Sending…' : 'Send password link'}</Button>
         </form>
       )}
       <Link className="block text-blue-700 underline" to="/login">
         Back to sign in
       </Link>
-    </main>
+    </AuthenticationPage>
   );
 }
 
@@ -90,8 +105,7 @@ export function CompletePasswordSetup() {
   };
 
   return (
-    <main className="mx-auto mt-16 max-w-md space-y-5 rounded-xl border bg-white p-6">
-      <h1 className="text-2xl font-bold">Set or reset your password</h1>
+    <AuthenticationPage title="Set or reset your password">
       {complete ? (
         <p role="status">Your password has been set. You can now sign in.</p>
       ) : !token ? (
@@ -135,7 +149,7 @@ export function CompletePasswordSetup() {
               {error}
             </p>
           )}
-          <Button disabled={loading}>{loading ? 'Saving…' : 'Set password'}</Button>
+          <Button className="w-full bg-blue-600 hover:bg-blue-700" disabled={loading}>{loading ? 'Saving…' : 'Set password'}</Button>
         </form>
       )}
       {!complete && token && (
@@ -146,6 +160,6 @@ export function CompletePasswordSetup() {
       <Link className="block text-blue-700 underline" to="/login">
         Back to sign in
       </Link>
-    </main>
+    </AuthenticationPage>
   );
 }

@@ -15,11 +15,23 @@ export const userService = {
   },
 
   async createUser(data) {
-    return apiClient.post(ApiRoutes.CreateUser, data);
+    return apiClient.post(ApiRoutes.user.createUser, data);
   },
 
   async updateUser(id, data) {
     return apiClient.put(ApiRoutes.UpdateUser(id), data);
+  },
+
+  async getChangeRequests(page = 1, rows = 10) {
+    return apiClient.get(`/v1/users/change-requests?page=${page}&rows=${rows}`);
+  },
+
+  async submitChangeRequest(id, data) {
+    return apiClient.post(`/v1/users/${id}/change-requests`, data);
+  },
+
+  async reviewChangeRequest(id, decision, comment) {
+    return apiClient.post(`/v1/users/change-requests/${id}/${decision}`, { comment: comment || null });
   },
 
   async deleteUser(id) {
@@ -34,7 +46,4 @@ export const userService = {
     return apiClient.post(ApiRoutes.Logout);
   },
 
-  async googleCallback(token) {
-    return apiClient.post(ApiRoutes.GoogleCallback, { token });
-  },
 };

@@ -3,8 +3,10 @@ import { Separator } from '@/components/ui/separator';
 import { FieldDisplay } from './shared/field-display';
 import { TYPE_RENDERERS } from './shared/field-renderers';
 import { resolvePath } from './shared/resolve.path';
+import { UserChangeDetails } from './user-change-details';
 
 export function RequestDetailsView({ item, moduleName }) {
+  if (moduleName === 'user changes') return <UserChangeDetails item={item} />;
   const schema = MODULE_SCHEMAS[moduleName];
 
   if (!schema) {

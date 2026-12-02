@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { leaveService } from '@/api';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { showToast } from '@/utils/toast';
 import LeaveReviewDetails from './LeaveReviewDetails';
@@ -12,6 +13,7 @@ export default function EmployeeLeaveRequests() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [cancelling, setCancelling] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,11 +44,12 @@ export default function EmployeeLeaveRequests() {
     };
   }, [page, refresh]);
 
-  const cancelRequest = async (request) => {
-    if (!window.confirm(`Cancel leave request ${request.id}?`)) return;
+  const cancelRequest = async () => {
+    if (!cancelling) return;
     setLoading(true);
     try {
-      await leaveService.deleteLeave(request.id);
+      await leaveService.deleteLeave(cancelling.id);
+      setCancelling(null);
       showToast.success('Leave request cancelled successfully', 'Success');
       setRefresh((value) => value + 1);
     } catch (err) {
@@ -93,7 +96,7 @@ export default function EmployeeLeaveRequests() {
                   }}
                 />
                 {request.status !== 'approved' && (
-                  <Button type="button" variant="outline" disabled={loading} onClick={() => cancelRequest(request)}>
+                  <Button type="button" variant="outline" disabled={loading} onClick={() => setCancelling(request)}>
                     Cancel request
                   </Button>
                 )}
@@ -118,6 +121,27 @@ export default function EmployeeLeaveRequests() {
           Next
         </Button>
       </div>
+      <Dialog
+        open={!!cancelling}
+        onOpenChange={(open) => {
+          if (!open) setCancelling(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel leave request</DialogTitle>
+            <DialogDescription>Cancel request #{cancelling?.id}?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCancelling(null)}>
+              Keep request
+            </Button>
+            <Button type="button" variant="destructive" disabled={loading} onClick={cancelRequest}>
+              Cancel request
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

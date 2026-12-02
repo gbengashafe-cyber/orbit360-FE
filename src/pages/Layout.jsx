@@ -47,7 +47,7 @@ import logo from '../ORBIT360_logo_white.png';
 const hrNav = [
   { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
   { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList },
-  { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
+  { title: 'Employees', url: createPageUrl('employees'), icon: Users2 },
   { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
   { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
   { title: 'Cooperative & Loans', url: createPageUrl('Cooperative'), icon: HandCoins },
@@ -158,6 +158,8 @@ const LayoutContent = ({ children }) => {
                 if (![createPageUrl('authorization-center'), createPageUrl('exit-approvals')].includes(_item.url)) {
                   return true;
                 }
+                const canApprove = currentUser?.permissions?.some((permission) => permission.startsWith('APPROVE_'));
+                if (_item.url === createPageUrl('authorization-center')) return currentUser.isSupervisor || canApprove || isAdmin;
                 return currentUser.isSupervisor;
               })
               .sort((a, b) => (a.title > b.title ? 1 : -1))

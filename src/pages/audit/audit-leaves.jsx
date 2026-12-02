@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/api';
 import { useGlobalContext } from '@/state/context';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
+import { ClipboardList } from 'lucide-react';
 
 const ROWS = 25;
 
@@ -44,9 +50,14 @@ export default function AuditLeaves() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
-      <header>
-        <h1 className="text-3xl font-bold">Audit: leave requests</h1>
-        <p className="mt-1 text-gray-600">Read-only request details. Contact details, notes and attachments are excluded.</p>
+      <header className="flex items-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-700 to-purple-800 text-white">
+          <ClipboardList className="h-6 w-6" />
+        </div>
+        <div>
+          <h1 className="text-3xl font-bold">Audit: leave requests</h1>
+          <p className="mt-1 text-gray-600">Read-only request details. Contact details, notes and attachments are excluded.</p>
+        </div>
       </header>
       {error && (
         <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-800">
@@ -54,62 +65,71 @@ export default function AuditLeaves() {
         </div>
       )}
       {loading && <p role="status">Loading…</p>}
-      <section className="rounded-lg border bg-white p-4">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="p-2">Request ID</th>
-                <th className="p-2">Employee</th>
-                <th className="p-2">Start</th>
-                <th className="p-2">End</th>
-                <th className="p-2">Status</th>
-                <th className="p-2">Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((request) => (
-                <tr key={request.id} className="border-b align-top">
-                  <td className="p-2">{request.id}</td>
-                  <td className="p-2">{request.employee ? `${request.employee.firstName} ${request.employee.lastName}` : '—'}</td>
-                  <td className="p-2">{request.startDate ? new Date(request.startDate).toLocaleDateString() : '—'}</td>
-                  <td className="p-2">{request.endDate ? new Date(request.endDate).toLocaleDateString() : '—'}</td>
-                  <td className="p-2">{request.status}</td>
-                  <td className="whitespace-pre-wrap p-2">{request.reason || '—'}</td>
-                </tr>
-              ))}
-              {!loading && !error && !requests.length && (
-                <tr>
-                  <td colSpan={6} className="p-4 text-gray-500">
-                    No leave requests found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex items-center justify-end gap-3 pt-4 text-sm">
-          <button
-            type="button"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage(page - 1)}
-            className="rounded border px-3 py-1 disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span>
-            Page {page} of {Math.max(pages, 1)}
-          </span>
-          <button
-            type="button"
-            disabled={page >= pages || loading}
-            onClick={() => setPage(page + 1)}
-            className="rounded border px-3 py-1 disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      </section>
+      <Card className="border-gray-200 bg-white/90 shadow-xl shadow-gray-200/50">
+        <CardHeader>
+          <CardTitle>Leave requests</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Request ID</TableHead>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Start</TableHead>
+                  <TableHead>End</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Description</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {requests.map((request) => (
+                  <TableRow key={request.id} className="align-top">
+                    <TableCell>{request.id}</TableCell>
+                    <TableCell>{request.employee ? `${request.employee.firstName} ${request.employee.lastName}` : '—'}</TableCell>
+                    <TableCell>{request.startDate ? new Date(request.startDate).toLocaleDateString() : '—'}</TableCell>
+                    <TableCell>{request.endDate ? new Date(request.endDate).toLocaleDateString() : '—'}</TableCell>
+                    <TableCell>
+                      <Badge className={getStatusColor(request.status)}>{request.status}</Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-pre-wrap">{request.reason || '—'}</TableCell>
+                  </TableRow>
+                ))}
+                {!loading && !error && !requests.length && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="p-4 text-gray-500">
+                      No leave requests found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex items-center justify-end gap-3 pt-4 text-sm">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(page - 1)}
+              className="rounded border px-3 py-1 disabled:opacity-40"
+            >
+              Previous
+            </Button>
+            <span>
+              Page {page} of {Math.max(pages, 1)}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={page >= pages || loading}
+              onClick={() => setPage(page + 1)}
+              className="rounded border px-3 py-1 disabled:opacity-40"
+            >
+              Next
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </main>
   );
 }
