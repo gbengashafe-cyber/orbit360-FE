@@ -1,8 +1,9 @@
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
 import AuthorizationCenterWIP from './authorization-center';
 import CompanyDocuments from './CompanyDocuments';
-import ComplaintManagement from './ComplaintManagement';
+import ComplaintManagement from './complaints/complaint-management';
 import DocumentManagement from './DocumentManagement';
 import { Dashboard } from './employee-portal/dashboard/Dashboard';
 import { EmployeeCooperative } from './employee-portal/employee-cooperative/cooperative-loan';
@@ -19,13 +20,17 @@ import LeaveApprovals from './LeaveApprovals';
 import LeaveManagement from './LeaveManagement';
 import { LoginPage } from './login/Login';
 import Onboarding from './Onboarding';
+import NotificationCenter, { NotificationPreferences } from './notifications/NotificationCenter';
 import Payroll from './Payroll';
 import Recruitment from './Recruitment';
 import RecruitmentApprovals from './RecruitmentApprovals';
-import StaffComplaints from './StaffComplaints';
+import StaffComplaints from './complaints/staff-complaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './UserManagement';
+
+// Development-only reference for DESIGN.md. Not included in production builds.
+const DesignSystemPage = import.meta.env.DEV ? lazy(() => import('./design-system')) : null;
 
 const PAGES = {
   HRDashboard: HRDashboard,
@@ -60,9 +65,9 @@ const PAGES = {
 
   ExitApprovals: ExitApprovals,
 
-  StaffComplaints: StaffComplaints,
+  'staff-complaints': StaffComplaints,
 
-  ComplaintManagement: ComplaintManagement,
+  'complaint-management': ComplaintManagement,
 
   RequestTraining: RequestTraining,
 
@@ -73,6 +78,9 @@ const PAGES = {
   login: LoginPage,
   AuthorizationCenterWIP,
   TrainingRequestReview,
+  notifications: NotificationCenter,
+  preferences: NotificationPreferences,
+  ...(DesignSystemPage ? { 'design-system': DesignSystemPage } : {}),
 };
 
 function _getCurrentPage(url) {
@@ -134,16 +142,32 @@ function PagesContent() {
 
         <Route path="/ExitApprovals" element={<ExitApprovals />} />
 
-        <Route path="/StaffComplaints" element={<StaffComplaints />} />
+        <Route path="/staff-complaints" element={<StaffComplaints />} />
+        <Route path="/StaffComplaints" element={<Navigate to="/staff-complaints" replace />} />
 
-        <Route path="/ComplaintManagement" element={<ComplaintManagement />} />
+        <Route path="/complaint-management" element={<ComplaintManagement />} />
+        <Route path="/ComplaintManagement" element={<Navigate to="/complaint-management" replace />} />
 
         <Route path="/request-training" element={<RequestTraining />} />
+
+        <Route path="/notifications" element={<NotificationCenter />} />
+        <Route path="/notifications/preferences" element={<NotificationPreferences />} />
 
         <Route path="/cooperative" element={<Cooperative />} />
         <Route path="/employee-cooperative" element={<EmployeeCooperative />} />
 
         <Route path="/CompanyDocuments" element={<CompanyDocuments />} />
+
+        {DesignSystemPage ? (
+          <Route
+            path="/design-system"
+            element={
+              <Suspense fallback={null}>
+                <DesignSystemPage />
+              </Suspense>
+            }
+          />
+        ) : null}
       </Routes>
     </Layout>
   );
