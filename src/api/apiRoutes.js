@@ -261,6 +261,7 @@ export class ApiRoutes {
     unreadCount: '/v1/notifications/unread-count',
     markAllRead: '/v1/notifications/read-all',
     markRead: (id) => `/v1/notifications/${id}/read`,
+    markUnread: (id) => `/v1/notifications/${id}/unread`,
     preferences: '/v1/notifications/preferences',
     realtime: '/v1/notifications/realtime',
     acknowledgeRealtime: '/v1/notifications/realtime/acknowledge',

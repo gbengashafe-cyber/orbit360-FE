@@ -39,4 +39,9 @@ test('registered Staff Movement notification links still open request details', 
   for (const entityId of ['../22', null, 0, 'NaN']) {
     assert.equal(notificationDestination({ ...event, entityId }), '/notifications');
   }
+  assert.equal(notificationDestination({ ...event, eventType: 'SUBMITTED' }), '/staff-movement/22');
+  assert.equal(
+    notificationDestination({ ...event, eventType: 'COMPLETED', metadata: { employeeRecipient: true } }),
+    '/dashboard',
+  );
 });

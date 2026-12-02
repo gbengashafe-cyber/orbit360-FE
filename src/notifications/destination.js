@@ -23,7 +23,12 @@ const ownerPages = {
 };
 
 export function notificationDestination(item, permissions = []) {
-  if (item.entityType === 'staff_movement' && ['MOVEMENT_REVIEW_REQUIRED','MOVEMENT_CORRECTION_REQUIRED','MOVEMENT_OUTCOME'].includes(item.eventType) && /^[1-9]\d*$/.test(String(item.entityId)) && Number.isSafeInteger(Number(item.entityId))) return '/staff-movement/'+item.entityId;
+  const movementEvents = ['MOVEMENT_REVIEW_REQUIRED','MOVEMENT_CORRECTION_REQUIRED','MOVEMENT_OUTCOME','SUBMITTED','RESUBMITTED','HR_OFFICER_AUTHORIZED','HR_MANAGER_AUTHORIZED','RETURNED','ACCEPTED','DECLINED','RESUMPTION_DATE_AUTHORIZED','CANCELLED','COMPLETED','PAYROLL_ELIGIBILITY_REASSIGNED','SUPERVISOR_APPROVALS_REASSIGNED'];
+  if (item.entityType === 'staff_movement' && item.eventType === 'COMPLETED' && item.metadata?.employeeRecipient === true) return '/dashboard';
+  if (item.entityType === 'staff_movement' && movementEvents.includes(item.eventType) && /^[1-9]\d*$/.test(String(item.entityId)) && Number.isSafeInteger(Number(item.entityId))) return '/staff-movement/'+item.entityId;
+  if (item.eventType === 'EMPLOYEE_SBU_REASSIGNED') {
+    return permissions.map(value => value.toUpperCase()).includes('APPROVE_EMPLOYEES') ? '/authorization-center' : '/notifications';
+  }
   if (item.audience === 'ACTOR_QUEUE') {
     const destination = queues[item.eventType];
     if (!destination) return '/notifications';

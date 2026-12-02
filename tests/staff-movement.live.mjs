@@ -1,4 +1,4 @@
-// Revision 4 live acceptance. Uses a dedicated temporary Chrome profile and the real local API/MySQL database.
+// Revision 5 live acceptance. Uses a dedicated temporary Edge profile and the real local API/MySQL database.
 // Prerequisites: backend on 3000, frontend on 5173, and `npm run seed:staff-movement:fixtures`.
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,8 +10,8 @@ import { chromium } from 'playwright-core';
 
 const origin = 'http://localhost:5173';
 const apiOrigin = 'http://localhost:3000';
-const screenshots = resolve('test-results/staff-movement-rev4');
-const profile = await mkdtemp(join(tmpdir(), 'orbit-live-browser-rev4-'));
+const screenshots = resolve('test-results/staff-movement-rev5');
+const profile = await mkdtemp(join(tmpdir(), 'orbit-live-browser-rev5-'));
 const backendRoot = resolve('../Orbit360-BE');
 const envText = await readFile(join(backendRoot, '.env'), 'utf8');
 const env = Object.fromEntries(
@@ -19,7 +19,7 @@ const env = Object.fromEntries(
     .map((line) => { const index = line.indexOf('='); return [line.slice(0, index), line.slice(index + 1).replace(/^['"]|['"]$/g, '')]; }),
 );
 if (env.DB_NAME !== 'orbit360_dev' || !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME)) {
-  throw new Error('Revision 4 live acceptance requires local orbit360_dev');
+  throw new Error('Revision 5 live acceptance requires local orbit360_dev');
 }
 if (!env.TEST_PASSWORD) throw new Error('TEST_PASSWORD is required');
 const requireFromBackend = createRequire(join(backendRoot, 'package.json'));
@@ -49,7 +49,7 @@ const unexpectedResponses = [];
 const consoleErrors = [];
 const actionRequests = [];
 const networkEvents = [];
-console.log('LIVE REV4: database connected and fixtures expected');
+console.log('LIVE REV5: database connected and fixtures expected');
 
 async function one(sql, replacements = []) {
   const [rows] = await db.execute(sql, replacements);
@@ -58,6 +58,37 @@ async function one(sql, replacements = []) {
 async function all(sql, replacements = []) {
   const [rows] = await db.execute(sql, replacements);
   return rows;
+}
+async function waitForNotification(key, eventType, requestId) {
+  const person = await fixturePerson(key);
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const row = await one(
+      'SELECT id,title,message,category,event_type eventType,entity_type entityType,entity_id entityId,read_at readAt,metadata,dedupe_key dedupeKey FROM notifications WHERE recipient_user_id=? AND event_type=? AND entity_type=? AND entity_id=? ORDER BY id DESC LIMIT 1',
+      [person.userId, eventType, 'staff_movement', String(requestId)],
+    );
+    if (row) return row;
+    await pause(100);
+  }
+  throw new Error(`Missing ${eventType} notification for ${key} and movement ${requestId}`);
+}
+async function assertNoMovementNotification(key, requestId) {
+  const person = await fixturePerson(key);
+  const row = await one(
+    'SELECT COUNT(*) count FROM notifications WHERE recipient_user_id=? AND entity_type=? AND entity_id=?',
+    [person.userId, 'staff_movement', String(requestId)],
+  );
+  assert.equal(Number(row.count), 0, `${key} received an unauthorized movement notification`);
+}
+async function waitForWorkflowNotification(eventType, entityType, entityId, recipientUserId) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const row = await one(
+      'SELECT id FROM notifications WHERE event_type=? AND entity_type=? AND entity_id=? AND recipient_user_id=? ORDER BY id DESC LIMIT 1',
+      [eventType, entityType, String(entityId), recipientUserId],
+    );
+    if (row) return row;
+    await pause(100);
+  }
+  throw new Error(`Missing ${eventType} notification for ${entityType} ${entityId}`);
 }
 async function fixturePerson(key) {
   const person = await one(
@@ -248,6 +279,65 @@ async function login(keyOrEmail) {
     throw new Error('Sign-in failed for isolated fixture ' + keyOrEmail + '. Page: ' + String(await evaluate('document.body.innerText')).slice(-800));
   }
 }
+async function browserApiStatus(path, method = 'GET', body) {
+  return evaluate(`fetch(${JSON.stringify(apiOrigin)}+${JSON.stringify(path)},{method:${JSON.stringify(method)},credentials:'include',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem('orbit360-access-token')}${body === undefined ? '' : `,body:${JSON.stringify(JSON.stringify(body))}`}}).then(r=>r.status)`);
+}
+async function choose(selector, optionText) {
+  await page.locator(selector).click();
+  await page.getByRole('option', { name: new RegExp(optionText, 'i') }).click();
+}
+async function createPendingSupervisorApprovals() {
+  const subject = await fixturePerson('subject.same');
+  await login('subject.same');
+  await goto('/leave-management', 'Leave');
+  await page.getByRole('button', { name: 'New leave request' }).click();
+  await page.getByRole('dialog').waitFor();
+  await choose('#leave_type', 'Unpaid Leave');
+  await page.locator('#start_date').fill(tomorrowDate);
+  await page.locator('#end_date').fill(tomorrowDate);
+  await page.locator('#reason').fill('Revision 5 pending approval reassignment');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit Request' }).click();
+  let leave;
+  for (let attempt = 0; attempt < 50 && !leave; attempt += 1) {
+    leave = await one("SELECT id FROM leaves WHERE employee_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [subject.employeeId]);
+    if (!leave) await pause(100);
+  }
+  assert.ok(leave?.id, 'Pending leave request was not created through the UI');
+
+  await goto('/request-training', 'Training requests');
+  await page.getByRole('button', { name: 'Request Training' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  const combos = dialog.getByRole('combobox');
+  await combos.nth(0).click(); await page.getByRole('option', { name: 'Technical Skills' }).click();
+  await dialog.locator('#trainingTitle').fill('Revision 5 reassignment training');
+  await dialog.locator('#trainingDescription').fill('Real workflow request for notification acceptance');
+  await dialog.locator('#businessJustification').fill('Verify current-supervisor authorization');
+  await dialog.locator('#skillsToGain').fill('Workflow verification');
+  await combos.nth(3).click(); await page.getByRole('option', { name: 'Online' }).click();
+  await combos.nth(4).click(); await page.getByRole('option', { name: 'Within 1 Month' }).click();
+  await dialog.locator('#estimatedDuration').fill('8 hours');
+  await dialog.locator('#estimatedCost').fill('1000');
+  await dialog.locator('#trainingProvider').fill('Synthetic provider');
+  await dialog.getByRole('button', { name: 'Submit Request' }).click();
+  let training;
+  for (let attempt = 0; attempt < 50 && !training; attempt += 1) {
+    training = await one("SELECT id FROM training_requests WHERE employee_id=? AND status='PENDING_SUPERVISOR_APPROVAL' ORDER BY created_at DESC LIMIT 1", [subject.employeeId]);
+    if (!training) await pause(100);
+  }
+  assert.ok(training?.id, 'Pending training request was not created through the UI');
+  const initiator = await fixturePerson('initiator');
+  await waitForWorkflowNotification('LEAVE_APPLIED', 'leave', leave.id, subject.userId);
+  await waitForWorkflowNotification('LEAVE_REVIEW', 'leave', leave.id, initiator.userId);
+  await waitForWorkflowNotification('TRAINING_APPLIED', 'training_request', training.id, subject.userId);
+  await waitForWorkflowNotification('TRAINING_SUPERVISOR_REVIEW', 'training_request', training.id, initiator.userId);
+  const premature = await one(
+    'SELECT COUNT(*) count FROM notifications WHERE (event_type="LEAVE_APPROVED" AND entity_type="leave" AND entity_id=?) OR (event_type="TRAINING_HR_REVIEW" AND entity_type="training_request" AND entity_id=?)',
+    [String(leave.id), String(training.id)],
+  );
+  assert.equal(Number(premature.count), 0, 'A later-stage reviewer was notified prematurely');
+  return { leaveId: Number(leave.id), trainingId: String(training.id) };
+}
 async function openMovement() {
   await goto('/staff-movement', 'Staff movement');
 }
@@ -314,36 +404,62 @@ async function authorizeManager(id, cross = false) {
 }
 
 try {
-  console.log('LIVE REV4: attached isolated Chromium browser through Playwright Core');
+  console.log('LIVE REV5: attached isolated Microsoft Edge through Playwright Core');
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 
+  const pendingApprovals = await createPendingSupervisorApprovals();
+
   // A — same-SBU end to end, including an incomplete persisted draft.
-  console.log('LIVE REV4: scenario A');
+  console.log('LIVE REV5: same-SBU notification workflow');
   const sameId = await createMovement({
     subject: 'Same SBU Subject', company: 'SM FIXTURE A', department: 'Fixture Target',
     receiver: 'New Supervisor Same SBU', reason: 'Same-SBU live acceptance', saveIncomplete: true,
   });
+  await waitForNotification('hr.officer', 'SUBMITTED', sameId);
+  await assertNoMovementNotification('subject.same', sameId);
   await login('hr.manager');
   await goto('/staff-movement/' + sameId, 'Awaiting HR Officer authorization');
   assert.equal(await evaluate('!!(' + visibleNamed('Authorize request', 'button') + ')'), false, 'HR Manager bypassed HR Officer');
   await authorizeOfficer(sameId);
+  await waitForNotification('hr.manager', 'HR_OFFICER_AUTHORIZED', sameId);
   await login('hr.officer');
   await goto('/staff-movement/' + sameId, 'Awaiting HR Manager authorization');
   assert.equal(await evaluate('!!(' + visibleNamed('Authorize request', 'button') + ')'), false, 'HR Officer performed HR Manager authorization');
   await authorizeManager(sameId);
+  await waitForNotification('receiver.same', 'HR_MANAGER_AUTHORIZED', sameId);
   const duplicateCount = await action('receiver.same', sameId, 'Accept movement', { doubleConfirm: true, expect: 'Awaiting resumption' });
   assert.equal(duplicateCount, 1, 'Duplicate acceptance request was sent');
+  await waitForNotification('initiator', 'ACCEPTED', sameId);
   await action('receiver.same', sameId, 'Confirm resumption', { expect: 'Completed' });
   await verifyCompleted(sameId, 'subject.same', 'SM FIXTURE A', 'Fixture Target', 'receiver.same');
-  results.push({ scenario: 'A', status: 'pass', requestId: sameId });
-  await capture('scenario-a-completed-desktop');
+  await waitForNotification('subject.same', 'COMPLETED', sameId);
+  await waitForNotification('receiver.same', 'SUPERVISOR_APPROVALS_REASSIGNED', sameId);
+  await login('initiator');
+  assert.equal(
+    await browserApiStatus(`/api/v1/leaves/${pendingApprovals.leaveId}/status`, 'PATCH', { action: 'approved' }),
+    403,
+    'Previous supervisor approved reassigned leave through an old link',
+  );
+  assert.equal(
+    await browserApiStatus(`/api/v1/training-requests/${pendingApprovals.trainingId}/supervisor-approval`, 'PUT', { approved: true }),
+    403,
+    'Previous supervisor approved reassigned training through an old link',
+  );
+  await login('receiver.same');
+  assert.equal(await browserApiStatus(`/api/v1/leaves/${pendingApprovals.leaveId}`), 200);
+  assert.equal(await browserApiStatus(`/api/v1/training-requests/${pendingApprovals.trainingId}`), 200);
+  results.push({ scenario: 'C', status: 'pass', requestId: sameId });
+  results.push({ scenario: 'F', status: 'pass', leaveId: pendingApprovals.leaveId, trainingId: pendingApprovals.trainingId });
+  await capture('scenario-c-completed-desktop');
 
   // B — cross-SBU end to end with payroll readiness and persisted ownership.
-  console.log('LIVE REV4: scenario B');
+  console.log('LIVE REV5: cross-SBU notification workflow');
   const crossId = await createMovement({
     subject: 'Cross SBU Subject', company: 'SM FIXTURE B', department: 'Fixture Remote',
     receiver: 'Receiving Supervisor Other SBU', reason: 'Cross-SBU live acceptance',
   });
+  await waitForNotification('hr.officer', 'SUBMITTED', crossId);
+  await assertNoMovementNotification('hr.narrow', crossId);
   await login('hr.narrow');
   await call('Page.navigate', { url: origin + '/staff-movement/' + crossId });
   await wait(contains('Movement request not found'), 'narrow HR scope denial');
@@ -352,13 +468,16 @@ try {
   await action('receiver.cross', crossId, 'Accept movement', { expect: 'Awaiting resumption' });
   await action('receiver.cross', crossId, 'Confirm resumption', { expect: 'Completed' });
   await verifyCompleted(crossId, 'subject.cross', 'SM FIXTURE B', 'Fixture Remote', 'receiver.cross');
+  await waitForNotification('subject.cross', 'COMPLETED', crossId);
+  await waitForNotification('hr.officer', 'PAYROLL_ELIGIBILITY_REASSIGNED', crossId);
+  await waitForNotification('hr.manager', 'PAYROLL_ELIGIBILITY_REASSIGNED', crossId);
   const payrollRows = await one('SELECT COUNT(*) count FROM payrolls WHERE employee_id=(SELECT id FROM employees WHERE email=?)', [email('subject.cross')]);
   assert.equal(Number(payrollRows.count), 0, 'Cross-SBU test rewrote payroll history');
-  results.push({ scenario: 'B', status: 'pass', requestId: crossId });
-  await capture('scenario-b-cross-sbu-completed');
+  results.push({ scenario: 'D', status: 'pass', requestId: crossId });
+  await capture('scenario-d-cross-sbu-completed');
 
   // C — decline, correction, resubmission and a new approval cycle.
-  console.log('LIVE REV4: scenario C');
+  console.log('LIVE REV5: decline, return and resubmission');
   const leadId = await createMovement({
     subject: 'Subject With Reports', company: 'SM FIXTURE A', department: 'Fixture Target',
     receiver: 'New Supervisor Same SBU', expected: tomorrowDate, reason: 'Initial reason before decline',
@@ -366,6 +485,8 @@ try {
   await authorizeOfficer(leadId);
   await authorizeManager(leadId);
   await action('receiver.same', leadId, 'Decline movement', { comments: 'Destination timing changed', expect: 'Returned for correction' });
+  await waitForNotification('initiator', 'DECLINED', leadId);
+  await assertNoMovementNotification('subject.lead', leadId);
   await login('initiator');
   await goto('/staff-movement/' + leadId, 'Correct and resubmit');
   await button('Correct and resubmit');
@@ -374,14 +495,16 @@ try {
   await button('Continue');
   await button('Resubmit request');
   await wait(contains('Awaiting HR Officer authorization'), 'resubmission restarted');
+  const resubmittedNotice = await waitForNotification('hr.officer', 'RESUBMITTED', leadId);
+  assert.match(resubmittedNotice.dedupeKey, new RegExp(`^RESUBMITTED:${leadId}:`));
   await authorizeOfficer(leadId);
   const cycles = await decisionCycles(leadId);
   assert.ok(cycles.some((decision) => Number(decision.cycle) === 1));
   assert.ok(cycles.some((decision) => Number(decision.cycle) === 2));
-  results.push({ scenario: 'C', status: 'pass', requestId: leadId });
+  results.push({ scenario: 'E', status: 'pass', requestId: leadId });
 
   // D — early resumption restriction/authorization, D18 block, then HR Manager cancellation.
-  console.log('LIVE REV4: scenario D');
+  console.log('LIVE REV5: resumption validation and cancellation');
   await authorizeManager(leadId);
   await action('receiver.same', leadId, 'Accept movement', { expect: 'Awaiting resumption' });
   const lead = await fixturePerson('subject.lead');
@@ -392,9 +515,16 @@ try {
   await action('hr.officer', leadId, 'Authorize early resumption', {
     dateId: 'revisedResumptionDate', date: currentDate, comments: 'Supported for isolated acceptance', expect: 'Awaiting resumption',
   });
+  await waitForNotification('receiver.same', 'RESUMPTION_DATE_AUTHORIZED', leadId);
   await db.execute('UPDATE employees SET supervisor_id=? WHERE id=?', [lead.employeeId, leadReport.employeeId]);
   await action('receiver.same', leadId, 'Confirm resumption', { expect: 'Reassign their direct reports' });
+  const failedCompletionNotice = await one(
+    "SELECT COUNT(*) count FROM notifications WHERE event_type='COMPLETED' AND entity_type='staff_movement' AND entity_id=?",
+    [String(leadId)],
+  );
+  assert.equal(Number(failedCompletionNotice.count), 0, 'Failed completion emitted a completion notification');
   await action('hr.manager', leadId, 'Cancel movement', { comments: 'Employee cannot resume while reports remain assigned', expect: 'Cancelled' });
+  await waitForNotification('initiator', 'CANCELLED', leadId);
   const cancelledLead = await requestState(leadId);
   assert.equal(cancelledLead.status, 'CANCELLED');
   assert.equal(lead.supervisorId, initiator.employeeId, 'Cancellation changed employee assignment');
@@ -418,10 +548,10 @@ try {
   await click(visibleNamed('Confirm resumption', '[role=dialog] button'));
   await wait(contains('Reassign their direct reports'), 'D18 after late reason');
   await action('hr.manager', lateId, 'Cancel movement', { comments: 'Late test completed; reports remain assigned', expect: 'Cancelled' });
-  results.push({ scenario: 'D', status: 'pass', requestIds: [leadId, lateId] });
+  results.push({ check: 'resumption-and-cancellation-negative-cases', status: 'pass', requestIds: [leadId, lateId] });
 
   // E — pending amendment, active slot, stale revision, payroll conflict, unauthorized and duplicate submission handling.
-  console.log('LIVE REV4: scenario E');
+  console.log('LIVE REV5: negative completion and deduplication');
   await login('initiator');
   await openMovement();
   await button('New movement');
@@ -483,10 +613,10 @@ try {
   assert.equal((await requestState(payrollConflictId)).status, 'AWAITING_RESUMPTION');
   await removePayrollConflict(batchId);
   await action('hr.manager', payrollConflictId, 'Cancel movement', { comments: 'Payroll conflict verified', expect: 'Cancelled' });
-  results.push({ scenario: 'E', status: 'pass', requestIds: [conflictDraftId, payrollConflictId] });
+  results.push({ check: 'conflicts-and-deduplication', status: 'pass', requestIds: [conflictDraftId, payrollConflictId] });
 
   // F — direct-route and organizational-scope security.
-  console.log('LIVE REV4: scenario F');
+  console.log('LIVE REV5: notification and movement security');
   await login('employee');
   await goto('/staff-movement', 'Access denied');
   assert.equal(await evaluate('!!document.querySelector("a[href=\\"/staff-movement\\"]")'), false);
@@ -495,10 +625,18 @@ try {
   await wait(contains('Movement request not found'), 'unrelated supervisor denial');
   await login('migration-checker@orbit360.com');
   await goto('/staff-movement', 'Access denied');
-  results.push({ scenario: 'F', status: 'pass' });
+  const officerNotice = await waitForNotification('hr.officer', 'PAYROLL_ELIGIBILITY_REASSIGNED', crossId);
+  await login('hr.narrow');
+  const foreignReadStatus = await evaluate(`fetch(${JSON.stringify(apiOrigin + '/api/v1/notifications/' + officerNotice.id + '/read')},{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem('orbit360-access-token')}}).then(r=>r.status)`);
+  assert.equal(foreignReadStatus, 404, 'Out-of-scope account changed another user notification');
+  await goto('/notifications', 'Notifications');
+  await page.getByPlaceholder('Search notifications').fill('Payroll eligibility');
+  await pause(700);
+  assert.equal(await evaluate('document.body.innerText.includes("Payroll eligibility reassigned")'), false, 'Account switch exposed previous-user notification state');
+  results.push({ scenario: 'G', status: 'pass' });
 
   // G — responsive shell, Authorization Center, Notification Center and representative existing routes.
-  console.log('LIVE REV4: scenario G');
+  console.log('LIVE REV5: Notification Center, polling and responsive UI');
   await login('hr.officer');
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   await goto('/staff-movement', 'Awaiting my authorization');
@@ -512,35 +650,58 @@ try {
   await goto('/authorization-center', 'Authorization center');
   await capture('scenario-g-authorization-center');
   await goto('/notifications', 'Notifications');
+  assert.ok(await evaluate('!!' + css('input[placeholder="Search notifications"]')));
+  await page.getByPlaceholder('Search notifications').fill('Payroll eligibility');
+  await pause(700);
+  await wait(contains('Payroll eligibility reassigned'), 'notification search result');
+  const readToggle = page.getByRole('button', { name: /Mark (read|unread)/ }).first();
+  if ((await readToggle.textContent()).trim() === 'Mark read') await readToggle.click();
+  await wait(contains('Mark unread'), 'read-state update');
+  await call('Page.reload');
+  await wait(contains('Mark unread'), 'read-state persistence after refresh');
+  await page.getByRole('button', { name: 'Mark unread' }).first().click();
+  await wait(contains('Mark read'), 'mark unread action');
+  await goto('/notifications/preferences', 'Notification Preferences');
+  assert.ok(await evaluate('document.body.innerText.includes("Staff Movement")'));
+  await goto('/notifications', 'Notifications');
+  await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await capture('scenario-h-notification-center-mobile');
+  await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await goto('/dashboard', 'Dashboard');
   await login('test-hr@gmail.com');
   await goto('/leave-approvals', 'Leave');
   await goto('/training-request-reviews', 'Training');
-  results.push({ scenario: 'G', status: 'pass' });
+  results.push({ check: 'responsive-notification-center', status: 'pass' });
 
   const fixtureUsers = await all("SELECT id FROM users WHERE email LIKE 'sm.fixture.%@example.invalid'");
   const placeholders = fixtureUsers.map(() => '?').join(',');
   const notificationCount = fixtureUsers.length
     ? await one(`SELECT COUNT(*) count FROM notifications WHERE category='STAFF_MOVEMENT' AND recipient_user_id IN (${placeholders})`, fixtureUsers.map((user) => user.id))
     : { count: 0 };
-  assert.equal(Number(notificationCount.count), 0, 'Revision 4 unexpectedly dispatched Staff Movement notifications');
-  results.push({ notificationDelivery: 'not implemented in Revision 4; zero STAFF_MOVEMENT rows observed', count: Number(notificationCount.count) });
+  assert.ok(Number(notificationCount.count) > 0, 'Revision 5 did not persist Staff Movement notifications');
+  const duplicates = await all(
+    `SELECT recipient_user_id,dedupe_key,COUNT(*) count FROM notifications WHERE category='STAFF_MOVEMENT' AND recipient_user_id IN (${placeholders}) GROUP BY recipient_user_id,dedupe_key HAVING COUNT(*)>1`,
+    fixtureUsers.map((user) => user.id),
+  );
+  assert.deepEqual(duplicates, [], 'Duplicate Staff Movement notification rows were persisted');
+  results.push({ notificationDelivery: 'implemented and persisted after commit', count: Number(notificationCount.count) });
 
   assert.deepEqual(unexpectedResponses, [], 'Unexpected failed API responses: ' + JSON.stringify(unexpectedResponses));
   const unexpectedConsoleErrors = consoleErrors.filter((message) =>
     !message.includes('Failed to load resource: the server responded with a status of')
     && !/status code (400|403|404|409)/.test(message));
   assert.deepEqual(unexpectedConsoleErrors, [], 'Unexpected browser console errors: ' + JSON.stringify(unexpectedConsoleErrors));
-  console.log(JSON.stringify({ result: 'PASS', scenarios: results, screenshots, expectedHttpFailuresObserved: true, handledNegativeConsoleMessages: consoleErrors.length }, null, 2));
+  console.log(JSON.stringify({ result: 'PASS', revision: 5, scenarios: results, screenshots, expectedHttpFailuresObserved: true, handledNegativeConsoleMessages: consoleErrors.length }, null, 2));
 } catch (error) {
-  console.error('LIVE REV4 FAILURE:', error?.stack || error);
-  console.error('LIVE REV4 NETWORK:', JSON.stringify(networkEvents.slice(-20), null, 2));
-  console.error('LIVE REV4 CONSOLE:', JSON.stringify(consoleErrors.slice(-20), null, 2));
+  console.error('LIVE REV5 FAILURE:', error?.stack || error);
+  console.error('LIVE REV5 NETWORK:', JSON.stringify(networkEvents.slice(-20), null, 2));
+  console.error('LIVE REV5 CONSOLE:', JSON.stringify(consoleErrors.slice(-20), null, 2));
   process.exitCode = 1;
 } finally {
   await db.end().catch(() => {});
   await context.close().catch(() => {});
-  if (!resolve(profile).startsWith(resolve(tmpdir()) + sep + 'orbit-live-browser-rev4-')) throw new Error('Unexpected browser profile path');
+  if (!resolve(profile).startsWith(resolve(tmpdir()) + sep + 'orbit-live-browser-rev5-')) throw new Error('Unexpected browser profile path');
   await pause(500);
   await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
     .catch((error) => console.warn('Temporary browser profile cleanup deferred:', error.code));
