@@ -1,6 +1,6 @@
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
-import AuthorizationCenterWIP from './authorization-center';
+import AuthorizationCenter from './authorization-center';
 import CompanyDocuments from './CompanyDocuments';
 import ComplaintManagement from './ComplaintManagement';
 import DocumentManagement from './DocumentManagement';
@@ -79,7 +79,7 @@ const PAGES = {
   CompanyDocuments: CompanyDocuments,
 
   login: LoginPage,
-  AuthorizationCenterWIP,
+  AuthorizationCenter,
   TrainingRequestReview,
 };
 
@@ -111,7 +111,7 @@ function PagesContent() {
 
         {/* HR Routes */}
         <Route path="/hr-dashboard" element={<HRDashboard />} />
-        <Route path="/authorization-center" element={<AuthorizationCenterWIP />} />
+        <Route path="/authorization-center" element={<AuthorizationCenter />} />
         <Route path="/training-request-reviews" element={<TrainingRequestReview />} />
         <Route path="/DocumentManagement" element={<DocumentManagement />} />
         <Route path="/payroll" element={<Payroll />} />

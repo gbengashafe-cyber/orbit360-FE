@@ -24,7 +24,7 @@ import { toast } from 'sonner';
 import { AuthorizationViewDialog } from './authorization-center-dialog';
 import { TransactionsTable } from './transaction-table';
 
-export default function AuthorizationCenterWIP() {
+export default function AuthorizationCenter() {
   const [loading, setLoading] = useState(true);
   const [viewingItem, setViewingItem] = useState(null);
   const [activeModule, setActiveModule] = useState('loans');
