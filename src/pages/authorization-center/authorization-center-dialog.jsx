@@ -42,7 +42,7 @@ export const AuthorizationViewDialog = ({
               {/* Notes */}
               <form>
                 <div className="space-y-2">
-                  <Label htmlFor="approverNote">Notes</Label>
+                  <Label htmlFor="approverNote">Notes (required for rejection)</Label>
                   <Textarea id="approverNote" value={approverNote} onChange={(e) => setApprovalNote(e.target.value)} />
                 </div>
               </form>

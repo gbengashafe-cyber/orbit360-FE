@@ -109,12 +109,8 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (
-        action === 'reject' &&
-        !approverNote &&
-        !['users', 'job roles', 'departments', 'companies'].includes(moduleName)
-      ) {
-        setAuthorizeError('Note is required if action is `Reject`');
+      if (action === 'reject' && !approverNote.trim()) {
+        setAuthorizeError('A note is required when rejecting a request.');
         return;
       }
 
