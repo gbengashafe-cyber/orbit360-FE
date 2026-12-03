@@ -63,6 +63,20 @@ export default function DocumentManagement() {
     const [isDeletingRequest, setIsDeletingRequest] = useState(false);
     const [isProcessingApprovalAction, setIsProcessingApprovalAction] = useState(false);
 
+    const downloadLocalDocument = async (doc) => {
+        try {
+            const blob = await apiClient.get(`${apiRoutes.HRDocuments}/documents/${encodeURIComponent(doc.id)}/content`, { responseType: 'blob' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = doc.file_url.split('/').pop() || doc.name;
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            showToast.error(error?.message || 'Unable to download document');
+        }
+    };
+
     const initializeDefaultStructure = useCallback(async () => {
         try {
             console.log("[initializeDefaultStructure] Calling backend to initialize default folders...");
@@ -654,7 +668,7 @@ export default function DocumentManagement() {
                                              </DropdownMenu>
                                          </div>
                                          )}
-                                         <a href={!isPending ? doc.file_url : '#'} target={!isPending ? '_blank' : undefined} rel="noopener noreferrer" className={`flex flex-col items-center justify-center w-full mt-4 ${isPending ? 'cursor-not-allowed' : 'cursor-pointer'}`} onClick={(e) => isPending && e.preventDefault()}>
+                                         <a href={!isPending ? doc.file_url : '#'} target={!isPending ? '_blank' : undefined} rel="noopener noreferrer" className={`flex flex-col items-center justify-center w-full mt-4 ${isPending ? 'cursor-not-allowed' : 'cursor-pointer'}`} onClick={(e) => { if (isPending) e.preventDefault(); else if (doc.file_url?.startsWith('/documents/')) { e.preventDefault(); downloadLocalDocument(doc); } }}>
                                              {doc.name.toLowerCase().includes("template") || (doc.folder_id && folders.find(f => f.id === doc.folder_id)?.name === "Templates") ? (
                                                  <FileText className="w-12 h-12 text-purple-500 mb-2" />
                                              ) : (

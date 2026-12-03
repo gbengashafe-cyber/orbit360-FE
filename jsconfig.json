@@ -1,10 +1,9 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.js", "src/**/*.jsx", "src/utils/index.ts"]
+  "include": ["src/**/*.js", "src/**/*.jsx", "src/utils/index.ts", "src/pages/user-management/new-user-form.tsx"]
 }
