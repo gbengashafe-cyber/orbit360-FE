@@ -9,10 +9,10 @@ import { DepartmentChangeDetails } from './department-change-details';
 import { CompanyChangeDetails } from './company-change-details';
 
 export function RequestDetailsView({ item, moduleName }) {
-  if (moduleName === 'user changes') return <UserChangeDetails item={item} />;
-  if (moduleName === 'job role changes') return <JobRoleChangeDetails item={item} />;
-  if (moduleName === 'department changes') return <DepartmentChangeDetails item={item} />;
-  if (moduleName === 'company changes') return <CompanyChangeDetails item={item} />;
+  if (moduleName === 'users') return <UserChangeDetails item={item} />;
+  if (moduleName === 'job roles') return <JobRoleChangeDetails item={item} />;
+  if (moduleName === 'departments') return <DepartmentChangeDetails item={item} />;
+  if (moduleName === 'companies') return <CompanyChangeDetails item={item} />;
   const schema = MODULE_SCHEMAS[moduleName];
 
   if (!schema) {

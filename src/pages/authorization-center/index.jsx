@@ -1,4 +1,13 @@
-import { departmentService, employeeService, exitService, leaveService, payrollService, recruitmentService, trainingService, userService } from '@/api';
+import {
+  departmentService,
+  employeeService,
+  exitService,
+  leaveService,
+  payrollService,
+  recruitmentService,
+  trainingService,
+  userService,
+} from '@/api';
 import { authorizationService } from '@/api/authorization.service';
 import { loanService } from '@/api/loan.service';
 import { jobRoleService } from '@/api/job-role.service';
@@ -94,23 +103,43 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (action === 'reject' && !approverNote && !['user changes', 'job role changes', 'department changes', 'company changes'].includes(moduleName)) {
+      if (
+        action === 'reject' &&
+        !approverNote &&
+        !['users', 'job roles', 'departments', 'companies'].includes(moduleName)
+      ) {
         setAuthorizeError('Note is required if action is `Reject`');
         return;
       }
 
       switch (moduleName) {
-        case 'company changes':
-          responsePayload = await companyService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+        case 'companies':
+          responsePayload = await companyService.reviewChange(
+            item.id,
+            action === 'approve' ? 'approval' : 'rejection',
+            approverNote,
+          );
           break;
-        case 'department changes':
-          responsePayload = await departmentService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+        case 'departments':
+          responsePayload = await departmentService.reviewChange(
+            item.id,
+            action === 'approve' ? 'approval' : 'rejection',
+            approverNote,
+          );
           break;
-        case 'job role changes':
-          responsePayload = await jobRoleService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+        case 'job roles':
+          responsePayload = await jobRoleService.reviewChange(
+            item.id,
+            action === 'approve' ? 'approval' : 'rejection',
+            approverNote,
+          );
           break;
-        case 'user changes':
-          responsePayload = await userService.reviewChangeRequest(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+        case 'users':
+          responsePayload = await userService.reviewChangeRequest(
+            item.id,
+            action === 'approve' ? 'approval' : 'rejection',
+            approverNote,
+          );
           break;
         case 'loans': {
           action === 'approve'
@@ -188,12 +217,12 @@ export default function AuthorizationCenterWIP() {
 
   const isUserAdmin = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
   const supervisorCanAuthorize = currentUser?.isSupervisor && activeModule === 'leaves';
-  const canAuthorize = ['user changes', 'job role changes', 'department changes', 'company changes'].includes(activeModule)
+  const canAuthorize = ['users', 'job roles', 'departments', 'companies'].includes(activeModule)
     ? isUserAdmin && Number(viewingItem?.requestedBy) !== Number(currentUser?.id)
     : hasApprovalPermission || userRole === 'admin' || supervisorCanAuthorize;
 
   const openItem = async (item) => {
-    if (activeModule === 'company changes') {
+    if (activeModule === 'companies') {
       try {
         const response = item.companyId ? await companyService.getCompanyById(item.companyId) : null;
         setViewingItem({ ...item, currentCompanyState: response?.data || null });
@@ -202,7 +231,7 @@ export default function AuthorizationCenterWIP() {
       }
       return;
     }
-    if (activeModule === 'department changes') {
+    if (activeModule === 'departments') {
       try {
         const [response, company] = await Promise.all([
           item.departmentId ? departmentService.getDepartmentById(item.departmentId) : null,
@@ -214,7 +243,7 @@ export default function AuthorizationCenterWIP() {
       }
       return;
     }
-    if (activeModule === 'job role changes') {
+    if (activeModule === 'job roles') {
       try {
         const [response, department] = await Promise.all([
           item.jobRoleId ? jobRoleService.getJobRoleById(item.jobRoleId) : null,
@@ -226,7 +255,7 @@ export default function AuthorizationCenterWIP() {
       }
       return;
     }
-    if (activeModule !== 'user changes') return setViewingItem(item);
+    if (activeModule !== 'users') return setViewingItem(item);
     try {
       const response = item.userId ? await userService.getUserById(item.userId) : null;
       setViewingItem({ ...item, currentUserState: response?.data || null });
@@ -268,7 +297,7 @@ export default function AuthorizationCenterWIP() {
 
         <Card className="bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl shadow-gray-200/50">
           <CardHeader>
-            <CardTitle>All Transactions & Authorizations</CardTitle>
+            <CardTitle>All Authorizations</CardTitle>
           </CardHeader>
           <CardContent>
             <Tabs value={activeModule} onValueChange={setActiveModule}>

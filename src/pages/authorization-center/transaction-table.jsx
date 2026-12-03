@@ -33,8 +33,8 @@ export function TransactionsTable({ moduleName, transactions, setViewingItem, is
                     <TableCell className="font-medium capitalize">{type}</TableCell>
                     <TableCell className="text-ellipsis text-nowrap overflow-hidden max-w-36">{description}</TableCell>
                     <TableCell>
-                      <Badge className={getStatusColor(['user changes', 'job role changes', 'department changes', 'company changes'].includes(moduleName) ? transaction.requestStatus : transaction.status)}>
-                        {['user changes', 'job role changes', 'department changes', 'company changes'].includes(moduleName) ? transaction.requestStatus : transaction.status}
+                      <Badge className={getStatusColor(['users', 'job roles', 'departments', 'companies'].includes(moduleName) ? transaction.requestStatus : transaction.status)}>
+                        {['users', 'job roles', 'departments', 'companies'].includes(moduleName) ? transaction.requestStatus : transaction.status}
                       </Badge>
                     </TableCell>
                     <TableCell>{createdAt}</TableCell>

@@ -78,7 +78,7 @@ export const AuthorizationViewDialog = ({
             </div>
           )}
           <DialogFooter className="sticky bottom-0 bg-white z-10 border-t">
-            {viewingItem && canAuthorize && PENDING_STATES.includes((['user changes', 'job role changes', 'department changes', 'company changes'].includes(moduleName) ? viewingItem.requestStatus : viewingItem.status)?.toLowerCase()) ? (
+            {viewingItem && canAuthorize && PENDING_STATES.includes((['users', 'job roles', 'departments', 'companies'].includes(moduleName) ? viewingItem.requestStatus : viewingItem.status)?.toLowerCase()) ? (
               <div className="gap-3 p-6 flex w-full">
                 <Button
                   onClick={() => handleAuthorize(viewingItem, 'approve', moduleName)}
