@@ -43,6 +43,12 @@ export default function AuthorizationCenterWIP() {
     setRefreshKey((prev) => prev + 1);
   };
 
+  const closeItem = () => {
+    setAuthorizeError('');
+    setViewingItem(null);
+    setApprovalNote('');
+  };
+
   const getPendingCount = useCallback(async () => {
     setLoading(true);
     try {
@@ -191,7 +197,7 @@ export default function AuthorizationCenterWIP() {
           description: `${moduleName} ${action === 'approve' ? 'authorized' : 'rejected'} successfully`,
         });
       }
-      setViewingItem(null);
+      closeItem();
       refresh();
     } catch (error) {
       logger.error({ caller: 'Handle item authorization', payload: error });
@@ -342,10 +348,8 @@ export default function AuthorizationCenterWIP() {
           <AuthorizationViewDialog
             authorizeError={authorizeError}
             viewingItem={viewingItem}
-            onOpenChange={() => {
-              setAuthorizeError(null);
-              setViewingItem(null);
-              setApprovalNote(null);
+            onOpenChange={(open) => {
+              if (!open) closeItem();
             }}
             canAuthorize={canAuthorize}
             handleAuthorize={handleAuthorize}
