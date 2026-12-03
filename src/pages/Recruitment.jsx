@@ -2,7 +2,8 @@ import { recruitmentService, userService } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useGlobalContext } from '@/state/context';
@@ -26,6 +27,8 @@ export default function Recruitment() {
   const [loading, setLoading] = useState(true);
   const [showJobForm, setShowJobForm] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
+  const [rejectingJob, setRejectingJob] = useState(null);
+  const [rejectionNote, setRejectionNote] = useState('');
   const [currentUser, setCurrentUser] = useState(null);
   const [isMD, setIsMD] = useState(false);
   const [copiedJobId, setCopiedJobId] = useState(null);
@@ -166,12 +169,15 @@ export default function Recruitment() {
     }
   };
 
-  const handleApproval = async (job, approved) => {
+  const handleApproval = async (job, approved, note = '') => {
+    if (!approved && !note.trim()) { setRejectingJob(job); return; }
     try {
       if (approved) {
-        await recruitmentService.approveJobPosting(job.id, currentUser.email);
+        await recruitmentService.approveJobPosting(job.id);
       } else {
-        await recruitmentService.rejectJobPosting(job.id);
+        await recruitmentService.rejectJobPosting(job.id, note);
+        setRejectingJob(null);
+        setRejectionNote('');
       }
 
       showToast.success(`Job posting ${approved ? 'approved' : 'rejected'} successfully!`, 'Success');
@@ -502,6 +508,13 @@ export default function Recruitment() {
             )}
           </CardContent>
         </Card>
+
+        <Dialog open={!!rejectingJob} onOpenChange={(open) => { if (!open) { setRejectingJob(null); setRejectionNote(''); } }}>
+          <DialogContent><DialogHeader><DialogTitle>Reject job posting</DialogTitle><DialogDescription>Provide a reason for rejecting {rejectingJob?.title}.</DialogDescription></DialogHeader>
+            <Textarea value={rejectionNote} onChange={(event) => setRejectionNote(event.target.value)} placeholder="Rejection reason" />
+            <DialogFooter><Button type="button" variant="outline" onClick={() => { setRejectingJob(null); setRejectionNote(''); }}>Cancel</Button><Button type="button" variant="destructive" disabled={!rejectionNote.trim()} onClick={() => handleApproval(rejectingJob, false, rejectionNote)}>Reject</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Application Pipeline in a Modal */}
         <Dialog

@@ -72,7 +72,7 @@ export default function LeaveApprovalsPage() {
 
         setIsProcessing(true);
         try {
-            await leaveService.updateLeaveStatus(selectedLeave.id, 'approved');
+            await leaveService.approveLeave(selectedLeave.id);
 
             showToast.success('Leave request approved successfully', 'Success');
             setApprovalDialogOpen(false);
@@ -89,7 +89,7 @@ export default function LeaveApprovalsPage() {
     const confirmApprovalDirect = async (leave) => {
         setIsProcessing(true);
         try {
-            await leaveService.updateLeaveStatus(leave.id, 'approved');
+            await leaveService.approveLeave(leave.id);
             showToast.success('Leave request approved successfully', 'Success');
             loadData();
         } catch (error) {
@@ -101,15 +101,11 @@ export default function LeaveApprovalsPage() {
     };
 
     const confirmRejection = async () => {
-        if (!selectedLeave) return;
+        if (!selectedLeave || !rejectionReason.trim()) return;
 
         setIsProcessing(true);
         try {
-            await leaveService.updateLeaveStatus(
-                selectedLeave.id,
-                'rejected',
-                rejectionReason.trim() || null
-            );
+            await leaveService.rejectLeave(selectedLeave.id, rejectionReason.trim());
 
             showToast.success('Leave request rejected', 'Success');
             setRejectionDialogOpen(false);
@@ -533,7 +529,7 @@ export default function LeaveApprovalsPage() {
                     <div className="space-y-4">
                         <div>
                             <label className="text-sm font-medium text-gray-700 block mb-2">
-                                Rejection Reason (Optional)
+                                Rejection Reason
                             </label>
                             <Textarea
                                 value={rejectionReason}
@@ -560,7 +556,7 @@ export default function LeaveApprovalsPage() {
                             type="button"
                             variant="destructive"
                             onClick={confirmRejection}
-                            disabled={isProcessing}
+                            disabled={isProcessing || !rejectionReason.trim()}
                         >
                             {isProcessing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                             Confirm Rejection

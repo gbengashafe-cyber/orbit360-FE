@@ -22,12 +22,12 @@ export const recruitmentService = {
     return apiClient.put(ApiRoutes.UpdateJobPosting(id), data);
   },
 
-  async approveJobPosting(id) {
-    return apiClient.post(ApiRoutes.jobPosting.approve(id));
+  async approveJobPosting(id, comment) {
+    return apiClient.post(ApiRoutes.jobPosting.approve(id), { comment: comment || null });
   },
 
-  async rejectJobPosting(id) {
-    return apiClient.post(ApiRoutes.jobPosting.reject(id));
+  async rejectJobPosting(id, comment) {
+    return apiClient.post(ApiRoutes.jobPosting.reject(id), { comment });
   },
 
   async closeJobPosting(id) {

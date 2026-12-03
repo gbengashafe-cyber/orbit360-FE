@@ -88,16 +88,17 @@ export const exitService = {
   },
 
   /**
-   * Approve or reject an exit request (HR admin only)
+   * Approve an exit request (HR admin only)
    * @param {string} id - Exit request ID
-   * @param {string} action - Action to take: 'approved' or 'rejected'
+   * @param {string} comment - Optional approval note
    * @returns {Promise} Updated exit request
    */
-  async approveExit(id, action) {
-    if (!['approved', 'rejected'].includes(action)) {
-      throw new Error('Invalid action. Must be "approved" or "rejected"');
-    }
-    return apiClient.patch(ApiRoutes.ApproveExit(id), { action });
+  async approveExit(id, comment) {
+    return apiClient.post(ApiRoutes.ApproveExit(id), { comment: comment || null });
+  },
+
+  async rejectExit(id, comment) {
+    return apiClient.post(ApiRoutes.RejectExit(id), { comment });
   },
 
   /**

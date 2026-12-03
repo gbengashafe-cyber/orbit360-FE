@@ -185,41 +185,38 @@ export default function RequestTraining() {
         try {
             if (approvalModal.type === 'supervisor') {
                 // Call supervisor approval endpoint
-                await fetch(`/api/v1/training-requests/${requestId}/supervisor-approval`, {
-                    method: 'PUT',
+                await fetch(`/api/v1/training-requests/${requestId}/supervisor/${approved ? 'approval' : 'rejection'}`, {
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${localStorage.getItem('orbit360-access-token')}`
                     },
                     body: JSON.stringify({
-                        approved,
-                        rejectionReason: approved ? null : rejectionReason
+                        comment: approved ? null : rejectionReason
                     })
                 });
             } else if (approvalModal.type === 'hr') {
                 // Call HR approval endpoint
-                await fetch(`/api/v1/training-requests/${requestId}/hr-approval`, {
-                    method: 'PUT',
+                await fetch(`/api/v1/training-requests/${requestId}/hr/${approved ? 'approval' : 'rejection'}`, {
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${localStorage.getItem('orbit360-access-token')}`
                     },
                     body: JSON.stringify({
-                        approved,
-                        rejectionReason: approved ? null : rejectionReason
+                        comment: approved ? null : rejectionReason
                     })
                 });
             } else if (approvalModal.type === 'final') {
                 // Call final approval endpoint
-                await fetch(`/api/v1/training-requests/${requestId}/final-approval`, {
-                    method: 'PUT',
+                await fetch(`/api/v1/training-requests/${requestId}/final/${approved ? 'approval' : 'rejection'}`, {
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${localStorage.getItem('orbit360-access-token')}`
                     },
                     body: JSON.stringify({
-                        approved,
-                        rejectionReason: approved ? null : rejectionReason
+                        comment: approved ? null : rejectionReason
                     })
                 });
             }

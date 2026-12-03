@@ -116,72 +116,41 @@ export default function AuthorizationCenterWIP() {
 
       switch (moduleName) {
         case 'companies':
-          responsePayload = await companyService.reviewChange(
-            item.id,
-            action === 'approve' ? 'approval' : 'rejection',
-            approverNote,
-          );
+          responsePayload = action === 'approve' ? await companyService.approveChange(item.id, approverNote) : await companyService.rejectChange(item.id, approverNote);
           break;
         case 'departments':
-          responsePayload = await departmentService.reviewChange(
-            item.id,
-            action === 'approve' ? 'approval' : 'rejection',
-            approverNote,
-          );
+          responsePayload = action === 'approve' ? await departmentService.approveChange(item.id, approverNote) : await departmentService.rejectChange(item.id, approverNote);
           break;
         case 'job roles':
-          responsePayload = await jobRoleService.reviewChange(
-            item.id,
-            action === 'approve' ? 'approval' : 'rejection',
-            approverNote,
-          );
+          responsePayload = action === 'approve' ? await jobRoleService.approveChange(item.id, approverNote) : await jobRoleService.rejectChange(item.id, approverNote);
           break;
         case 'users':
-          responsePayload = await userService.reviewChangeRequest(
-            item.id,
-            action === 'approve' ? 'approval' : 'rejection',
-            approverNote,
-          );
+          responsePayload = action === 'approve' ? await userService.approveChangeRequest(item.id, approverNote) : await userService.rejectChangeRequest(item.id, approverNote);
           break;
-        case 'loans': {
-          action === 'approve'
-            ? (responsePayload = await loanService.approveLoan(item.id, { approverNote }))
-            : (responsePayload = await loanService.rejectLoan(item.id, { approverNote }));
+        case 'loans':
+          responsePayload = action === 'approve' ? await loanService.approveLoan(item.id, approverNote) : await loanService.rejectLoan(item.id, approverNote);
           break;
-        }
-        case 'payrolls': {
-          action === 'approve'
-            ? (responsePayload = await payrollService.approvePayrollBatch(item.id, { approverNote }))
-            : (responsePayload = await payrollService.rejectPayrollBatch(item.id, { approverNote }));
+        case 'payrolls':
+          responsePayload = action === 'approve' ? await payrollService.approvePayrollBatch(item.id, approverNote) : await payrollService.rejectPayrollBatch(item.id, approverNote);
           break;
-        }
         case 'employees':
-          action === 'approve'
-            ? (responsePayload = await employeeService.approveMaintenance(item.id))
-            : (responsePayload = await employeeService.rejectMaintenance(item.id));
+          responsePayload = action === 'approve' ? await employeeService.approveMaintenance(item.id, approverNote) : await employeeService.rejectMaintenance(item.id, approverNote);
           break;
         case 'job postings':
-          action === 'approve'
-            ? (responsePayload = await recruitmentService.approveJobPosting(item.id))
-            : (responsePayload = await recruitmentService.rejectJobPosting(item.id));
+          responsePayload = action === 'approve' ? await recruitmentService.approveJobPosting(item.id, approverNote) : await recruitmentService.rejectJobPosting(item.id, approverNote);
           break;
         case 'leaves':
-          action === 'approve'
-            ? (responsePayload = await leaveService.updateLeaveStatus(item.id, 'APPROVED'))
-            : (responsePayload = await leaveService.updateLeaveStatus(item.id, 'REJECTED'));
+          responsePayload = action === 'approve' ? await leaveService.approveLeave(item.id, approverNote) : await leaveService.rejectLeave(item.id, approverNote);
           break;
         case 'training requests': {
-          item.status === 'PENDING_HR_APPROVAL'
-            ? (responsePayload = await trainingService.finalApprove(item.id, action === 'approve', approverNote))
-            : (responsePayload = await trainingService.supervisorApprove(item.id, action === 'approve', approverNote));
-
+          const isFinalReview = item.status === 'PENDING_HR_APPROVAL';
+          if (isFinalReview) responsePayload = action === 'approve' ? await trainingService.approveFinal(item.id, approverNote) : await trainingService.rejectFinal(item.id, approverNote);
+          else responsePayload = action === 'approve' ? await trainingService.approveSupervisor(item.id, approverNote) : await trainingService.rejectSupervisor(item.id, approverNote);
           break;
         }
-        case 'exits': {
-          responsePayload = await exitService.approveExit(item.id, action === 'approve' ? 'approved' : 'rejected');
+        case 'exits':
+          responsePayload = action === 'approve' ? await exitService.approveExit(item.id, approverNote) : await exitService.rejectExit(item.id, approverNote);
           break;
-        }
-
         default:
           throw new Error(`Authorization is not handled for module '${moduleName}'`);
       }

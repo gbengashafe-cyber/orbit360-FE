@@ -11,8 +11,11 @@ export const departmentService = {
   async submitChange(id, data) {
     return apiClient.post(id ? `/v1/departments/${id}/change-requests` : '/v1/departments/change-requests', data);
   },
-  async reviewChange(id, decision, comment) {
-    return apiClient.post(`/v1/departments/change-requests/${id}/${decision}`, { comment: comment || null });
+  async approveChange(id, comment) {
+    return apiClient.post(`/v1/departments/change-requests/${id}/approval`, { comment: comment || null });
+  },
+  async rejectChange(id, comment) {
+    return apiClient.post(`/v1/departments/change-requests/${id}/rejection`, { comment });
   },
   async getDepartments({ page = 1, rows = 10, options }) {
     if (options) {

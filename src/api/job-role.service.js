@@ -29,7 +29,10 @@ export const jobRoleService = {
     return apiClient.post(id ? `/v1/job-roles/${id}/change-requests` : '/v1/job-roles/change-requests', data);
   },
 
-  async reviewChange(id, decision, comment) {
-    return apiClient.post(`/v1/job-roles/change-requests/${id}/${decision}`, { comment: comment || null });
+  async approveChange(id, comment) {
+    return apiClient.post(`/v1/job-roles/change-requests/${id}/approval`, { comment: comment || null });
+  },
+  async rejectChange(id, comment) {
+    return apiClient.post(`/v1/job-roles/change-requests/${id}/rejection`, { comment });
   },
 };

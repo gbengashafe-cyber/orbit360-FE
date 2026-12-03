@@ -24,7 +24,7 @@ const trainingRequestReviewSchema = z
   })
   .refine(
     ({ reviewerDecision, hrReviewerNote }) => {
-      return !(reviewerDecision.toUpperCase() === 'REJECT' && hrReviewerNote.length < 2);
+      return !(reviewerDecision.toUpperCase() === 'REJECT' && !hrReviewerNote.trim());
     },
     { message: 'Note is required if recommendation is `Reject`', path: ['hrReviewerNote'] },
   );
@@ -53,7 +53,9 @@ export const TrainingRequestReviewForm = ({ showForm, setShowForm, onCancel, tra
         return;
       }
 
-      const response = await trainingService.hrReview(trainingRequest.id, validatedPayload);
+      const response = validatedPayload.reviewerDecision === 'APPROVE'
+        ? await trainingService.approveHr(trainingRequest.id, validatedPayload.hrReviewerNote)
+        : await trainingService.rejectHr(trainingRequest.id, validatedPayload.hrReviewerNote);
 
       toast.success('Success', { description: response.message ?? 'Request submitted successfully' });
       onSubmit();

@@ -34,8 +34,11 @@ export const userService = {
     return apiClient.post(`/v1/users/${id}/change-requests`, data);
   },
 
-  async reviewChangeRequest(id, decision, comment) {
-    return apiClient.post(`/v1/users/change-requests/${id}/${decision}`, { comment: comment || null });
+  async approveChangeRequest(id, comment) {
+    return apiClient.post(`/v1/users/change-requests/${id}/approval`, { comment: comment || null });
+  },
+  async rejectChangeRequest(id, comment) {
+    return apiClient.post(`/v1/users/change-requests/${id}/rejection`, { comment });
   },
 
   async deleteUser(id) {

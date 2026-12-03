@@ -1,5 +1,7 @@
 import { employeeService, leaveService, userService } from '@/api';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -101,6 +103,8 @@ export default function LeaveManagementPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('self');
   const [selfEmployeeRecord, setSelfEmployeeRecord] = useState(null);
   const [activeTab, setActiveTab] = useState('my_leave');
+  const [rejectingLeave, setRejectingLeave] = useState(null);
+  const [rejectionNote, setRejectionNote] = useState('');
 
   useEffect(() => {
     loadBaseData();
@@ -216,12 +220,14 @@ export default function LeaveManagementPage() {
     }
   };
 
-  const handleApprovalAction = async (request, isApproved) => {
+  const handleApprovalAction = async (request, isApproved, note = '') => {
+    if (!isApproved && !note.trim()) { setRejectingLeave(request); return; }
     setIsProcessingAction(true);
     try {
-      const nextStatus = isApproved ? 'approved' : 'rejected';
-
-      await leaveService.updateLeaveStatus(request.id, nextStatus);
+      if (isApproved) await leaveService.approveLeave(request.id, note);
+      else await leaveService.rejectLeave(request.id, note);
+      setRejectingLeave(null);
+      setRejectionNote('');
 
       showToast.success(`Request has been successfully ${isApproved ? 'approved' : 'rejected'}.`, 'Success');
     } catch (error) {
@@ -332,6 +338,12 @@ export default function LeaveManagementPage() {
           </Tabs>
         </Card>
       </div>
+      <Dialog open={!!rejectingLeave} onOpenChange={(open) => { if (!open) { setRejectingLeave(null); setRejectionNote(''); } }}>
+        <DialogContent><DialogHeader><DialogTitle>Reject leave request</DialogTitle><DialogDescription>Provide a reason for rejecting this request.</DialogDescription></DialogHeader>
+          <Textarea value={rejectionNote} onChange={(event) => setRejectionNote(event.target.value)} placeholder="Rejection reason" />
+          <DialogFooter><Button type="button" variant="outline" onClick={() => { setRejectingLeave(null); setRejectionNote(''); }}>Cancel</Button><Button type="button" variant="destructive" disabled={isProcessingAction || !rejectionNote.trim()} onClick={() => handleApprovalAction(rejectingLeave, false, rejectionNote)}>Reject</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

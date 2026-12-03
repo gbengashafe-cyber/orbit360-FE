@@ -10,7 +10,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
 
 export default function RecruitmentApprovals() {
-  const [currentUser, setCurrentUser] = useState(null);
   const [pendingJobs, setPendingJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [approvalDialog, setApprovalDialog] = useState({
@@ -33,12 +32,8 @@ export default function RecruitmentApprovals() {
     try {
       const userResponse = await userService.getCurrentUser();
       const user = userResponse?.data || userResponse;
-      setCurrentUser(user);
 
-      // Check if user has permission - can be admin, or have APPROVE_RECRUITMENT permission
-      const hasPermission = user?.role === 'admin' || 
-                           user?.permissions?.includes('APPROVE_RECRUITMENT') ||
-                           user?.permissions?.includes('MANAGE_RECRUITMENT');
+      const hasPermission = user?.permissions?.includes('APPROVE_JOB_POSTINGS');
       
       if (!hasPermission) {
         showToast.error('You do not have permission to approve recruitment requests', 'Access Denied');
@@ -74,13 +69,16 @@ export default function RecruitmentApprovals() {
   const handleConfirmApproval = async () => {
     const { jobId, action, comment } = approvalDialog;
 
+    if (action === 'reject' && !comment.trim()) {
+      showToast.error('A rejection reason is required', 'Validation Error');
+      return;
+    }
     try {
       if (action === 'approve') {
-        await recruitmentService.approveJobPosting(jobId, currentUser?.id || currentUser?.userId);
+        await recruitmentService.approveJobPosting(jobId, comment);
         showToast.success('Job posting approved successfully', 'Success');
       } else {
-        // For rejection, use the reject endpoint if needed
-        console.log('Reject with comment:', comment);
+        await recruitmentService.rejectJobPosting(jobId, comment);
         showToast.success('Job posting rejected successfully', 'Success');
       }
 
@@ -345,7 +343,7 @@ export default function RecruitmentApprovals() {
               </p>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Rejection Reason (Optional)
+                  Rejection Reason
                 </label>
                 <Textarea
                   placeholder="Provide a reason for rejection..."
@@ -366,6 +364,7 @@ export default function RecruitmentApprovals() {
                 </Button>
                 <Button
                   className="bg-red-600 hover:bg-red-700"
+                  disabled={!approvalDialog.comment.trim()}
                   onClick={handleConfirmApproval}
                 >
                   Confirm Rejection

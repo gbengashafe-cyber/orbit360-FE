@@ -149,7 +149,7 @@ export default function ExitApprovals() {
 
   const handleOpenDetails = (exit) => {
     initializeClearanceChecks(exit);
-    setRejectionReason(exit?.hrComments || '');
+    setRejectionReason(exit?.reviewerComment || '');
     setDetailsDialog({ open: true, exit });
   };
 
@@ -193,12 +193,9 @@ export default function ExitApprovals() {
         supervisorClearance: clearanceChecks.supervisor,
         financeClearance: clearanceChecks.finance,
         hrClearance: clearanceChecks.hr,
-        reviewerComments: rejectionReason?.trim() || undefined,
       });
 
-      await apiClient.patch(apiRoutes.ReviewExit(detailsDialog.exit.id), {
-        action: 'approved',
-      });
+      await apiClient.post(apiRoutes.ApproveExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() || null });
 
       showToast.success('Exit request approved successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
@@ -217,12 +214,7 @@ export default function ExitApprovals() {
     }
 
     try {
-      await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), {
-        status: 'rejected',
-        hrApprovalStatus: 'rejected',
-        reviewerDate: new Date().toISOString(),
-        hrComments: rejectionReason.trim(),
-      });
+      await apiClient.post(apiRoutes.RejectExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() });
       showToast.success('Exit request rejected successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
       await loadData();

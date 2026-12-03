@@ -14,8 +14,11 @@ export const companyService = {
   async submitChange(id, data) {
     return apiClient.post(id ? `/v1/companies/${id}/change-requests` : '/v1/companies/change-requests', data);
   },
-  async reviewChange(id, decision, comment) {
-    return apiClient.post(`/v1/companies/change-requests/${id}/${decision}`, { comment: comment || null });
+  async approveChange(id, comment) {
+    return apiClient.post(`/v1/companies/change-requests/${id}/approval`, { comment: comment || null });
+  },
+  async rejectChange(id, comment) {
+    return apiClient.post(`/v1/companies/change-requests/${id}/rejection`, { comment });
   },
   async getCompanies({ page = 1, rows = 25, options } = { page: 1, rows: 25 }) {
     const endpoint = ApiRoutes.company.getCompanies;
