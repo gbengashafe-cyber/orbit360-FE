@@ -27,12 +27,14 @@ import StaffComplaints from './StaffComplaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './user-management/user-change-management';
+import JobRoles from './user-management/job-roles';
 import AuditLeaves from './audit/audit-leaves';
 
 const PAGES = {
   HRDashboard: HRDashboard,
 
   UserManagement: UserManagement,
+  JobRoles: JobRoles,
 
   Payroll: Payroll,
 
@@ -125,6 +127,7 @@ function PagesContent() {
 
         {/* Admin routes */}
         <Route path="/user-management" element={<UserManagement />} />
+        <Route path="/job-roles" element={<JobRoles />} />
         <Route path="/audit/leaves" element={<AuditLeaves />} />
 
         <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />

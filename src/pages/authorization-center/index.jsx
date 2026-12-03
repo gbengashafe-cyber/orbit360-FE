@@ -1,6 +1,7 @@
-import { employeeService, exitService, leaveService, payrollService, recruitmentService, trainingService, userService } from '@/api';
+import { departmentService, employeeService, exitService, leaveService, payrollService, recruitmentService, trainingService, userService } from '@/api';
 import { authorizationService } from '@/api/authorization.service';
 import { loanService } from '@/api/loan.service';
+import { jobRoleService } from '@/api/job-role.service';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -92,12 +93,15 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (action === 'reject' && !approverNote && moduleName !== 'user changes') {
+      if (action === 'reject' && !approverNote && !['user changes', 'job role changes'].includes(moduleName)) {
         setAuthorizeError('Note is required if action is `Reject`');
         return;
       }
 
       switch (moduleName) {
+        case 'job role changes':
+          responsePayload = await jobRoleService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+          break;
         case 'user changes':
           responsePayload = await userService.reviewChangeRequest(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
           break;
@@ -177,11 +181,23 @@ export default function AuthorizationCenterWIP() {
 
   const isUserAdmin = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
   const supervisorCanAuthorize = currentUser?.isSupervisor && activeModule === 'leaves';
-  const canAuthorize = activeModule === 'user changes'
+  const canAuthorize = ['user changes', 'job role changes'].includes(activeModule)
     ? isUserAdmin && Number(viewingItem?.requestedBy) !== Number(currentUser?.id)
     : hasApprovalPermission || userRole === 'admin' || supervisorCanAuthorize;
 
   const openItem = async (item) => {
+    if (activeModule === 'job role changes') {
+      try {
+        const [response, department] = await Promise.all([
+          item.jobRoleId ? jobRoleService.getJobRoleById(item.jobRoleId) : null,
+          departmentService.getDepartmentById(item.departmentId),
+        ]);
+        setViewingItem({ ...item, currentRoleState: response?.data || null, departmentName: department.data?.name });
+      } catch (error) {
+        toast.error('Error', { description: error.message || 'Unable to load the current job role.' });
+      }
+      return;
+    }
     if (activeModule !== 'user changes') return setViewingItem(item);
     try {
       const response = await userService.getUserById(item.userId);

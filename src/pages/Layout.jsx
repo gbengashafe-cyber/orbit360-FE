@@ -71,7 +71,10 @@ const employeePortalNav = [
   { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
 ];
 
-const adminNav = [{ title: 'User Management', url: createPageUrl('user-management'), icon: Users }];
+const adminNav = [
+  { title: 'User Management', url: createPageUrl('user-management'), icon: Users },
+  { title: 'Job Roles', url: createPageUrl('job-roles'), icon: UserCheck },
+];
 const auditNav = [{ title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList }];
 
 const LayoutContent = ({ children }) => {

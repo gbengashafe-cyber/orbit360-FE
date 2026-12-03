@@ -60,6 +60,10 @@ export const payrollService = {
     return apiClient.get(`${ApiRoutes.GetUploadedPayrollReports}?page=${page}&rows=${rows}`);
   },
 
+  async downloadUploadedPayroll(id) {
+    return apiClient.get(`${ApiRoutes.GetUploadedPayrollReports}/${id}/download`, { responseType: 'blob' });
+  },
+
   async deleteUploadedPayroll(id) {
     return apiClient.delete(ApiRoutes.DeleteUploadedPayrollReport(id));
   },

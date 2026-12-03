@@ -20,9 +20,10 @@ export class ApiRoutes {
   // Users
   static GetUsers = '/v1/users';
   static GetUserById = (id) => `/v1/users/${id}`;
-  static CreateUser = '/v1/users';
   static UpdateUser = (id) => `/v1/users/${id}`;
   static DeleteUser = (id) => `/v1/users/${id}`;
+
+  static user = { createUser: '/v1/users' };
 
   // Employees
   static GetEmployees = '/v1/employees';
