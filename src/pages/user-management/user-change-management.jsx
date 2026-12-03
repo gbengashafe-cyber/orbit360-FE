@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
-import { UserChangeDetails } from '@/pages/authorization-center/request-details-view/user-change-details';
+import { RequestDetailsView } from '@/pages/authorization-center/request-details-view';
 import { useGlobalContext } from '@/state/context';
 import { Users } from 'lucide-react';
 import { UserAccessDenied } from './user-access-denied';
@@ -471,7 +471,7 @@ export default function UserManagement() {
             <DialogTitle>Request #{review?.id}</DialogTitle>
             <DialogDescription>Compare the current account with the requested state.</DialogDescription>
           </DialogHeader>
-          {review && <UserChangeDetails item={review} />}
+          {review && <RequestDetailsView item={review} moduleName="users" />}
           {review?.requestStatus === 'PENDING_APPROVAL' && (
             <p className="text-sm text-gray-600">
               Another user administrator must review this request in the Authorization Center.
