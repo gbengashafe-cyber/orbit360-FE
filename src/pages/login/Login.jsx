@@ -109,7 +109,7 @@ export const LoginPage = () => {
                 {loading ? 'Logging In...' : 'Log In'}
               </Button>
               <Link className="text-sm text-blue-700 underline" to="/request-password-setup">
-                Set or reset your password
+                Forgot password?
               </Link>
             </div>
             {error ? (
