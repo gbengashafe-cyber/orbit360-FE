@@ -18,6 +18,7 @@ import { createPageUrl } from '@/utils';
 import {
   Banknote,
   Building,
+  Building2,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
@@ -76,6 +77,7 @@ const adminNav = [
   { title: 'User Management', url: createPageUrl('user-management'), icon: Users },
   { title: 'Job Roles', url: createPageUrl('job-roles'), icon: UserCheck },
   { title: 'Departments', url: createPageUrl('departments'), icon: Building },
+  { title: 'Companies', url: createPageUrl('companies'), icon: Building2 },
 ];
 const auditNav = [{ title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList }];
 

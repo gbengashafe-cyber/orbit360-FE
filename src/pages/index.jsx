@@ -29,6 +29,7 @@ import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './user-management/user-change-management';
 import JobRoles from './user-management/job-roles';
 import Departments from './user-management/departments';
+import Companies from './user-management/companies';
 import AuditLeaves from './audit/audit-leaves';
 
 const PAGES = {
@@ -37,6 +38,7 @@ const PAGES = {
   UserManagement: UserManagement,
   JobRoles: JobRoles,
   Departments: Departments,
+  Companies: Companies,
 
   Payroll: Payroll,
 
@@ -131,6 +133,7 @@ function PagesContent() {
         <Route path="/user-management" element={<UserManagement />} />
         <Route path="/job-roles" element={<JobRoles />} />
         <Route path="/departments" element={<Departments />} />
+        <Route path="/companies" element={<Companies />} />
         <Route path="/audit/leaves" element={<AuditLeaves />} />
 
         <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />

@@ -66,6 +66,11 @@ export const getTransactionProps = (transaction, moduleName) => {
     createdAt = transaction.createdAt ? format(new Date(transaction.createdAt), 'dd-MMM-yyyy') : '_';
 
   switch (moduleName) {
+    case 'company changes':
+      type = transaction.actionType === 'CREATE' ? 'New company' : 'Company change';
+      description = transaction.name;
+      initiator = `User ${transaction.requestedBy}`;
+      break;
     case 'department changes':
       type = transaction.actionType === 'CREATE' ? 'New department' : 'Department change';
       description = transaction.name;

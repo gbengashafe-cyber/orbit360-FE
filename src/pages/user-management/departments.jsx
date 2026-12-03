@@ -71,20 +71,23 @@ export default function Departments() {
   useEffect(() => {
     if (!isLoadingUser && allowed) load();
   }, [allowed, isLoadingUser, load]);
+  const loadCompanies = async () => {
+    const all = [];
+    let current = 1,
+      total = 1;
+    do {
+      const result = await companyService.getCompanies({ page: current, rows: 100 });
+      all.push(...(result.data || []));
+      total = result.pagination?.pages || 1;
+      current += 1;
+    } while (current <= total);
+    setCompanies(all);
+  };
   const openCreate = async () => {
     setBusy(true);
     setError('');
     try {
-      const all = [];
-      let current = 1,
-        total = 1;
-      do {
-        const result = await companyService.getCompanies({ page: current, rows: 100 });
-        all.push(...(result.data || []));
-        total = result.pagination?.pages || 1;
-        current += 1;
-      } while (current <= total);
-      setCompanies(all);
+      await loadCompanies();
       setName('');
       setDescription('');
       setCompanyId('');
@@ -96,13 +99,21 @@ export default function Departments() {
       setBusy(false);
     }
   };
-  const openEdit = (department) => {
+  const openEdit = async (department) => {
+    setBusy(true);
     setError('');
-    setName(department.name);
-    setDescription(department.description || '');
-    setCompanyId(String(department.companyId));
-    setIsActive(department.isActive);
-    setEditing(department);
+    try {
+      await loadCompanies();
+      setName(department.name);
+      setDescription(department.description || '');
+      setCompanyId(String(department.companyId));
+      setIsActive(department.isActive);
+      setEditing(department);
+    } catch (err) {
+      setError(err?.message || 'Unable to load companies.');
+    } finally {
+      setBusy(false);
+    }
   };
   const submit = async (event) => {
     event.preventDefault();
@@ -270,7 +281,7 @@ export default function Departments() {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
-            {editing?.isNew ? (
+            {
               <div className="space-y-2">
                 <Label htmlFor="department-company">Company</Label>
                 <Select value={companyId} onValueChange={setCompanyId}>
@@ -286,9 +297,7 @@ export default function Departments() {
                   </SelectContent>
                 </Select>
               </div>
-            ) : (
-              <p className="text-sm text-gray-600">Company: {editing?.company?.name || '—'}</p>
-            )}
+            }
             {!editing?.isNew && (
               <div className="space-y-2">
                 <Label htmlFor="department-status">Status</Label>

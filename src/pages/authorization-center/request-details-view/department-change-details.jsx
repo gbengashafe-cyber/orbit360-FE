@@ -5,7 +5,7 @@ export function DepartmentChangeDetails({ item }) {
   const fields = [
     ['Name', current?.name, item.name],
     ['Description', current?.description, item.description],
-    ['Company ID', current?.companyId, item.companyId],
+    ['Company', current?.company?.name, item.companyName],
     ['Status', current ? (current.isActive ? 'Active' : 'Inactive') : null, item.isActive ? 'Active' : 'Inactive'],
   ];
   return (

@@ -2,6 +2,7 @@ import { departmentService, employeeService, exitService, leaveService, payrollS
 import { authorizationService } from '@/api/authorization.service';
 import { loanService } from '@/api/loan.service';
 import { jobRoleService } from '@/api/job-role.service';
+import { companyService } from '@/api/company.service';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -93,12 +94,15 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (action === 'reject' && !approverNote && !['user changes', 'job role changes', 'department changes'].includes(moduleName)) {
+      if (action === 'reject' && !approverNote && !['user changes', 'job role changes', 'department changes', 'company changes'].includes(moduleName)) {
         setAuthorizeError('Note is required if action is `Reject`');
         return;
       }
 
       switch (moduleName) {
+        case 'company changes':
+          responsePayload = await companyService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+          break;
         case 'department changes':
           responsePayload = await departmentService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
           break;
@@ -184,15 +188,27 @@ export default function AuthorizationCenterWIP() {
 
   const isUserAdmin = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
   const supervisorCanAuthorize = currentUser?.isSupervisor && activeModule === 'leaves';
-  const canAuthorize = ['user changes', 'job role changes', 'department changes'].includes(activeModule)
+  const canAuthorize = ['user changes', 'job role changes', 'department changes', 'company changes'].includes(activeModule)
     ? isUserAdmin && Number(viewingItem?.requestedBy) !== Number(currentUser?.id)
     : hasApprovalPermission || userRole === 'admin' || supervisorCanAuthorize;
 
   const openItem = async (item) => {
+    if (activeModule === 'company changes') {
+      try {
+        const response = item.companyId ? await companyService.getCompanyById(item.companyId) : null;
+        setViewingItem({ ...item, currentCompanyState: response?.data || null });
+      } catch (error) {
+        toast.error('Error', { description: error.message || 'Unable to load the current company.' });
+      }
+      return;
+    }
     if (activeModule === 'department changes') {
       try {
-        const response = item.departmentId ? await departmentService.getDepartmentById(item.departmentId) : null;
-        setViewingItem({ ...item, currentDepartmentState: response?.data || null });
+        const [response, company] = await Promise.all([
+          item.departmentId ? departmentService.getDepartmentById(item.departmentId) : null,
+          companyService.getCompanyById(item.companyId),
+        ]);
+        setViewingItem({ ...item, currentDepartmentState: response?.data || null, companyName: company.data?.name });
       } catch (error) {
         toast.error('Error', { description: error.message || 'Unable to load the current department.' });
       }
