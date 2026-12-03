@@ -5,10 +5,12 @@ import { TYPE_RENDERERS } from './shared/field-renderers';
 import { resolvePath } from './shared/resolve.path';
 import { UserChangeDetails } from './user-change-details';
 import { JobRoleChangeDetails } from './job-role-change-details';
+import { DepartmentChangeDetails } from './department-change-details';
 
 export function RequestDetailsView({ item, moduleName }) {
   if (moduleName === 'user changes') return <UserChangeDetails item={item} />;
   if (moduleName === 'job role changes') return <JobRoleChangeDetails item={item} />;
+  if (moduleName === 'department changes') return <DepartmentChangeDetails item={item} />;
   const schema = MODULE_SCHEMAS[moduleName];
 
   if (!schema) {

@@ -93,12 +93,15 @@ export default function AuthorizationCenterWIP() {
     try {
       let responsePayload;
 
-      if (action === 'reject' && !approverNote && !['user changes', 'job role changes'].includes(moduleName)) {
+      if (action === 'reject' && !approverNote && !['user changes', 'job role changes', 'department changes'].includes(moduleName)) {
         setAuthorizeError('Note is required if action is `Reject`');
         return;
       }
 
       switch (moduleName) {
+        case 'department changes':
+          responsePayload = await departmentService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
+          break;
         case 'job role changes':
           responsePayload = await jobRoleService.reviewChange(item.id, action === 'approve' ? 'approval' : 'rejection', approverNote);
           break;
@@ -181,11 +184,20 @@ export default function AuthorizationCenterWIP() {
 
   const isUserAdmin = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
   const supervisorCanAuthorize = currentUser?.isSupervisor && activeModule === 'leaves';
-  const canAuthorize = ['user changes', 'job role changes'].includes(activeModule)
+  const canAuthorize = ['user changes', 'job role changes', 'department changes'].includes(activeModule)
     ? isUserAdmin && Number(viewingItem?.requestedBy) !== Number(currentUser?.id)
     : hasApprovalPermission || userRole === 'admin' || supervisorCanAuthorize;
 
   const openItem = async (item) => {
+    if (activeModule === 'department changes') {
+      try {
+        const response = item.departmentId ? await departmentService.getDepartmentById(item.departmentId) : null;
+        setViewingItem({ ...item, currentDepartmentState: response?.data || null });
+      } catch (error) {
+        toast.error('Error', { description: error.message || 'Unable to load the current department.' });
+      }
+      return;
+    }
     if (activeModule === 'job role changes') {
       try {
         const [response, department] = await Promise.all([
@@ -200,8 +212,8 @@ export default function AuthorizationCenterWIP() {
     }
     if (activeModule !== 'user changes') return setViewingItem(item);
     try {
-      const response = await userService.getUserById(item.userId);
-      setViewingItem({ ...item, currentUserState: response.data });
+      const response = item.userId ? await userService.getUserById(item.userId) : null;
+      setViewingItem({ ...item, currentUserState: response?.data || null });
     } catch (error) {
       toast.error('Error', { description: error.message || 'Unable to load the current account.' });
     }

@@ -17,6 +17,7 @@ import { GlobalContextProvider, useGlobalContext } from '@/state/context';
 import { createPageUrl } from '@/utils';
 import {
   Banknote,
+  Building,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
@@ -74,6 +75,7 @@ const employeePortalNav = [
 const adminNav = [
   { title: 'User Management', url: createPageUrl('user-management'), icon: Users },
   { title: 'Job Roles', url: createPageUrl('job-roles'), icon: UserCheck },
+  { title: 'Departments', url: createPageUrl('departments'), icon: Building },
 ];
 const auditNav = [{ title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList }];
 
