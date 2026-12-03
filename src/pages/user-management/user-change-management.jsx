@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
@@ -43,6 +44,14 @@ export default function UserManagement() {
   const [userPages, setUserPages] = useState(1);
   const [requestPages, setRequestPages] = useState(1);
   const [editing, setEditing] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [newAccount, setNewAccount] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    profileType: 'EMPLOYEE',
+    permissionSet: null,
+  });
   const [profileType, setProfileType] = useState('EMPLOYEE');
   const [permissionSet, setPermissionSet] = useState('');
   const [accountStatus, setAccountStatus] = useState('ACTIVE');
@@ -111,10 +120,29 @@ export default function UserManagement() {
     setBusy(true);
     setError('');
     try {
-      const result = await userService.getUserById(request.userId);
-      setReview({ ...request, currentUserState: result.data });
+      const result = request.userId ? await userService.getUserById(request.userId) : null;
+      setReview({ ...request, currentUserState: result?.data || null });
     } catch (err) {
       setError(err?.message || 'Unable to load the current account.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitCreation = async (event) => {
+    event.preventDefault();
+    if (newAccount.profileType === 'ADMIN' && !newAccount.permissionSet) return setError('Select a permission set.');
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await userService.submitCreationRequest(newAccount);
+      setCreating(false);
+      setNewAccount({ firstName: '', lastName: '', email: '', profileType: 'EMPLOYEE', permissionSet: null });
+      setMessage('Account creation submitted for another user administrator to review.');
+      await load();
+    } catch (err) {
+      setError(err?.message || 'Unable to submit the account request.');
     } finally {
       setBusy(false);
     }
@@ -149,7 +177,20 @@ export default function UserManagement() {
         <Card className="border-gray-200 bg-white/90 shadow-xl shadow-gray-200/50">
           <CardHeader>
             <CardTitle>Users</CardTitle>
-            <p className="text-sm text-gray-600">Accounts are created through approved employee onboarding.</p>
+            <p className="text-sm text-gray-600">
+              Employee accounts are created through approved onboarding. Non-staff accounts require approval here.
+            </p>
+            <div>
+              <Button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setCreating(true);
+                }}
+              >
+                Request non-staff account
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -249,6 +290,95 @@ export default function UserManagement() {
           </CardContent>
         </Card>
       </div>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Request non-staff account</DialogTitle>
+            <DialogDescription>Another user administrator must approve this account before it is created.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitCreation} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-first-name">First name</Label>
+              <Input
+                id="new-first-name"
+                required
+                maxLength={50}
+                value={newAccount.firstName}
+                onChange={(e) => setNewAccount({ ...newAccount, firstName: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-last-name">Last name</Label>
+              <Input
+                id="new-last-name"
+                required
+                maxLength={50}
+                value={newAccount.lastName}
+                onChange={(e) => setNewAccount({ ...newAccount, lastName: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-email">Email</Label>
+              <Input
+                id="new-email"
+                type="email"
+                required
+                maxLength={100}
+                value={newAccount.email}
+                onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Profile type</Label>
+              <Select
+                value={newAccount.profileType}
+                onValueChange={(value) => setNewAccount({ ...newAccount, profileType: value, permissionSet: null })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="EMPLOYEE">Basic access</SelectItem>
+                  <SelectItem value="ADMIN">Elevated access</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {newAccount.profileType === 'EMPLOYEE' && (
+              <p className="text-sm text-gray-600">
+                Basic access has no job-role permissions when the account is not linked to an employee.
+              </p>
+            )}
+            {newAccount.profileType === 'ADMIN' && (
+              <div className="space-y-2">
+                <Label>Permission set</Label>
+                <Select
+                  value={newAccount.permissionSet || ''}
+                  onValueChange={(value) => setNewAccount({ ...newAccount, permissionSet: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a permission set" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USER_ADMIN">User administration</SelectItem>
+                    <SelectItem value="AUDIT">Audit</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreating(false)}>
+                Cancel
+              </Button>
+              <Button disabled={busy}>Submit for approval</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
