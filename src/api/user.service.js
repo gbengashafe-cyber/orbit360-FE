@@ -26,6 +26,10 @@ export const userService = {
     return apiClient.get(`/v1/users/change-requests?page=${page}&rows=${rows}`);
   },
 
+  async submitCreationRequest(data) {
+    return apiClient.post('/v1/users/change-requests', data);
+  },
+
   async submitChangeRequest(id, data) {
     return apiClient.post(`/v1/users/${id}/change-requests`, data);
   },
