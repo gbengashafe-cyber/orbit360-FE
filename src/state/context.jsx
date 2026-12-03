@@ -44,13 +44,14 @@ export const GlobalContextProvider = ({ children }) => {
   const location = useLocation();
 
   useEffect(() => {
+    setIsAdmin(currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN');
+  }, [currentUser?.profileType, currentUser?.permissionSet]);
+
+  useEffect(() => {
     if (currentUser?.employeeData?.jobRole?.name) {
       setIsMD(currentUser.employeeData.jobRole?.name?.toUpperCase() === 'MANAGING DIRECTOR');
     }
-    if (currentUser?.role) {
-      setIsAdmin(currentUser.role.toUpperCase() === 'ADMIN');
-    }
-  }, [currentUser?.employeeData?.jobRole?.name, currentUser?.role]);
+  }, [currentUser?.employeeData?.jobRole?.name]);
 
   useEffect(() => {
     if (location.pathname.startsWith('/login')) {
@@ -73,7 +74,7 @@ export const GlobalContextProvider = ({ children }) => {
         storeCurrentUser(userResponse?.data);
 
         setIsMD(userResponse?.data?.employeeData?.jobRole?.title?.toUpperCase() === 'MANAGING DIRECTOR');
-        const isAdmin = userResponse?.data?.role?.toUpperCase() === 'ADMIN';
+        const isAdmin = userResponse?.data?.profileType === 'ADMIN' && userResponse?.data?.permissionSet === 'USER_ADMIN';
 
         setIsAdmin(isAdmin);
 
@@ -96,7 +97,7 @@ export const GlobalContextProvider = ({ children }) => {
     return () => {
       isCancelled = true;
     };
-  }, [location.pathname]);
+  }, [location.pathname, currentUser?.lastFetched]);
 
   const storeCurrentUser = (user) => {
     const userWithTimestamp = {
