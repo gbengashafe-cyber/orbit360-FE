@@ -48,7 +48,6 @@ import logo from '../ORBIT360_logo_white.png';
 
 const hrNav = [
   { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
-  { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList },
   { title: 'Employees', url: createPageUrl('employees'), icon: Users2 },
   { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
   { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
@@ -64,7 +63,6 @@ const hrNav = [
 
 const employeePortalNav = [
   { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
-  { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList },
   { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
   { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
   { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
@@ -90,6 +88,8 @@ const LayoutContent = ({ children }) => {
   const [isAuditNavOpen, setIsAuditNavOpen] = useState(false);
 
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
+  const canApprove = currentUser?.permissions?.some((permission) => permission.startsWith('APPROVE_'));
+  const canSeeAuthorizationCenter = currentUser?.isSupervisor || canApprove || isAdmin;
 
   useEffect(() => {
     const path = location.pathname;
@@ -162,11 +162,9 @@ const LayoutContent = ({ children }) => {
                 if ([createPageUrl('hr-dashboard'), createPageUrl('dashboard')].includes(_item.url)) {
                   return false;
                 }
-                if (![createPageUrl('authorization-center'), createPageUrl('exit-approvals')].includes(_item.url)) {
+                if (_item.url !== createPageUrl('exit-approvals')) {
                   return true;
                 }
-                const canApprove = currentUser?.permissions?.some((permission) => permission.startsWith('APPROVE_'));
-                if (_item.url === createPageUrl('authorization-center')) return currentUser.isSupervisor || canApprove || isAdmin;
                 return currentUser.isSupervisor;
               })
               .sort((a, b) => (a.title > b.title ? 1 : -1))
@@ -228,6 +226,11 @@ const LayoutContent = ({ children }) => {
           </div>
         ) : (
           <SidebarContent className="p-4 space-y-2">
+            {canSeeAuthorizationCenter && (
+              <SidebarMenu>
+                <NavItem item={{ title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList }} />
+              </SidebarMenu>
+            )}
             {/* <SidebarMenuItem>
             <SidebarMenuButton
               asChild
