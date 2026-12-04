@@ -160,6 +160,12 @@ const hasAnyPermission = (user, permissions) => {
   return permissions.some((permission) => userPermissions.includes(permission));
 };
 
+const STAFF_MOVEMENT_HR_PERMISSIONS = [
+  'REVIEW_STAFF_MOVEMENT',
+  'APPROVE_STAFF_MOVEMENT',
+  'MANAGE_STAFF_MOVEMENT_CONFIGURATION',
+];
+
 // Matches "HR Manager", "Human Resource Manager" and "Human Resources Manager" (e.g. "Chief Human Resource Manager").
 const isHRManager = (user) => {
   const roleTitle = user?.employeeData?.jobRole?.title ?? user?.employeeData?.jobRole?.name ?? '';
@@ -196,11 +202,23 @@ const LayoutContent = ({ children }) => {
   const initializedNavigation = useRef(false);
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
-  const userIsHR = Boolean(currentUser?.isHR);
+  // Local and deliberately restricted HR fixtures may sit outside the production-named HR department.
+  // Their explicit Staff Movement authority still needs the HR navigation hierarchy, but must not reveal
+  // unrelated HR destinations that their limited fixture role was never granted.
+  const hasMovementHrAuthority = hasAnyPermission(currentUser, STAFF_MOVEMENT_HR_PERMISSIONS);
+  const limitedMovementHr = !currentUser?.isHR && hasMovementHrAuthority;
+  const userIsHR = Boolean(currentUser?.isHR) || hasMovementHrAuthority;
   const userIsHRManager = userIsHR && isHRManager(currentUser);
   const showAuthorizationGroup = userIsHRManager;
 
-  const hrSections = userIsHR ? visibleSections(HR_SECTIONS, currentUser) : [];
+  const hrSections = userIsHR
+    ? visibleSections(HR_SECTIONS, currentUser)
+        .map((section) => ({
+          ...section,
+          items: limitedMovementHr ? section.items.filter((item) => item.url === NAV.staffMovement.url) : section.items,
+        }))
+        .filter((section) => section.items.length > 0)
+    : [];
   const authorizationSections = showAuthorizationGroup ? visibleSections(AUTHORIZATION_SECTIONS, currentUser) : [];
   // HR Managers see the Authorization Center in its own group, so it is not repeated in their employee portal.
   const portalSections = visibleSections(employeeSections({ includeAuthorization: !showAuthorizationGroup }), currentUser);

@@ -16,7 +16,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { movements } from '@/api/staff-movement.service';
 import { Comparison, Facts, Field } from './fields';
-import { actionLabel, availableTabs, label, statuses, terminalStatuses } from './contract';
+import {
+  actionCta,
+  auditActionLabel,
+  availableTabs,
+  decisionHeading,
+  formatLagosDateTime,
+  label,
+  statuses,
+  terminalStatuses,
+} from './contract';
 import { useRead } from './useRead';
 import Configuration from './Configuration';
 import Decision from './Decision';
@@ -44,6 +53,26 @@ function assignmentFromSnapshot(record, kind) {
   return record.snapshots?.find((snapshot) => snapshot.kind === kind)?.assignment;
 }
 
+function decisionGroups(decisions = []) {
+  const groups = new Map();
+  for (const decision of decisions) {
+    const cycle = decision.cycle || 1;
+    if (!groups.has(cycle)) groups.set(cycle, []);
+    groups.get(cycle).push(decision);
+  }
+  return [...groups].map(([cycle, entries]) => ({ cycle, entries }));
+}
+
+function auditRole(entry) {
+  const action = entry.changes?.action;
+  const from = entry.changes?.from;
+  if (['SUBMIT', 'RESUBMIT', 'EDIT', 'WITHDRAW'].includes(action) || entry.action === 'CREATE_DRAFT') return 'Initiating supervisor';
+  if (['ACCEPT', 'DECLINE', 'CONFIRM_RESUMPTION'].includes(action)) return 'Receiving supervisor';
+  if (['AUTHORIZE', 'RETURN'].includes(action) && from === 'PENDING_HR_OFFICER_AUTHORIZATION') return 'HR Officer';
+  if (['AUTHORIZE', 'RETURN', 'CANCEL'].includes(action) && from === 'PENDING_HR_MANAGER_AUTHORIZATION') return 'HR Manager';
+  return null;
+}
+
 function Detail({ id, options }) {
   const state = useRead(() => movements.get(id), [id]);
   const navigate = useNavigate();
@@ -62,6 +91,8 @@ function Detail({ id, options }) {
     departmentName: record.proposed?.departmentName,
     supervisorName: record.proposed?.receivingSupervisorName,
   };
+  const groupedDecisions = decisionGroups(record.decisions);
+  const multipleDecisionCycles = groupedDecisions.length > 1;
 
   const conflict = () => {
     setAction(null);
@@ -107,7 +138,7 @@ function Detail({ id, options }) {
           <div className="flex flex-wrap gap-2">
             {visibleActions.map((item, index) => (
               <Button key={item} variant={index === 0 ? 'default' : 'secondary'} onClick={() => setAction(item)}>
-                {record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionLabel[item] || label(item)}
+                {record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionCta(item, record)}
               </Button>
             ))}
           </div>
@@ -166,19 +197,46 @@ function Detail({ id, options }) {
       <section className="space-y-3">
         <h2 className="text-section-title font-semibold">Decision timeline</h2>
         {!record.decisions?.length && <p className="text-sm text-muted-foreground">No decisions have been recorded.</p>}
-        {record.decisions?.map((decision, index) => (
-          <article key={decision.id || index} className="rounded-lg border bg-card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><strong>{label(decision.decision)}</strong><span className="text-sm text-muted-foreground">Cycle {decision.cycle || 1}</span></div>
-            <p className="text-sm text-muted-foreground">{label(decision.stage || 'Workflow')} · {formatDateTime(decision.createdAt)} · Request revision {decision.requestRevision}</p>
-            {decision.notes && <p className="mt-2 text-sm">{decision.notes}</p>}
-          </article>
+        {groupedDecisions.map((group) => (
+          <div key={group.cycle} className="space-y-3">
+            {multipleDecisionCycles ? (
+              <h3 className="text-sm font-semibold text-muted-foreground">Authorization cycle {group.cycle}</h3>
+            ) : null}
+            {group.entries.map((decision, index) => (
+              <article key={decision.id || `${group.cycle}-${index}`} className="rounded-lg border bg-card p-4">
+                <strong>{decisionHeading(decision)}</strong>
+                <p className="mt-1 text-sm font-medium">{decision.actorName || 'Actor unavailable'}</p>
+                <p className="text-sm text-muted-foreground">{formatLagosDateTime(decision.createdAt)}</p>
+                {decision.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{decision.notes}</p>}
+              </article>
+            ))}
+          </div>
         ))}
+        {record.resumption?.confirmedAt && (
+          <article className="rounded-lg border bg-card p-4">
+            <strong>Resumption confirmed by Receiving Supervisor</strong>
+            <p className="mt-1 text-sm font-medium">{record.proposed?.receivingSupervisorName || 'Actor unavailable'}</p>
+            <p className="text-sm text-muted-foreground">{formatLagosDateTime(record.resumption.confirmedAt)}</p>
+            <p className="mt-2 text-sm">Movement completed</p>
+          </article>
+        )}
       </section>
 
       {record.history && (
         <details className="rounded-lg border bg-card p-4">
           <summary className="cursor-pointer font-semibold">Audit history</summary>
-          <div className="mt-3 space-y-2">{record.history.map((entry, index) => <p key={entry.id || index} className="border-t pt-2 text-sm">{formatDateTime(entry.createdAt)} · {label(entry.changes?.action || entry.action)} · Revision {entry.changes?.revision || '—'}</p>)}</div>
+          <div className="mt-3 space-y-3">
+            {record.history.map((entry, index) => {
+              const role = auditRole(entry);
+              return (
+                <article key={entry.id || index} className="border-t pt-3 text-sm">
+                  <p className="font-medium">{auditActionLabel(entry)}</p>
+                  <p>{entry.actorName || 'Actor unavailable'}{role ? ` · ${role}` : ''}</p>
+                  <p className="text-muted-foreground">{formatLagosDateTime(entry.createdAt)}</p>
+                </article>
+              );
+            })}
+          </div>
         </details>
       )}
     </div>
@@ -248,7 +306,7 @@ function Dashboard({ options }) {
                   <td className="p-3">{record.proposed?.departmentName || 'Incomplete draft'}<span className="block text-xs text-muted-foreground">{record.proposed?.companyName}</span></td>
                   <td className="p-3 tabular-nums">{formatDate(record.expectedResumptionDate)}</td>
                   <td className="p-3"><StatusBadge status={record.status} /></td>
-                  <td className="p-3"><RowActions items={[{ label: 'View details', onSelect: () => navigate(base + '/' + record.id) }, ...record.permittedActions.filter((item) => item !== 'RESUBMIT').map((item) => ({ label: record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionLabel[item], destructive: ['WITHDRAW', 'CANCEL'].includes(item), onSelect: () => navigate(base + '/' + record.id, { state: { action: item } }) }))]} /></td>
+                  <td className="p-3"><RowActions items={[{ label: 'View details', onSelect: () => navigate(base + '/' + record.id) }, ...record.permittedActions.filter((item) => item !== 'RESUBMIT').map((item) => ({ label: record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionCta(item, record), destructive: ['WITHDRAW', 'CANCEL'].includes(item), onSelect: () => navigate(base + '/' + record.id, { state: { action: item } }) }))]} /></td>
                 </tr>
               ))}</tbody>
             </table>

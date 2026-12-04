@@ -36,6 +36,7 @@ When you touch an existing screen, bring it in line with DESIGN.md in the same c
 
 ## Development execution principles
 
+- When a proposed requirement contradicts an established and verified business decision, explicitly identify the contradiction, explain the implications, challenge the assumption and obtain clarification before implementing a fundamental workflow change. Do not blindly agree with contradictory requirements.
 - Reuse approved specifications, revision records and handover documents as the source of truth.
 - Do not create redundant implementation plans for approved requirements; proceed directly when the scope is established.
 - Keep Markdown documentation concise and update it alongside implementation.
@@ -78,7 +79,7 @@ cd ..\orbit360-FE
 npm.cmd run dev -- --host localhost
 ```
 
-For Staff Movement live acceptance, prepare and always remove the local-only synthetic fixtures:
+For disposable Staff Movement live acceptance, prepare the local-only synthetic fixtures. Remove them only after verifying that the fixture set contains no product-owner manual acceptance records:
 
 ```powershell
 cd ..\Orbit360-BE
@@ -96,7 +97,7 @@ node tests/staff-movement.live.mjs
 node tests/staff-movement.browser.mjs
 ```
 
-Cleanup is mandatory even after a failure:
+Targeted cleanup of records owned by the automated run is mandatory even after a failure. The global fixture removal command is allowed only when no manual acceptance records are present:
 
 ```powershell
 cd ..\Orbit360-BE
@@ -104,3 +105,12 @@ npm.cmd run seed:staff-movement:fixtures -- --remove
 ```
 
 The tests create isolated profiles with `mkdtemp()` under the OS temporary directory (`orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*`) and close/remove them in `finally`. Generated screenshots and reports belong under ignored `test-results/`; reusable scripts in `tests/`, `package.json`, and `package-lock.json` remain tracked. The live script must continue to use actual UI/API/MySQL traffic without request interception or response mocking.
+
+## Test-data integrity and cleanup
+
+- Automated tests may delete only records they explicitly created or uniquely own, preferably by tracked primary key.
+- Never use broad notification dedupe-key patterns for fixture cleanup; delete exact owned notification IDs or exact owned entity type/id pairs.
+- Never delete unrelated local-development records or alter product-owner manual acceptance history.
+- Preserve product-owner manual acceptance fixtures unless the product owner explicitly requests their removal.
+- Cleanup must be targeted, repeatable and safe after both successful and interrupted runs.
+- Report any unintended data change immediately; do not reconstruct missing history without reliable evidence and explicit authorization.

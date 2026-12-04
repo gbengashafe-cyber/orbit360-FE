@@ -5,7 +5,20 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { label } from './contract';
 
-export function Field({ name, title, value, onChange, options, type = 'text', error, hint, disabled = false, required = false }) {
+export function Field({
+  name,
+  title,
+  value,
+  onChange,
+  options,
+  type = 'text',
+  error,
+  hint,
+  disabled = false,
+  required = false,
+  minDate,
+  maxDate,
+}) {
   const id = 'sm-' + name;
   const fieldLabel = title || label(name).replace(/ id$/, '');
   const items = options?.map((option) =>
@@ -46,7 +59,7 @@ export function Field({ name, title, value, onChange, options, type = 'text', er
           </Select>
         )
       ) : type === 'date' ? (
-        <DatePicker id={id} value={value || ''} onChange={onChange} disabled={disabled} />
+        <DatePicker id={id} value={value || ''} onChange={onChange} disabled={disabled} minDate={minDate} maxDate={maxDate} />
       ) : type === 'textarea' ? (
         <Textarea id={id} disabled={disabled} value={value ?? ''} aria-invalid={!!error} maxLength={4000} onChange={(event) => onChange(event.target.value)} />
       ) : (

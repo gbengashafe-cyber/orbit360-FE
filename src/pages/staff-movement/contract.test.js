@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionLabel, availableTabs, label, validateDraft } from './contract.js';
+import {
+  actionCta,
+  actionLabel,
+  auditActionLabel,
+  availableTabs,
+  decisionHeading,
+  formatLagosDateTime,
+  label,
+  validateDraft,
+} from './contract.js';
 import { notificationDestination } from '../../notifications/destination.js';
 
 test('supervisor and HR information architecture follows authoritative capabilities', () => {
@@ -29,8 +38,20 @@ test('drafts remain incomplete while submission requires the approved fields', (
 
 test('workflow copy uses authorization and resumption terminology', () => {
   assert.equal(actionLabel.AUTHORIZE, 'Authorize request');
+  assert.equal(actionCta('AUTHORIZE', { status: 'PENDING_HR_OFFICER_AUTHORIZATION' }), 'Authorize request');
+  assert.equal(actionCta('AUTHORIZE', { status: 'PENDING_HR_MANAGER_AUTHORIZATION' }), 'Approve request');
   assert.equal(actionLabel.CONFIRM_RESUMPTION, 'Confirm resumption');
   assert.equal(label('PENDING_HR_MANAGER_AUTHORIZATION'), 'Pending HR manager authorization');
+});
+
+test('decision and audit history copy hides concurrency metadata and identifies the persisted role', () => {
+  assert.equal(decisionHeading({ stage: 'HR_OFFICER', decision: 'AUTHORIZE' }), 'Authorized by HR Officer');
+  assert.equal(
+    decisionHeading({ stage: 'RECEIVING_SUPERVISOR', decision: 'ACCEPT' }),
+    'Accepted by Receiving Supervisor',
+  );
+  assert.equal(auditActionLabel({ action: 'TRANSITION', changes: { action: 'RESUBMIT' } }), 'Resubmitted movement request');
+  assert.equal(formatLagosDateTime('2026-12-02T14:26:00.000Z'), '02/12/2026 · 3:26 PM');
 });
 
 test('registered Staff Movement notification links still open request details', () => {

@@ -21,6 +21,98 @@ export const actionLabel = {
   CONFIRM_RESUMPTION: 'Confirm resumption',
 };
 
+export function actionCta(action, record = {}) {
+  if (action === 'AUTHORIZE' && record.status === 'PENDING_HR_MANAGER_AUTHORIZATION') return 'Approve request';
+  return actionLabel[action] || label(action);
+}
+
+export function actionTitle(action, record = {}) {
+  if (action === 'AUTHORIZE') {
+    return record.status === 'PENDING_HR_MANAGER_AUTHORIZATION'
+      ? 'Approve staff movement'
+      : 'Authorize staff movement';
+  }
+  return {
+    RETURN: 'Return movement for correction',
+    ACCEPT: 'Accept staff movement',
+    DECLINE: 'Decline staff movement',
+    AUTHORIZE_RESUMPTION_DATE: 'Authorize early resumption',
+    CONFIRM_RESUMPTION: 'Confirm actual resumption',
+    CANCEL: 'Cancel staff movement',
+    WITHDRAW: 'Withdraw staff movement',
+  }[action] || actionCta(action, record);
+}
+
+export function actionDescription(action, record = {}) {
+  if (action === 'AUTHORIZE') {
+    return record.status === 'PENDING_HR_MANAGER_AUTHORIZATION'
+      ? 'This request will proceed to the receiving supervisor for acceptance.'
+      : 'This request will proceed to the HR Manager for authorization.';
+  }
+  return {
+    RETURN: 'This request will return to the initiating supervisor for correction.',
+    ACCEPT: 'This request will move to Awaiting resumption without changing the employee assignment.',
+    DECLINE: 'This request will return to the initiating supervisor with your reason.',
+    AUTHORIZE_RESUMPTION_DATE: 'The receiving supervisor will be able to confirm the approved early resumption date.',
+    CONFIRM_RESUMPTION: 'The approved organizational assignment will be applied after every safety check passes.',
+    CANCEL: 'This movement will close without changing the employee assignment.',
+    WITHDRAW: 'This request will close without changing the employee assignment.',
+  }[action] || 'This decision will be recorded in the movement history.';
+}
+
+export function decisionHeading(decision = {}) {
+  const stage = decision.stage;
+  const action = decision.decision;
+  if (stage === 'HR_OFFICER' && action === 'AUTHORIZE') return 'Authorized by HR Officer';
+  if (stage === 'HR_MANAGER' && action === 'AUTHORIZE') return 'Authorized by HR Manager';
+  if (stage === 'RECEIVING_SUPERVISOR' && action === 'ACCEPT') return 'Accepted by Receiving Supervisor';
+  if (stage === 'RECEIVING_SUPERVISOR' && action === 'DECLINE') return 'Declined by Receiving Supervisor';
+  if (stage === 'RESUMPTION_DATE' && action === 'AUTHORIZE_RESUMPTION_DATE') return 'Early resumption authorized';
+  if (stage === 'HR_OFFICER' && action === 'RETURN') return 'Returned by HR Officer';
+  if (stage === 'HR_MANAGER' && action === 'RETURN') return 'Returned by HR Manager';
+  if (action === 'CANCEL') return 'Movement cancelled';
+  return label(action);
+}
+
+export function auditActionLabel(entry = {}) {
+  const action = entry.changes?.action || entry.action;
+  return {
+    CREATE_DRAFT: 'Created movement draft',
+    EDIT: 'Updated movement draft',
+    SUBMIT: 'Submitted movement request',
+    RESUBMIT: 'Resubmitted movement request',
+    AUTHORIZE: 'Authorized movement request',
+    RETURN: 'Returned movement for correction',
+    ACCEPT: 'Accepted movement',
+    DECLINE: 'Declined movement',
+    AUTHORIZE_RESUMPTION_DATE: 'Authorized early resumption',
+    CONFIRM_RESUMPTION: 'Confirmed resumption',
+    CANCEL: 'Cancelled movement',
+    WITHDRAW: 'Withdrew movement',
+    EMPLOYEE_UPDATED: 'Updated employee assignment',
+  }[action] || label(action);
+}
+
+export function formatLagosDateTime(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .formatToParts(date)
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year} · ${parts.hour}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`;
+}
+
 export const statuses = [
   'PENDING_HR_OFFICER_AUTHORIZATION',
   'PENDING_HR_MANAGER_AUTHORIZATION',

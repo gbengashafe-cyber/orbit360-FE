@@ -143,11 +143,10 @@ async function cleanup() {
     ['exit', created.exitId, ['EXIT_REVIEW', 'EXIT_AUTHORIZATION']],
     ['complaint', created.complaintId, ['COMPLAINT_REVIEW', 'COMPLAINT_AUTHORIZATION']],
   ].filter(([, id]) => id != null);
-  for (const [type, id, queueEvents] of entities) {
-    const placeholders = queueEvents.map(() => '?').join(',');
+  for (const [type, id] of entities) {
     await db.execute(
-      `DELETE FROM notifications WHERE (entity_type=? AND entity_id=?) OR (event_type IN (${placeholders}) AND dedupe_key LIKE ?)`,
-      [type, String(id), ...queueEvents, `%:${type}:${id}%`],
+      'DELETE FROM notifications WHERE entity_type=? AND entity_id=?',
+      [type, String(id)],
     );
   }
   if (created.loanId) await db.execute('DELETE FROM loans WHERE id=?', [created.loanId]);
@@ -165,8 +164,8 @@ try {
   );
   for (const stale of staleTrainings) {
     await db.execute(
-      'DELETE FROM notifications WHERE (entity_type="training_request" AND entity_id=?) OR (event_type IN ("TRAINING_SUPERVISOR_REVIEW","TRAINING_HR_REVIEW","TRAINING_FINAL_APPROVAL") AND dedupe_key LIKE ?)',
-      [String(stale.id), `%:training_request:${stale.id}%`],
+      'DELETE FROM notifications WHERE entity_type="training_request" AND entity_id=?',
+      [String(stale.id)],
     );
     await db.execute('DELETE FROM training_requests WHERE id=?', [stale.id]);
   }
