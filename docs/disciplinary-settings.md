@@ -1,0 +1,1 @@
+Implement permission-gated configuration tabs, persist mock options by stable ID, connect dependent selectors and validate historical snapshot isolation. Verify scoped lint, design-system controls, lifecycle tests and production build.

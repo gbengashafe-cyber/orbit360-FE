@@ -1,4 +1,15 @@
 export class ApiRoutes {
+  static disciplinary = {
+    cases: '/v1/disciplinary',
+    detail: (id) => `/v1/disciplinary/${id}`,
+    update: (id) => `/v1/disciplinary/${id}`,
+    submit: (id) => `/v1/disciplinary/${id}/submit`,
+    transition: (id) => `/v1/disciplinary/${id}/transition`,
+    reportSubmit: (id) => `/v1/disciplinary/${id}/report/submit`,
+    approval: (id) => `/v1/disciplinary/${id}/approval`,
+    evidence: (id) => `/v1/disciplinary/${id}/evidence`,
+    evidenceDownload: (id) => `/v1/disciplinary/evidence/${id}/download`,
+  };
   // static BASE_URL = import.meta.env.VITE_REACT_APP_API_URL;
   static BASE_URL = window.RUNTIME_CONFIG?.API_URL;
 

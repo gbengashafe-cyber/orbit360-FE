@@ -18,6 +18,7 @@ import { format, parseISO } from 'date-fns';
 import { Check, ChevronDown, Loader2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import EmployeeHistorySection from '../disciplinary-action/EmployeeHistorySection';
 import { EmployeeLoans } from './employee-form-loans-section';
 import { SalaryBreakdown } from './employee-form-salary-breakdown-section';
 import { TaxBreakdown } from './employee-form-tax-section';
@@ -752,6 +753,8 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
             )}
 
             {error ? <FormSubmitErrorV1>{error}</FormSubmitErrorV1> : null}
+
+            {employee && <EmployeeHistorySection employeeId={employee.id}/>}
 
             <div className="flex justify-end gap-2 mt-8 pt-6 border-t">
               <Button type="button" variant="outline" onClick={onCancel}>

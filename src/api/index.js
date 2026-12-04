@@ -13,3 +13,4 @@ export { trainingService } from './training.service';
 
 export { exitService } from './exit.service';
 export { complaintService } from './complaint.service';
+export { disciplinaryService } from './disciplinary.service';

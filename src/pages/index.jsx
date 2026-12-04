@@ -1,4 +1,5 @@
-import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
+import PerformanceSection from './PerformanceSection';
+import { performancePages } from '@/performance/navigation';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
 import AuthorizationCenterWIP from './authorization-center';
@@ -28,6 +29,9 @@ import StaffComplaints from './complaints/staff-complaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './UserManagement';
+import DisciplinaryActionPage from './disciplinary-action';
+import { DISCIPLINARY_ROUTES } from './disciplinary-action/disciplinary-action.routes';
+import { isLoggedIn } from './auth.util';
 
 // Development-only reference for DESIGN.md. Not included in production builds.
 const DesignSystemPage = import.meta.env.DEV ? lazy(() => import('./design-system')) : null;
@@ -80,6 +84,7 @@ const PAGES = {
   TrainingRequestReview,
   notifications: NotificationCenter,
   preferences: NotificationPreferences,
+  ...Object.fromEntries(Object.values(DISCIPLINARY_ROUTES).map((route) => [route.split('/').pop(), DisciplinaryActionPage])),
   ...(DesignSystemPage ? { 'design-system': DesignSystemPage } : {}),
 };
 
@@ -103,6 +108,7 @@ function PagesContent() {
   return (
     <Layout currentPageName={currentPage}>
       <Routes>
+        {performancePages.map((page) => <Route key={page.url} path={page.url} element={<PerformanceSection page={page} />} />)}
         <Route path="/login" element={isLoggedIn() ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/" element={<Dashboard />} />
         <Route path="/hr-dashboard" element={<HRDashboard />} />
@@ -158,6 +164,10 @@ function PagesContent() {
 
         <Route path="/CompanyDocuments" element={<CompanyDocuments />} />
 
+        {Object.values(DISCIPLINARY_ROUTES).map((route) => (
+          <Route key={route} path={route} element={<DisciplinaryActionPage />} />
+        ))}
+
         {DesignSystemPage ? (
           <Route
             path="/design-system"
@@ -182,15 +192,6 @@ export default function Pages() {
     </Router>
   );
 }
-
-export const isLoggedIn = () => {
-  // const expiresAt = LocalStorageUtil.get(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
-  const accessToken = LocalStorageUtil.get(localStorageKeys.ACCESS_TOKEN);
-
-  if (!accessToken) return false;
-
-  return true;
-};
 
 const RequireAuth = ({ children }) => {
   const location = useLocation();

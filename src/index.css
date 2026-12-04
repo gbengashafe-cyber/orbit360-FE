@@ -177,3 +177,7 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-b
 html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button]:hover {
   background: rgba(20, 26, 38, 0.06);
 }
+
+@layer utilities {
+  .bg-performance-navy { background-color: hsl(218 53% 21%); }
+}
