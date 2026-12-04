@@ -53,13 +53,6 @@ export const getStatusColor = (status) => {
 };
 
 export const getTransactionProps = (transaction, moduleName) => {
-  const normalizedModuleName = moduleName?.toString().toLowerCase().replace(/-/g, '_');
-  const firstValidValue = (...values) =>
-    values.find((value) => {
-      if (value === undefined || value === null) return false;
-      const parsed = value.toString().trim();
-      return parsed !== '' && parsed !== '-' && parsed !== '_';
-    });
   let type = '_',
     description = '_',
     initiator = '_',
@@ -67,22 +60,16 @@ export const getTransactionProps = (transaction, moduleName) => {
 
   switch (moduleName) {
     case 'companies':
-      type = transaction.actionType === 'CREATE' ? 'New company' : 'Company change';
-      description = transaction.name;
       initiator = `User ${transaction.requestedBy}`;
       break;
     case 'departments':
-      type = transaction.actionType === 'CREATE' ? 'New department' : 'Department change';
-      description = transaction.name;
       initiator = `User ${transaction.requestedBy}`;
       break;
     case 'job roles':
-      type = transaction.actionType === 'CREATE' ? 'New job role' : 'Job role change';
       description = transaction.title;
       initiator = `User ${transaction.requestedBy}`;
       break;
     case 'users':
-      type = transaction.actionType === 'CREATE' ? 'New account' : 'User access';
       description = `${transaction.firstName} ${transaction.lastName}`;
       initiator = `User ${transaction.requestedBy}`;
       break;
@@ -94,12 +81,9 @@ export const getTransactionProps = (transaction, moduleName) => {
     case 'payrolls':
       type = 'Monthly Salaries';
       description = `Batch: ${transaction.payPeriod} | Count: ${transaction.recordCount}`;
-      initiator = `${transaction?.initiator?.firstName} ${transaction?.initiator?.lastName}`;
       break;
     case 'employees':
-      type = transaction.actionType;
       description = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
-      initiator = `${transaction?.initiator?.firstName} ${transaction?.initiator?.lastName}`;
       break;
     case 'leaves':
       type = transaction.type;
@@ -126,43 +110,9 @@ export const getTransactionProps = (transaction, moduleName) => {
       initiator = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
       break;
     default:
-      break;
-  }
-  switch (normalizedModuleName) {
-    case 'training':
-    case 'trainings':
-    case 'training_requests':
-      type = (transaction.trainingType || transaction.training_type || 'Training').replaceAll('_', ' ');
-      description = transaction.trainingTitle || transaction.training_title || transaction.trainingDescription || '_';
-      initiator =
-        firstValidValue(
-          transaction.employee_name,
-          transaction.employeeName,
-          transaction.requester_name,
-          transaction.requesterName,
-          transaction.requested_by,
-          transaction.requestedBy,
-          transaction.created_by_name,
-          transaction.createdByName,
-          transaction.submitted_by,
-          transaction.submittedBy,
-          `${transaction?.employee?.firstName || ''} ${transaction?.employee?.lastName || ''}`.trim(),
-          transaction?.employee?.full_name,
-          transaction?.employee?.fullName,
-          transaction?.employee?.name,
-          transaction.created_by,
-          transaction.createdBy,
-          transaction.employee_id,
-          transaction.employeeId,
-        ) || '_';
-      break;
-    case 'exit':
-    case 'exits':
-    case 'recruitment':
-    case 'recruitments':
-      break;
-
-    default:
+      type = transaction.actionType;
+      description = transaction.name;
+      initiator = `${transaction?.initiator?.firstName} ${transaction?.initiator?.lastName}`;
       break;
   }
 
