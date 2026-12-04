@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
 import { recruitmentService, userService } from '@/api';
-import { showToast } from '@/utils/toast';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, CheckCircle, XCircle, AlertCircle, Eye, Briefcase, MapPin, Briefcase as JobIcon, Calendar, DollarSign } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
+import { showToast } from '@/utils/toast';
+import { Briefcase, Calendar, CheckCircle, DollarSign, Eye, Briefcase as JobIcon, Loader2, MapPin, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export default function RecruitmentApprovals() {
   const [pendingJobs, setPendingJobs] = useState([]);
@@ -16,11 +15,11 @@ export default function RecruitmentApprovals() {
     open: false,
     jobId: null,
     action: null,
-    comment: ''
+    comment: '',
   });
   const [detailsDialog, setDetailsDialog] = useState({
     open: false,
-    job: null
+    job: null,
   });
 
   useEffect(() => {
@@ -34,7 +33,7 @@ export default function RecruitmentApprovals() {
       const user = userResponse?.data || userResponse;
 
       const hasPermission = user?.permissions?.includes('APPROVE_JOB_POSTINGS');
-      
+
       if (!hasPermission) {
         showToast.error('You do not have permission to approve recruitment requests', 'Access Denied');
         setLoading(false);
@@ -43,10 +42,8 @@ export default function RecruitmentApprovals() {
 
       const response = await recruitmentService.getJobPostings(1, 100);
       const allJobs = response?.data || response || [];
-      const pending = Array.isArray(allJobs) 
-        ? allJobs.filter(job => job.status === 'PENDING_APPROVAL')
-        : [];
-      
+      const pending = Array.isArray(allJobs) ? allJobs.filter((job) => job.status === 'PENDING_APPROVAL') : [];
+
       console.log('Pending jobs:', pending);
       setPendingJobs(pending);
     } catch (error) {
@@ -62,7 +59,7 @@ export default function RecruitmentApprovals() {
       open: true,
       jobId,
       action,
-      comment: ''
+      comment: '',
     });
   };
 
@@ -121,89 +118,95 @@ export default function RecruitmentApprovals() {
           </Card>
         ) : (
           <div className="space-y-4 max-w-2xl">
-              {pendingJobs.map((job) => (
-                <Card key={job.id} className="bg-white shadow-md hover:shadow-lg transition-shadow border-0">
-                  <CardContent className="p-6">
-                    <div className="space-y-4">
-                      {/* Header Section */}
-                      <div className="flex justify-between items-start gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-start gap-3">
-                            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                              <JobIcon className="w-6 h-6 text-white" />
-                            </div>
-                            <div className="flex-1">
-                              <h3 className="font-bold text-lg text-gray-900">
-                                {job.title}
-                              </h3>
-                              <p className="text-sm text-gray-500 mt-1">{job.department}</p>
-                            </div>
+            {pendingJobs.map((job) => (
+              <Card key={job.id} className="bg-white shadow-md hover:shadow-lg transition-shadow border-0">
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {/* Header Section */}
+                    <div className="flex justify-between items-start gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-start gap-3">
+                          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <JobIcon className="w-6 h-6 text-white" />
+                          </div>
+                          <div className="flex-1">
+                            <h3 className="font-bold text-lg text-gray-900">{job.title}</h3>
+                            <p className="text-sm text-gray-500 mt-1">{job.department}</p>
                           </div>
                         </div>
-                        <Badge className="bg-yellow-100 text-yellow-800 border-0 text-xs font-semibold px-3 py-1">
-                          {job.status?.replace('_', ' ').toUpperCase()}
-                        </Badge>
                       </div>
-
-                      {/* Details Grid */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="flex items-start gap-2">
-                          <MapPin className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase">Location</p>
-                            <p className="text-sm font-medium text-gray-900 truncate">{job.location}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2">
-                          <JobIcon className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase">Type</p>
-                            <p className="text-sm font-medium text-gray-900 capitalize">{job.employment_type?.replace('_', ' ') || 'N/A'}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start gap-2">
-                          <Calendar className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase">Posted</p>
-                            <p className="text-sm font-medium text-gray-900">{new Date(job.posted_date).toLocaleDateString()}</p>
-                          </div>
-                        </div>
-
-                        {job.salary_range_min && job.salary_range_max && (
-                          <div className="flex items-start gap-2">
-                            <DollarSign className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-gray-500 uppercase">Salary</p>
-                              <p className="text-sm font-medium text-gray-900 truncate">${(Number(job.salary_range_min) / 1000000).toFixed(1)}M - ${(Number(job.salary_range_max) / 1000000).toFixed(1)}M</p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex gap-2 pt-2 border-t">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1"
-                          onClick={() => setDetailsDialog({ open: true, job })}
-                        >
-                          <Eye className="w-4 h-4 mr-2" /> View Details
-                        </Button>
-                      </div>
+                      <Badge className="bg-yellow-100 text-yellow-800 border-0 text-xs font-semibold px-3 py-1">
+                        {job.status?.replace('_', ' ').toUpperCase()}
+                      </Badge>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
+
+                    {/* Details Grid */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-gray-500 uppercase">Location</p>
+                          <p className="text-sm font-medium text-gray-900 truncate">{job.location}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <JobIcon className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-gray-500 uppercase">Type</p>
+                          <p className="text-sm font-medium text-gray-900 capitalize">
+                            {job.employment_type?.replace('_', ' ') || 'N/A'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <Calendar className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-gray-500 uppercase">Posted</p>
+                          <p className="text-sm font-medium text-gray-900">{new Date(job.posted_date).toLocaleDateString()}</p>
+                        </div>
+                      </div>
+
+                      {job.salary_range_min && job.salary_range_max && (
+                        <div className="flex items-start gap-2">
+                          <DollarSign className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-gray-500 uppercase">Salary</p>
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              ${(Number(job.salary_range_min) / 1000000).toFixed(1)}M - $
+                              {(Number(job.salary_range_max) / 1000000).toFixed(1)}M
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2 pt-2 border-t">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => setDetailsDialog({ open: true, job })}
+                      >
+                        <Eye className="w-4 h-4 mr-2" /> View Details
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         )}
 
         {/* Job Details Dialog */}
-        <Dialog open={detailsDialog.open} onOpenChange={(open) => {
-          if (!open) setDetailsDialog({ open: false, job: null });
-        }}>
+        <Dialog
+          open={detailsDialog.open}
+          onOpenChange={(open) => {
+            if (!open) setDetailsDialog({ open: false, job: null });
+          }}
+        >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Job Posting Details - {detailsDialog.job?.title}</DialogTitle>
@@ -233,7 +236,9 @@ export default function RecruitmentApprovals() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500">Status</p>
-                    <Badge className="bg-yellow-100 text-yellow-800">{detailsDialog.job.status?.replace('_', ' ').toUpperCase()}</Badge>
+                    <Badge className="bg-yellow-100 text-yellow-800">
+                      {detailsDialog.job.status?.replace('_', ' ').toUpperCase()}
+                    </Badge>
                   </div>
                 </div>
 
@@ -241,14 +246,17 @@ export default function RecruitmentApprovals() {
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Salary Range</p>
                     <p className="text-sm font-medium">
-                      ${Number(detailsDialog.job.salary_range_min).toLocaleString()} - ${Number(detailsDialog.job.salary_range_max).toLocaleString()}
+                      ${Number(detailsDialog.job.salary_range_min).toLocaleString()} - $
+                      {Number(detailsDialog.job.salary_range_max).toLocaleString()}
                     </p>
                   </div>
                 )}
 
                 <div>
                   <p className="text-xs font-semibold text-gray-500 mb-2">Description</p>
-                  <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.job.description || 'No description provided'}</p>
+                  <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                    {detailsDialog.job.description || 'No description provided'}
+                  </p>
                 </div>
 
                 {detailsDialog.job.requirements && (
@@ -260,10 +268,7 @@ export default function RecruitmentApprovals() {
 
                 {/* Action Buttons */}
                 <div className="flex gap-3 mt-6 pt-4 border-t">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDetailsDialog({ open: false, job: null })}
-                  >
+                  <Button variant="outline" onClick={() => setDetailsDialog({ open: false, job: null })}>
                     Close
                   </Button>
                   <div className="ml-auto flex gap-2">
@@ -310,16 +315,11 @@ export default function RecruitmentApprovals() {
               <div className="flex gap-3 justify-end">
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    setApprovalDialog({ open: false, jobId: null, action: null, comment: '' })
-                  }
+                  onClick={() => setApprovalDialog({ open: false, jobId: null, action: null, comment: '' })}
                 >
                   Cancel
                 </Button>
-                <Button
-                  className="bg-green-600 hover:bg-green-700"
-                  onClick={handleConfirmApproval}
-                >
+                <Button className="bg-green-600 hover:bg-green-700" onClick={handleConfirmApproval}>
                   Confirm Approval
                 </Button>
               </div>
@@ -338,27 +338,19 @@ export default function RecruitmentApprovals() {
               <DialogTitle>Reject Job Posting</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <p className="text-gray-700">
-                Are you sure you want to reject this job posting?
-              </p>
+              <p className="text-gray-700">Are you sure you want to reject this job posting?</p>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Rejection Reason
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Rejection Reason</label>
                 <Textarea
                   placeholder="Provide a reason for rejection..."
                   value={approvalDialog.comment}
-                  onChange={(e) =>
-                    setApprovalDialog({ ...approvalDialog, comment: e.target.value })
-                  }
+                  onChange={(e) => setApprovalDialog({ ...approvalDialog, comment: e.target.value })}
                 />
               </div>
               <div className="flex gap-3 justify-end">
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    setApprovalDialog({ open: false, jobId: null, action: null, comment: '' })
-                  }
+                  onClick={() => setApprovalDialog({ open: false, jobId: null, action: null, comment: '' })}
                 >
                   Cancel
                 </Button>

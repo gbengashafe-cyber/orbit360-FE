@@ -1,8 +1,16 @@
-import { recruitmentService, userService } from '@/api';
+import { recruitmentService } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -29,37 +37,15 @@ export default function Recruitment() {
   const [selectedJob, setSelectedJob] = useState(null);
   const [rejectingJob, setRejectingJob] = useState(null);
   const [rejectionNote, setRejectionNote] = useState('');
-  const [currentUser, setCurrentUser] = useState(null);
-  const [isMD, setIsMD] = useState(false);
   const [copiedJobId, setCopiedJobId] = useState(null);
   const [accessDenied, setAccessDenied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    loadCurrentUser();
     loadData();
   }, []);
 
-  const { currentUser: contextUser } = useGlobalContext();
-
-  const loadCurrentUser = async () => {
-    try {
-      const user = await userService.getCurrentUser();
-      setCurrentUser(user?.data || user);
-
-      // Check if user is a Managing Director - use context employee data
-      const currentEmployee = contextUser?.employeeData;
-
-      const isMDUser =
-        currentEmployee?.position === 'Managing Director' || currentEmployee?.jobRole?.title === 'MANAGING DIRECTOR';
-      console.log('Current user:', user?.data?.email || user?.email);
-      console.log('Current employee:', currentEmployee?.position || currentEmployee?.jobRole?.title);
-      console.log('Is Managing Director:', isMDUser);
-      setIsMD(isMDUser);
-    } catch (error) {
-      console.error('Error loading current user:', error);
-    }
-  };
+  const { isMD } = useGlobalContext();
 
   const loadData = async () => {
     console.log('loadData called');
@@ -170,7 +156,10 @@ export default function Recruitment() {
   };
 
   const handleApproval = async (job, approved, note = '') => {
-    if (!approved && !note.trim()) { setRejectingJob(job); return; }
+    if (!approved && !note.trim()) {
+      setRejectingJob(job);
+      return;
+    }
     try {
       if (approved) {
         await recruitmentService.approveJobPosting(job.id);
@@ -509,10 +498,45 @@ export default function Recruitment() {
           </CardContent>
         </Card>
 
-        <Dialog open={!!rejectingJob} onOpenChange={(open) => { if (!open) { setRejectingJob(null); setRejectionNote(''); } }}>
-          <DialogContent><DialogHeader><DialogTitle>Reject job posting</DialogTitle><DialogDescription>Provide a reason for rejecting {rejectingJob?.title}.</DialogDescription></DialogHeader>
-            <Textarea value={rejectionNote} onChange={(event) => setRejectionNote(event.target.value)} placeholder="Rejection reason" />
-            <DialogFooter><Button type="button" variant="outline" onClick={() => { setRejectingJob(null); setRejectionNote(''); }}>Cancel</Button><Button type="button" variant="destructive" disabled={!rejectionNote.trim()} onClick={() => handleApproval(rejectingJob, false, rejectionNote)}>Reject</Button></DialogFooter>
+        <Dialog
+          open={!!rejectingJob}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRejectingJob(null);
+              setRejectionNote('');
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Reject job posting</DialogTitle>
+              <DialogDescription>Provide a reason for rejecting {rejectingJob?.title}.</DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={rejectionNote}
+              onChange={(event) => setRejectionNote(event.target.value)}
+              placeholder="Rejection reason"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRejectingJob(null);
+                  setRejectionNote('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!rejectionNote.trim()}
+                onClick={() => handleApproval(rejectingJob, false, rejectionNote)}
+              >
+                Reject
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
