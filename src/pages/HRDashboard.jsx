@@ -41,7 +41,7 @@ export default function HRDashboard() {
 
       setStats({
         totalEmployees: employees.length,
-        activeJobs: jobs.filter((j) => j.status === 'active').length,
+        activeJobs: jobs.filter((j) => j.status === 'ACTIVE').length,
         pendingReviews: reviews.filter((r) => r.status !== 'completed').length,
       });
     } catch (error) {

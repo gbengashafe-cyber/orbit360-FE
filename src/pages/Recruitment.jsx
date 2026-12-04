@@ -228,7 +228,7 @@ export default function Recruitment() {
   //   );
   // }
 
-  const pendingApprovalJobs = jobPostings.filter((j) => j.status === 'pending_approval');
+  const pendingApprovalJobs = jobPostings.filter((j) => j.status === 'PENDING_APPROVAL');
   const displayedJobs = jobPostings; // Show all jobs in the main table
 
   return (
@@ -411,7 +411,7 @@ export default function Recruitment() {
                               <View />
                               View
                             </Button>
-                            {job.status === 'pending_approval' && isMD && (
+                            {job.status === 'PENDING_APPROVAL' && isMD && (
                               <>
                                 <Button
                                   size="sm"
@@ -441,14 +441,14 @@ export default function Recruitment() {
                                     variant="outline"
                                     className="text-blue-600 border-blue-600 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
                                     onClick={() => handleShareOnLinkedIn(job)}
-                                    disabled={job.status !== 'active'}
+                                    disabled={job.status !== 'ACTIVE'}
                                   >
                                     <Linkedin className="w-4 h-4" />
                                   </Button>
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {job.status === 'active' ? 'Share on LinkedIn' : 'Only available for active jobs'}
+                                {job.status === 'ACTIVE' ? 'Share on LinkedIn' : 'Only available for active jobs'}
                               </TooltipContent>
                             </Tooltip>
                             <Tooltip>
@@ -459,7 +459,7 @@ export default function Recruitment() {
                                     variant="outline"
                                     className="text-gray-600 border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                                     onClick={() => handleCopyLink(job)}
-                                    disabled={job.status !== 'active'}
+                                    disabled={job.status !== 'ACTIVE'}
                                   >
                                     {copiedJobId === job.id ? (
                                       <Check className="w-4 h-4 text-green-600" />
@@ -470,10 +470,10 @@ export default function Recruitment() {
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {job.status === 'active' ? 'Copy link' : 'Only available for active jobs'}
+                                {job.status === 'ACTIVE' ? 'Copy link' : 'Only available for active jobs'}
                               </TooltipContent>
                             </Tooltip>
-                            {job.status === 'active' && (
+                            {job.status === 'ACTIVE' && (
                               <Button
                                 size="sm"
                                 variant="destructive"

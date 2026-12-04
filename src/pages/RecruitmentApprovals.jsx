@@ -44,7 +44,7 @@ export default function RecruitmentApprovals() {
       const response = await recruitmentService.getJobPostings(1, 100);
       const allJobs = response?.data || response || [];
       const pending = Array.isArray(allJobs) 
-        ? allJobs.filter(job => job.status === 'pending_approval')
+        ? allJobs.filter(job => job.status === 'PENDING_APPROVAL')
         : [];
       
       console.log('Pending jobs:', pending);
