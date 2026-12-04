@@ -32,20 +32,24 @@ export default function LeaveApprovalsPage() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const [leavesData, employeesData] = await Promise.all([
+            const [leavesData, employeesData, currentEmployeeData] = await Promise.all([
                 leaveService.getLeaves(1, 100),
                 employeeService.getEmployees({ page: 1, rows: 100 }),
+                employeeService.getUserEmployeeData(),
             ]);
 
             const requests = leavesData?.data || leavesData || [];
             const emps = employeesData?.data || employeesData || [];
+            const currentEmployee = currentEmployeeData?.data || currentEmployeeData;
+            const currentEmployeeId = Number(currentEmployee?.id);
+            const authorizedRequests = requests.filter((request) => {
+                const employee = request.employee || emps.find((item) => Number(item.id) === Number(request.employeeId));
+                const supervisorId = employee?.supervisorId ?? employee?.supervisor_id;
 
-            // Debug log to check the data structure
-            if (requests.length > 0) {
-                console.log('First leave request data:', requests[0]);
-            }
+                return Number(request.employeeId) !== currentEmployeeId && Number(supervisorId) === currentEmployeeId;
+            });
 
-            setLeaveRequests(requests);
+            setLeaveRequests(authorizedRequests);
             setEmployees(emps);
         } catch (error) {
             console.error('Error loading data:', error);
