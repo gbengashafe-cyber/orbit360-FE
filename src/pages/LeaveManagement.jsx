@@ -155,7 +155,7 @@ export default function LeaveManagementPage() {
         // Filter leaves pending approval for this user
         const approvals = allLeaves.filter(
           (leave) =>
-            leave.status === 'pending' &&
+            leave.status === 'PENDING_APPROVAL' &&
             leave.employee?.supervisorId === userEmployeeRecord.id &&
             leave.employeeId !== userEmployeeRecord.id,
         );

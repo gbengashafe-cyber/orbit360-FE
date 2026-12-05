@@ -122,7 +122,7 @@ export default function LeaveApprovalsPage() {
 
     const getStatusBadge = (status) => {
         const styles = {
-            pending: 'bg-yellow-100 text-yellow-800',
+            PENDING_APPROVAL: 'bg-yellow-100 text-yellow-800',
             approved: 'bg-green-100 text-green-800',
             rejected: 'bg-red-100 text-red-800',
             pending_supervisor_approval: 'bg-orange-100 text-orange-700',
@@ -135,10 +135,10 @@ export default function LeaveApprovalsPage() {
 
     const filteredRequests = leaveRequests.filter((req) => {
         if (filterStatus === 'all') return true;
-        return req.status === filterStatus || req.status?.includes(filterStatus);
+        return req.status?.toLowerCase().includes(filterStatus.toLowerCase());
     });
 
-    const pendingCount = leaveRequests.filter((r) => r.status?.includes('pending')).length;
+    const pendingCount = leaveRequests.filter((r) => r.status === 'PENDING_APPROVAL').length;
 
     return (
         <div className="space-y-6 p-4 lg:p-8">
@@ -286,7 +286,7 @@ export default function LeaveApprovalsPage() {
                                                         >
                                                             View
                                                         </Button>
-                                                        {request.status?.includes('pending') && (
+                                                        {request.status === 'PENDING_APPROVAL' && (
                                                             <>
                                                                 <Button
                                                                     size="sm"
@@ -334,7 +334,7 @@ export default function LeaveApprovalsPage() {
                 <DialogContent className="max-h-[80vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
-                            {selectedLeave?.status?.includes('pending')
+                            {selectedLeave?.status === 'PENDING_APPROVAL'
                                 ? 'Review Leave Request'
                                 : 'Leave Request'}
                         </DialogTitle>

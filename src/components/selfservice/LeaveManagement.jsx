@@ -385,7 +385,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
       approved: <CheckCircle className="w-4 h-4" />,
       rejected: <XCircle className="w-4 h-4" />,
       cancelled: <XCircle className="w-4 h-4" />,
-      pending: <UserCheck className="w-4 h-4" />,
+      PENDING_APPROVAL: <UserCheck className="w-4 h-4" />,
     };
     return icons[status] || <Clock className="w-4 h-4" />;
   };
