@@ -98,7 +98,8 @@ function _getCurrentPage(url) {
 
 function PagesContent() {
   const location = useLocation();
-  const isPasswordSetupPage = ['/setup-password', '/request-password-setup'].includes(location.pathname);
+  const currentPath = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const isPasswordSetupPage = ['/setup-password', '/request-password-setup'].includes(currentPath);
   const currentPage = isPasswordSetupPage ? 'login' : _getCurrentPage(location.pathname);
 
   return (
@@ -178,8 +179,11 @@ export const isLoggedIn = () => {
 const RequireAuth = ({ children }) => {
   const location = useLocation();
 
-  if (!isLoggedIn()) {
-    <Navigate to="/login" state={{ from: location }} replace />;
+  const publicPaths = ['/login', '/setup-password', '/request-password-setup'];
+  const currentPath = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+
+  if (!isLoggedIn() && !publicPaths.includes(currentPath)) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   return children;
