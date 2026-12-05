@@ -41,7 +41,6 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { isLoggedIn } from '.';
-import EmployeeGate from '../components/EmployeeGate';
 import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 
 import logo from '../ORBIT360_logo_white.png';
@@ -310,17 +309,15 @@ export default function Layout({ children, currentPageName }) {
   }
 
   return (
-    <EmployeeGate>
-      <GlobalContextProvider>
-        <SidebarProvider
-          style={{
-            '--sidebar-width': '18rem',
-            '--sidebar-width-mobile': '20rem',
-          }}
-        >
-          <LayoutContent>{children}</LayoutContent>
-        </SidebarProvider>
-      </GlobalContextProvider>
-    </EmployeeGate>
+    <GlobalContextProvider>
+      <SidebarProvider
+        style={{
+          '--sidebar-width': '18rem',
+          '--sidebar-width-mobile': '20rem',
+        }}
+      >
+        <LayoutContent>{children}</LayoutContent>
+      </SidebarProvider>
+    </GlobalContextProvider>
   );
 }
