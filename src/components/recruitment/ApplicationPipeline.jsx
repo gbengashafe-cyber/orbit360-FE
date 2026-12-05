@@ -1,6 +1,5 @@
 
 import React, { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { X, User, Mail, Phone, FileText, Loader2 } from "lucide-react";
@@ -33,7 +32,7 @@ const STAGE_TO_STATUS = {
 
 export default function ApplicationPipeline({ job, applications, onClose, onRefreshApplications }) {
   const [localApplications, setLocalApplications] = useState(applications);
-  const [lastRefresh, setLastRefresh] = useState(Date.now());
+  const [, setLastRefresh] = useState(Date.now());
   const [isDragging, setIsDragging] = useState(false);
   const [draggedItemName, setDraggedItemName] = useState('');
 

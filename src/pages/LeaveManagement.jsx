@@ -98,10 +98,10 @@ export default function LeaveManagementPage() {
   const [isApprover, setIsApprover] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
-  const [isHrAdmin, setIsHrAdmin] = useState(false);
-  const [allEmployees, setAllEmployees] = useState([]);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState('self');
-  const [selfEmployeeRecord, setSelfEmployeeRecord] = useState(null);
+  const [, setIsHrAdmin] = useState(false);
+  const [, setAllEmployees] = useState([]);
+  const [selectedEmployeeId] = useState('self');
+  const [, setSelfEmployeeRecord] = useState(null);
   const [activeTab, setActiveTab] = useState('my_leave');
   const [rejectingLeave, setRejectingLeave] = useState(null);
   const [rejectionNote, setRejectionNote] = useState('');
@@ -239,18 +239,6 @@ export default function LeaveManagementPage() {
     }
   };
 
-  const handleEmployeeSwitch = async (employeeId) => {
-    setSelectedEmployeeId(employeeId);
-    setLoading(true);
-    if (employeeId === 'self') {
-      await loadDataForEmployee(selfEmployeeRecord);
-    } else {
-      const targetEmployee = allEmployees.find((e) => e.id === employeeId);
-      await loadDataForEmployee(targetEmployee);
-    }
-    setLoading(false);
-  };
-
   if (loading) {
     return (
       <div className="p-8 text-center">
@@ -287,20 +275,7 @@ export default function LeaveManagementPage() {
           </div>
         </div>
 
-        {/* {isHrAdmin && (
-                    <div className="flex flex-col md:flex-row items-center justify-between bg-blue-50 border border-blue-200 p-4 rounded-xl gap-4">
-                        <p className="text-sm font-medium text-blue-800">Admin: You are viewing an employee portal.</p>
-                        <div className="w-full md:w-72">
-                            <Select value={selectedEmployeeId} onValueChange={handleEmployeeSwitch}>
-                                <SelectTrigger className="bg-white"><SelectValue placeholder="View as..." /></SelectTrigger>
-                                <SelectContent>
-                                    {selfEmployeeRecord && <SelectItem value="self">View My Portal ({selfEmployeeRecord.first_name} {selfEmployeeRecord.last_name})</SelectItem>}
-                                    {allEmployees.map(emp => (<SelectItem key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name} ({emp.employee_id})</SelectItem>))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                )} */}
+
 
         <Card className="bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl shadow-gray-200/50">
           <Tabs value={activeTab} onValueChange={setActiveTab}>

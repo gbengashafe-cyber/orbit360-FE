@@ -1,16 +1,16 @@
 import { employeeService, userService } from '@/api';
-import { FileText } from 'lucide-react';
+
 import { useEffect, useState } from 'react';
 import ExitManagementComponent from '../components/selfservice/ExitManagement';
 
 export default function ExitManagementPage() {
-  const [currentUser, setCurrentUser] = useState(null);
+  const [, setCurrentUser] = useState(null);
   const [currentEmployeeData, setCurrentEmployeeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isHrAdmin, setIsHrAdmin] = useState(false);
-  const [allEmployees, setAllEmployees] = useState([]);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState('self');
-  const [selfEmployeeRecord, setSelfEmployeeRecord] = useState(null);
+  const [, setAllEmployees] = useState([]);
+  const [selectedEmployeeId] = useState('self');
+  const [, setSelfEmployeeRecord] = useState(null);
 
   useEffect(() => {
     loadBaseData();
@@ -96,23 +96,6 @@ export default function ExitManagementPage() {
     }
   };
 
-  const handleEmployeeSwitch = async (employeeId) => {
-    setSelectedEmployeeId(employeeId);
-    setLoading(true);
-    try {
-      if (employeeId === 'self') {
-        await loadDataForEmployee(selfEmployeeRecord);
-      } else {
-        const targetEmployee = allEmployees.find((e) => String(e.id) === employeeId);
-        await loadDataForEmployee(targetEmployee);
-      }
-    } catch (error) {
-      console.error('Error switching employee:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="p-8 text-center">
@@ -128,30 +111,7 @@ export default function ExitManagementPage() {
   return (
     <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
       <div className="max-w-7xl mx-auto space-y-8">
-        {/* {isHrAdmin && (
-          <div className="flex flex-col md:flex-row items-center justify-between bg-blue-50 border border-blue-200 p-4 rounded-xl gap-4">
-            <p className="text-sm font-medium text-blue-800">Admin: You are viewing an employee portal.</p>
-            <div className="w-full md:w-72">
-              <Select value={selectedEmployeeId} onValueChange={handleEmployeeSwitch}>
-                <SelectTrigger className="bg-white">
-                  <SelectValue placeholder="View as..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {selfEmployeeRecord && (
-                    <SelectItem value="self">
-                      View My Portal ({selfEmployeeRecord.firstName} {selfEmployeeRecord.lastName})
-                    </SelectItem>
-                  )}
-                  {allEmployees.map((emp) => (
-                    <SelectItem key={emp.id} value={String(emp.id)}>
-                      {emp.firstName} {emp.lastName} ({emp.staffId || 'N/A'})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )} */}
+
 
         <ExitManagementComponent employee={currentEmployeeData} isHrAdmin={isHrAdmin} onUpdate={loadBaseData} />
       </div>

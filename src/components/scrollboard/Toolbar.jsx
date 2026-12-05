@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { Button } from '@/components/ui/button';
 import { Hand, Type, RectangleHorizontal, Circle, Triangle, ArrowUpRight, Pencil, Eraser, Undo, Redo, Upload, ScreenShare, Mic } from 'lucide-react';
 import { cn } from '@/lib/utils';

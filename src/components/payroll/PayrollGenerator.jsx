@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Terminal, Coins, TrendingDown, CircleHelp, Calculator as CalculatorIcon } from 'lucide-react';
+import { Coins, CircleHelp, Calculator as CalculatorIcon } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const TAX_BRACKETS = [
@@ -17,7 +17,7 @@ const TAX_BRACKETS = [
   { min: 3200000, max: Infinity, rate: 24 }
 ];
 
-const PayrollGenerator = ({ onClose }) => {
+const PayrollGenerator = () => {
   const [annualGross, setAnnualGross] = useState(0);
   const [annualBasic, setAnnualBasic] = useState(0);
   const [annualHousing, setAnnualHousing] = useState(0);
@@ -111,7 +111,7 @@ const PayrollGenerator = ({ onClose }) => {
             <div className="space-y-2">
               <Label htmlFor="annual-gross">Total Annual Gross Income (₦)</Label>
               <Input id="annual-gross" type="number" placeholder="e.g., 6000000" onChange={e => setAnnualGross(e.target.value)} />
-              <p className="text-xs text-gray-500">Enter total gross if you don't want to break it down.</p>
+              <p className="text-xs text-gray-500">Enter total gross if you don&apos;t want to break it down.</p>
             </div>
             <div className="flex items-center space-x-2 pt-2">
                 <Checkbox
@@ -179,7 +179,7 @@ const PayrollGenerator = ({ onClose }) => {
                 <CircleHelp className="h-4 w-4" />
                 <AlertTitle>Awaiting Calculation</AlertTitle>
                 <AlertDescription>
-                  Enter the annual salary details and click "Calculate PAYE" to see the results.
+                  Enter the annual salary details and click &quot;Calculate PAYE&quot; to see the results.
                 </AlertDescription>
               </Alert>
             )}

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 
 export default function GoalManagement({ currentUser }) {
   const [goals, setGoals] = useState([]);
-  const [employees, setEmployees] = useState([]);
+  const [, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);

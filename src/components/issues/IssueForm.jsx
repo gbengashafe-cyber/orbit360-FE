@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ const STATUS_OPTIONS = [
   "to_do", "in_progress", "in_review", "testing", "done", "cancelled"
 ];
 
-export default function IssueForm({ issue, project, users, sprints, onSubmit, onCancel }) {
+export default function IssueForm({ issue, users, sprints, onSubmit, onCancel }) {
   const [formData, setFormData] = useState(
     issue || {
       summary: "",

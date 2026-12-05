@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { employeeService, onboardingService, departmentService } from '@/api';
 import { useGlobalContext } from '@/state/context';
 import { useDebounce } from '@/api/apiClient';
@@ -32,7 +32,7 @@ export default function Onboarding() {
   const [employees, setEmployees] = useState([]);
   const [onboardingDocs, setOnboardingDocs] = useState([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadForm, setUploadForm] = useState({ documentType: '', file: null });
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);

@@ -1,7 +1,7 @@
 
-import React from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Target, DollarSign, BookOpen, Mail, TrendingUp } from "lucide-react";
+import { Users, Target, DollarSign, BookOpen, TrendingUp } from "lucide-react";
 
 const statsConfig = [
   {

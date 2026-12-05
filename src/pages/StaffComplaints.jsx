@@ -20,7 +20,6 @@ export default function StaffComplaints() {
   const { addNotification } = useNotification();
   const [complaints, setComplaints] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  const [currentEmployee, setCurrentEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -85,7 +84,7 @@ export default function StaffComplaints() {
         reported_to: 'HR Department',
       };
 
-      const response = await complaintService.createComplaint(complaintData);
+      await complaintService.createComplaint(complaintData);
 
       addNotification('Your complaint has been submitted successfully. You will receive updates on its status.', 'success');
       setShowForm(false);
@@ -319,7 +318,7 @@ export default function StaffComplaints() {
               <div className="p-12 text-center text-gray-500">
                 <FileText className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                 <h3 className="text-lg font-semibold mb-2">No complaints submitted</h3>
-                <p className="mb-4">You haven't submitted any complaints yet.</p>
+                <p className="mb-4">You haven&apos;t submitted any complaints yet.</p>
                 <Button
                   onClick={() => setShowForm(true)}
                   className="bg-gradient-to-r from-red-700 to-red-800 hover:from-red-800 hover:to-red-900 text-white"

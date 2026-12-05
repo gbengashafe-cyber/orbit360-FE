@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { leaveService, employeeService } from '@/api';
 import { showToast } from '@/utils/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +13,6 @@ import {
     DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
 import { CheckCircle2, Loader2, Calendar, ThumbsUp, ThumbsDown, Download, FileText } from 'lucide-react';
 import { calculateBusinessDays } from '@/utils/leaveCalculator';
@@ -65,25 +64,6 @@ export default function LeaveApprovalsPage() {
             return `${emp.first_name || emp.firstName} ${emp.last_name || emp.lastName}`;
         }
         return 'Unknown Employee';
-    };
-
-    const confirmApproval = async () => {
-        if (!selectedLeave) return;
-
-        setIsProcessing(true);
-        try {
-            await leaveService.approveLeave(selectedLeave.id);
-
-            showToast.success('Leave request approved successfully', 'Success');
-            setApprovalDialogOpen(false);
-            setSelectedLeave(null);
-            loadData();
-        } catch (error) {
-            console.error('Error approving leave:', error);
-            showToast.error('Failed to approve leave request', 'Error');
-        } finally {
-            setIsProcessing(false);
-        }
     };
 
     const confirmApprovalDirect = async (leave) => {
@@ -415,7 +395,7 @@ export default function LeaveApprovalsPage() {
                                         if (typeof selectedLeave.supporting_documents === 'string') {
                                             try {
                                                 supportingDocs = JSON.parse(selectedLeave.supporting_documents);
-                                            } catch (e) {
+                                            } catch {
                                                 supportingDocs = [];
                                             }
                                         } else if (Array.isArray(selectedLeave.supporting_documents)) {
@@ -428,7 +408,7 @@ export default function LeaveApprovalsPage() {
                                         if (typeof selectedLeave.handover_documents === 'string') {
                                             try {
                                                 handoverDocs = JSON.parse(selectedLeave.handover_documents);
-                                            } catch (e) {
+                                            } catch {
                                                 handoverDocs = [];
                                             }
                                         } else if (Array.isArray(selectedLeave.handover_documents)) {

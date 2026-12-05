@@ -226,11 +226,6 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
   // FIXED: Use business days calculator that excludes weekends
   const calculateDays = (startDate, endDate, period) => {
     const result = calculateBusinessDays(startDate, endDate, period);
-    // Debug: Log calculation to verify it's working
-    if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-    }
     return result;
   };
 
@@ -277,12 +272,12 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
       if (formData.alternative_email) formDataPayload.append('alternative_email', formData.alternative_email);
 
       // Append supporting documents
-      supportingFiles.forEach((file, index) => {
+      supportingFiles.forEach((file) => {
         formDataPayload.append('supporting_documents', file);
       });
 
       // Append handover documents
-      handoverFiles.forEach((file, index) => {
+      handoverFiles.forEach((file) => {
         formDataPayload.append('handover_documents', file);
       });
 

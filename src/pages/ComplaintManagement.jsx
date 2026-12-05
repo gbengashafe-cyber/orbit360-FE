@@ -29,8 +29,8 @@ export default function ComplaintManagement() {
     resolution_notes: '',
   });
   const [updating, setUpdating] = useState(false);
-  const [success, setSuccess] = useState('');
-  const [error, setError] = useState('');
+  const [success] = useState('');
+  const [error] = useState('');
 
   useEffect(() => {
     loadComplaints();

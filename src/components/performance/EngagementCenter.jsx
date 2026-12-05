@@ -1,8 +1,8 @@
-import React from 'react';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Users } from 'lucide-react';
 
-export default function EngagementCenter({ currentUser }) {
+export default function EngagementCenter() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">

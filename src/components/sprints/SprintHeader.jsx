@@ -1,11 +1,11 @@
-import React from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Calendar, Target, Users, Clock } from "lucide-react";
+import { Calendar, Target, Users } from "lucide-react";
 import { format } from "date-fns";
 
-export default function SprintHeader({ sprint, project }) {
+export default function SprintHeader({ sprint }) {
   const today = new Date();
   const startDate = new Date(sprint.start_date);
   const endDate = new Date(sprint.end_date);

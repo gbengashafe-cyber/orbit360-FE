@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { Send, Clock, Calendar as CalendarIcon, Users, LayoutTemplate, Sparkles, X, UserPlus } from "lucide-react";
+import { Send, Clock, Calendar as CalendarIcon, LayoutTemplate, Sparkles, X, UserPlus } from "lucide-react";
 import { InvokeLLM } from "@/api/integrations";
 
 export default function EmailComposer({ contacts, templates, onSend, onSchedule }) {

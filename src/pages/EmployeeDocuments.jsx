@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { apiClient, apiRoutes } from '@/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Folder, File, Download, Search, Loader2 } from 'lucide-react';
+import { Folder, Download, Search, Loader2 } from 'lucide-react';
 
 export default function EmployeeDocuments() {
   const [documents, setDocuments] = useState([]);
@@ -86,7 +86,7 @@ export default function EmployeeDocuments() {
         window.open(doc.file_url, '_blank');
       }
       toast.success(`Downloaded "${doc.name}"`);
-    } catch (err) {
+    } catch {
       toast.error('Failed to download document');
     }
   };

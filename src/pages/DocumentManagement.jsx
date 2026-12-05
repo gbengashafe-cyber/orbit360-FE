@@ -1,12 +1,11 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { showToast } from '@/utils/toast';
 import { userService } from '@/api';
 import { apiClient, apiRoutes } from '@/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Dialog,
@@ -15,7 +14,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Folder, File, Plus, Upload, Loader2, FolderPlus, ArrowLeft, Home, FileText, MoreHorizontal, Globe, Lock, Trash2, Edit } from 'lucide-react';
+import { Folder, File, Upload, Loader2, FolderPlus, ArrowLeft, Home, FileText, MoreHorizontal, Globe, Lock, Trash2 } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -35,12 +34,6 @@ const defaultFolders = [
     "Onboarding Documents",
     "Memos & Announcements",
     "Templates"
-];
-
-const documentTemplates = [
-    { name: "Employment Offer Letter Template", type: "contract", folderName: "Templates", content: "This is a dummy employment offer letter template content.", access_level: "public" },
-    { name: "Performance Review Form Template", type: "performance_review", folderName: "Templates", content: "This is a dummy performance review form template content.", access_level: "public" },
-    { name: "Employee Handbook Template", type: "policy", folderName: "Templates", content: "This is a dummy employee handbook template content.", access_level: "public" },
 ];
 
 export default function DocumentManagement() {
@@ -438,7 +431,7 @@ export default function DocumentManagement() {
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
                     <p className="text-gray-700">
-                        Are you sure you want to delete <span className="font-semibold">"{deleteConfirmDialog.itemName}"</span>? 
+                        Are you sure you want to delete <span className="font-semibold">&quot;{deleteConfirmDialog.itemName}&quot;</span>?
                         <br />
                         <span className="text-sm text-gray-600">An HR manager will review and approve this deletion request.</span>
                     </p>
@@ -470,7 +463,7 @@ export default function DocumentManagement() {
         return (
             <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
                 <Alert variant="destructive">
-                    <AlertDescription>{error || "Access Denied: You do not have permission to view documents."}</AlertDescription>
+                    <AlertDescription>Access Denied: You do not have permission to view documents.</AlertDescription>
                 </Alert>
             </div>
         );
