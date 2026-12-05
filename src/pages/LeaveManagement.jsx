@@ -7,6 +7,7 @@ import { EmptyState, PageHeader, formatDateRange } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { showToast } from '@/utils/toast';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import LeaveManagementComponent from '../components/selfservice/LeaveManagement';
 import EmployeeLeaveRequests from '../components/leave/EmployeeLeaveRequests';
@@ -214,18 +215,6 @@ export default function LeaveManagementPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-8 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-700 mx-auto"></div>
-      </div>
-    );
-  }
-
-  if (!currentEmployeeData) {
-    return <div className="p-8 text-center text-red-500">Could not load employee data. Please contact support.</div>;
-  }
-
   let tabs = [{ id: 'my_leave', label: 'My Leave' }];
   if (isApprover) {
     tabs.push({ id: 'approvals', label: 'Leave Approvals' });
@@ -240,40 +229,48 @@ export default function LeaveManagementPage() {
       <div className="space-y-6">
         <PageHeader title="Leave management" description="Manage your leave requests and view approvals." />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          {tabs.length > 1 && (
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-              {tabs.map((tab) => (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
-                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:text-blue-700"
-                >
-                  <span>{tab.label}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          )}
-          <div className={isApprover ? 'mt-6' : ''}>
-            <TabsContent value="my_leave">
-              <LeaveManagementComponent employee={currentEmployeeData} onUpdate={loadBaseData} />
-            </TabsContent>
-            {isApprover && (
-              <TabsContent value="approvals">
-                <LeaveApprovals
-                  requests={pendingApprovals}
-                  onAction={handleApprovalAction}
-                  isProcessingAction={isProcessingAction}
-                />
-              </TabsContent>
-            )}
-            {canManageEmployees && (
-              <TabsContent value="employee_leaves">
-                <EmployeeLeaveRequests />
-              </TabsContent>
-            )}
+        {loading ? (
+          <div className="flex items-center justify-center p-8 text-muted-foreground" role="status" aria-label="Loading leave data">
+            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
           </div>
-        </Tabs>
+        ) : !currentEmployeeData ? (
+          <p className="p-8 text-center text-destructive">Could not load employee data. Please contact support.</p>
+        ) : (
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            {tabs.length > 1 && (
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+                {tabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:text-blue-700"
+                  >
+                    <span>{tab.label}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            )}
+            <div className={isApprover ? 'mt-6' : ''}>
+              <TabsContent value="my_leave">
+                <LeaveManagementComponent employee={currentEmployeeData} onUpdate={loadBaseData} />
+              </TabsContent>
+              {isApprover && (
+                <TabsContent value="approvals">
+                  <LeaveApprovals
+                    requests={pendingApprovals}
+                    onAction={handleApprovalAction}
+                    isProcessingAction={isProcessingAction}
+                  />
+                </TabsContent>
+              )}
+              {canManageEmployees && (
+                <TabsContent value="employee_leaves">
+                  <EmployeeLeaveRequests />
+                </TabsContent>
+              )}
+            </div>
+          </Tabs>
+        )}
       </div>
       <Dialog
         open={!!rejectingLeave}
