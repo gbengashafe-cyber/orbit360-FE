@@ -726,8 +726,8 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                         Create User Account for this Employee
                       </label>
                       <p className="text-sm text-muted-foreground">
-                        This will create a user profile, granting access to the Employee Self-Service Portal. An email will be
-                        sent with instructions to log in via their Google account.
+                        After the employee request is approved, a user account will be created and sign-in instructions will be sent
+                        according to the configured authentication method.
                       </p>
                     </div>
                   </div>

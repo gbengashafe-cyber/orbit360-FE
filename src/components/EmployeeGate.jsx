@@ -134,7 +134,6 @@ export default function EmployeeGate({ children }) {
   //  }
 
   //  if (authStatus === "unauthenticated") {
-  //     return <EmployeeLogin />;
   //  }
 
   // authStatus must be 'authenticated'

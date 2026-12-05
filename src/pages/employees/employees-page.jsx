@@ -12,7 +12,6 @@ import { FilterIcon, Plus, RefreshCw, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { EmployeeForm } from './employee-form';
-import { WelcomeDialog } from './welcome-dialog';
 
 export function Employees() {
   const [employees, setEmployees] = useState([]);
@@ -20,8 +19,6 @@ export function Employees() {
   const [showForm, setShowForm] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [error, setError] = useState('');
-  const [showWelcomeInfoDialog, setShowWelcomeInfoDialog] = useState(false);
-  const [welcomeInfo, setWelcomeInfo] = useState({ email: '', instructions: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [rows, setRows] = useState(25);
   const [pages, setPages] = useState(1);
@@ -98,35 +95,8 @@ export function Employees() {
         const response = await employeeService.submitModificationRequest(editingEmployee.id, employeeData);
         toast.success('Success', { description: response.message ?? 'Employee details updated successfully' });
       } else {
-        const newEmployeeResponse = await employeeService.createEmployee({ ...employeeData, createUser });
-        let successMsg = newEmployeeResponse.message ?? 'New employee created successfully.';
-
-        if (createUser && newEmployeeResponse) {
-          try {
-            const instructions = `
-              <h3>Welcome aboard!</h3>
-              <p>An employee account has been created for you on the Orbit360 platform.</p>
-              <p>You can access the Employee Self-Service Portal by logging in with your Google account associated with this email address (${employeeData.email}).</p>
-              <p>Your portal provides access to tools for leave management, performance appraisals, and more.</p>
-              <p>If you have any questions, please contact the HR department.</p>
-            `
-              .replace(/\s+/g, ' ')
-              .trim();
-
-            setWelcomeInfo({
-              email: employeeData.email,
-              instructions: instructions,
-            });
-            setShowWelcomeInfoDialog(true);
-
-            successMsg += ' A user account was created. Please share the login instructions with the new employee.';
-          } catch (userError) {
-            throw new Error(
-              `Employee was created, but failed to create user account: ${userError?.message || 'Kindly contact system administrator'}`,
-            );
-          }
-        }
-        toast.success('Success', { description: successMsg });
+        const response = await employeeService.createEmployee({ ...employeeData, createUser });
+        toast.success('Success', { description: response.message ?? 'Employee request submitted for authorization.' });
       }
       setShowForm(false);
       setEditingEmployee(null);
@@ -147,24 +117,6 @@ export function Employees() {
       logger.error({ caller: 'Employee page - load employee details', payload: error });
       toast.error('Error', { description: error.message || 'Unable to load employee details.' });
     }
-  };
-
-  const handleResendInstructions = (employee) => {
-    const instructions = `
-        <h3>Welcome aboard!</h3>
-        <p>An employee account has been created for you on the Orbit360 platform.</p>
-        <p>You can access the Employee Self-Service Portal by logging in with your Google account associated with this email address (${employee.email}).</p>
-        <p>Your portal provides access to tools for leave management, performance appraisals, and more.</p>
-        <p>If you have any questions, please contact the HR department.</p>
-      `
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    setWelcomeInfo({
-      email: employee.email,
-      instructions: instructions,
-    });
-    setShowWelcomeInfoDialog(true);
   };
 
   const handleTerminate = async (employeeId) => {
@@ -301,7 +253,6 @@ export function Employees() {
                     onTerminate={handleTerminate}
                     onSuspend={handleSuspend}
                     onReinstate={handleReinstate}
-                    onResendInstructions={handleResendInstructions}
                     currentTab={currentTab}
                   />
                 </TabsContent>
@@ -335,7 +286,6 @@ export function Employees() {
           allCompanies={allCompanies}
         />
       ) : null}
-      <WelcomeDialog shouldOpen={showWelcomeInfoDialog} setShouldOpen={setShowWelcomeInfoDialog} welcomeInfo={welcomeInfo} />
     </div>
   );
 }

@@ -320,31 +320,7 @@ export default function UserManagement() {
       // Create user account directly
       await userService.createUser(newUserData);
 
-      // Try to send email notification (will only work if user is already in the system)
-      // try {
-      //   await SendEmail({
-      //     to: newUserData.email,
-      //     subject: 'Welcome to Orbit360 - Account Created',
-      //     body: `
-      //       <h3>Welcome to Orbit360!</h3>
-      //       <p>Your account has been created with the following details:</p>
-      //       <ul>
-      //         <li><strong>Email:</strong> ${newUserData.email}</li>
-      //         <li><strong>Role:</strong> ${roleConfig.label}</li>
-      //         <li><strong>Department:</strong> ${newUserData.department}</li>
-      //       </ul>
-      //       <p>You can now log in to the Orbit360 platform using your Google account.</p>
-      //       <p>If you have any questions, please contact your administrator.</p>
-      //     `,
-      //     from_name: 'Orbit360 System',
-      //   });
-      // } catch (emailError) {
-      //   console.log('Email notification could not be sent - user may not be in system yet', emailError);
-      // }
-
-      setSuccess(
-        `User account created successfully for ${newUserData.email}. Please ask the user to log in with their Google account.`,
-      );
+      setSuccess(`User account request submitted for authorization for ${newUserData.email}.`);
       setShowCreateUserDialog(false);
       setNewUserData({ email: '', job_role: 'user', department: 'hr', profileType: 'EMPLOYEE', permissionSet: null });
       loadUsers();
