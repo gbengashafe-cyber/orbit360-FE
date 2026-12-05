@@ -114,31 +114,40 @@ function PagesContent() {
   return (
     <Layout currentPageName={currentPage}>
       <Routes>
+        {/* Unauthorized Routes */}
         <Route path="/login" element={isLoggedIn() ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/setup-password" element={<CompletePasswordSetup />} />
         <Route path="/request-password-setup" element={<RequestPasswordSetup />} />
+
+        {/* Common Routes */}
+        <Route path="/authorization-center" element={<AuthorizationCenter />} />
         <Route path="/" element={<Dashboard />} />
+        <Route path="/notifications" element={<NotificationCenter />} />
+        <Route path="/notifications/preferences" element={<NotificationPreferences />} />
 
         {/* HR Routes */}
         <Route path="/hr-dashboard" element={<HRDashboard />} />
-        <Route path="/authorization-center" element={<AuthorizationCenter />} />
-        <Route path="/training-request-reviews" element={<TrainingRequestReview />} />
-        <Route path="/DocumentManagement" element={<DocumentManagement />} />
-        <Route path="/payroll" element={<Payroll />} />
         <Route path="/employees" element={<Employees />} />
+        <Route path="/payroll" element={<Payroll />} />
         <Route path="/payslips" element={<MyPayslips />} />
-        <Route path="/leave-approvals" element={<LeaveApprovals />} />
-        <Route path="/ExitApprovals" element={<ExitApprovals />} />
+        <Route path="/cooperative" element={<Cooperative />} />
+        <Route path="/training-request-reviews" element={<TrainingRequestReview />} />
+        <Route path="/recruitment" element={<Recruitment />} />
+        <Route path="/recruitment-approvals" element={<RecruitmentApprovals />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/exit-approvals" element={<ExitApprovals />} />
+        <Route path="/document-management" element={<DocumentManagement />} />
 
         {/* Employee routes */}
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/my-payslips" element={<MyPayslips />} />
         <Route path="/employee-cooperative" element={<EmployeeCooperative />} />
         <Route path="/leave-management" element={<LeaveManagement />} />
+        <Route path="/leave-approvals" element={<LeaveApprovals />} />
         <Route path="/exit-management" element={<ExitManagement />} />
         <Route path="/company-documents" element={<CompanyDocuments />} />
-        <Route path="/CompanyDocuments" element={<CompanyDocuments />} />
         <Route path="/request-training" element={<RequestTraining />} />
+        <Route path="/staff-complaints" element={<StaffComplaints />} />
 
         {/* Admin routes */}
         <Route path="/user-management" element={<UserManagement />} />
@@ -149,23 +158,9 @@ function PagesContent() {
 
         <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />
 
-        <Route path="/Recruitment" element={<Recruitment />} />
-
-        <Route path="/RecruitmentApprovals" element={<RecruitmentApprovals />} />
-
         <Route path="/TaxCalculator" element={<TaxCalculator />} />
 
-        <Route path="/Onboarding" element={<Onboarding />} />
-
-        <Route path="/staff-complaints" element={<StaffComplaints />} />
-        <Route path="/StaffComplaints" element={<Navigate to="/staff-complaints" replace />} />
-
         <Route path="/complaint-management" element={<ComplaintManagement />} />
-        <Route path="/ComplaintManagement" element={<Navigate to="/complaint-management" replace />} />
-
-        <Route path="/notifications" element={<NotificationCenter />} />
-        <Route path="/notifications/preferences" element={<NotificationPreferences />} />
-        <Route path="/cooperative" element={<Cooperative />} />
 
         {DesignSystemPage ? (
           <Route

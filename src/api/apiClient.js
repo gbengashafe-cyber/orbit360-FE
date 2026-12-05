@@ -87,8 +87,8 @@ API.interceptors.response.use(
     } catch (refreshError) {
       logger.error({ caller: originalConfig, error: refreshError });
       processQueue(error);
-      LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN);
-      LocalStorageUtil.delete(localStorageKeys.CURRENT_USER);
+      LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN);
+      LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
       window.location.href = '/login';
       return Promise.reject(error?.response?.data || error || new Error('Oops! Something went wrong'));
     } finally {

@@ -19,16 +19,14 @@ import {
 } from '@/components/ui/sidebar';
 import { NotificationCenterProvider, useNotificationCenter } from '@/context/NotificationCenterContext';
 import { GlobalContextProvider, useGlobalContext } from '@/state/context';
-import { createPageUrl } from '@/utils';
+import { createPageUrl, logger } from '@/utils';
 import {
   Banknote,
-  Bell,
   Building,
   Building2,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  Download,
   FileBox,
   FileText,
   FolderArchive,
@@ -48,24 +46,23 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { isLoggedIn } from '.';
-import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 import logo from '../ORBIT360_logo_white.png';
+import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 
 const authorizationItem = { title: 'Authorization Center', url: createPageUrl('authorization-center'), icon: ClipboardList };
 
 const hrNav = [
   { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
-  { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
+  { title: 'Employees', url: createPageUrl('employees'), icon: Users2 },
   { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
   { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
-  { title: 'Cooperative & Loans', url: createPageUrl('Cooperative'), icon: HandCoins },
+  { title: 'Cooperative & Loans', url: createPageUrl('cooperative'), icon: HandCoins },
   { title: 'Training Requests Review', url: createPageUrl('training-request-reviews'), icon: NotebookPen },
-  { title: 'Recruitment', url: createPageUrl('Recruitment'), icon: UserCheck },
-  { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
-  { title: 'Onboarding', url: createPageUrl('Onboarding'), icon: ClipboardList },
-  { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
-  { title: 'Exit Review', url: '/ExitApprovals', icon: UserRoundX },
-  { title: 'Documents', url: createPageUrl('DocumentManagement'), icon: FolderArchive },
+  { title: 'Recruitment', url: createPageUrl('recruitment'), icon: UserCheck },
+  { title: 'Recruitment Approvals', url: '/recruitment-approvals', icon: CheckCircle2 },
+  { title: 'Onboarding', url: createPageUrl('onboarding'), icon: ClipboardList },
+  { title: 'Exit Review', url: '/exit-approvals', icon: UserRoundX },
+  { title: 'Documents', url: createPageUrl('document-management'), icon: FolderArchive },
   {
     title: 'Staff Complaints',
     url: createPageUrl('complaint-management'),
@@ -76,10 +73,10 @@ const hrNav = [
 
 const employeePortalNav = [
   { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
-  { title: 'Notification Hub', url: '/notifications', icon: Bell, notificationHub: true },
   { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
   { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
   { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
+  { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
   { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
   { title: 'Document Hub', url: '/company-documents', icon: FileBox },
   { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
@@ -91,7 +88,6 @@ const adminNav = [
   { title: 'Job Roles', url: createPageUrl('job-roles'), icon: UserCheck },
   { title: 'Departments', url: createPageUrl('departments'), icon: Building },
   { title: 'Companies', url: createPageUrl('companies'), icon: Building2 },
-  { title: 'Install App', url: createPageUrl('InstallApp'), icon: Download },
 ];
 
 const auditNav = [{ title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList }];
@@ -145,11 +141,16 @@ const LayoutContent = ({ children }) => {
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
 
   const handleLogout = async () => {
-    await userService.logout();
-    LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN);
-    LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
-    LocalStorageUtil.delete(localStorageKeys.CURRENT_USER);
-    window.location.href = '/login';
+    try {
+      await userService.logout();
+    } catch (error) {
+      logger.error({ caller: 'Logging out', payload: error });
+    } finally {
+      LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN);
+      LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
+      LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
+      window.location.href = '/login';
+    }
   };
 
   const NavItem = ({ item }) => {
