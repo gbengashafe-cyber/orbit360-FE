@@ -201,13 +201,16 @@ export class ApiRoutes {
   };
 
   // Complaints
-  static GetComplaints = '/v1/complaints';
-  static GetComplaintById = (id) => `/v1/complaints/${id}`;
-  static CreateComplaint = '/v1/complaints';
-  static UpdateComplaint = (id) => `/v1/complaints/${id}`;
-  static DeleteComplaint = (id) => `/v1/complaints/${id}`;
-  static ResolveComplaint = (id) => `/v1/complaints/${id}/resolve`;
-  static CloseComplaint = (id) => `/v1/complaints/${id}/close`;
+  static complaints = {
+    list: '/v1/complaints',
+    mine: '/v1/complaints/me',
+    counts: '/v1/complaints/counts',
+    byId: (id) => `/v1/complaints/${id}`,
+    create: '/v1/complaints',
+    review: (id) => `/v1/complaints/${id}/review`,
+    approve: (id) => `/v1/complaints/${id}/approve`,
+    reject: (id) => `/v1/complaints/${id}/reject`,
+  };
 
   // Performance Management
   static GetPerformanceDashboard = '/v1/performance/dashboard';
@@ -259,6 +262,16 @@ export class ApiRoutes {
   };
   // Health Check
   static Health = '/health';
+
+  static notifications = {
+    feed: '/v1/notifications',
+    unreadCount: '/v1/notifications/unread-count',
+    markAllRead: '/v1/notifications/read-all',
+    markRead: (id) => `/v1/notifications/${id}/read`,
+    preferences: '/v1/notifications/preferences',
+    realtime: '/v1/notifications/realtime',
+    acknowledgeRealtime: '/v1/notifications/realtime/acknowledge',
+  };
 }
 
 export const apiRoutes = ApiRoutes;

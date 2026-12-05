@@ -1,6 +1,7 @@
 import { ADMIN_MODULES, TRAINING_STATUS } from './authorization-constants';
 
 const APPROVAL_PERMISSIONS = {
+  complaints: 'APPROVE_COMPLAINTS',
   loans: 'APPROVE_LOANS',
   payrolls: 'APPROVE_PAYROLLS',
   employees: 'APPROVE_EMPLOYEES',

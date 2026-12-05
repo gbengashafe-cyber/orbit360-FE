@@ -1,8 +1,9 @@
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
 import AuthorizationCenter from './authorization-center';
 import CompanyDocuments from './CompanyDocuments';
-import ComplaintManagement from './ComplaintManagement';
+import ComplaintManagement from './complaints/complaint-management';
 import DocumentManagement from './DocumentManagement';
 import { Dashboard } from './employee-portal/dashboard/Dashboard';
 import { EmployeeCooperative } from './employee-portal/employee-cooperative/cooperative-loan';
@@ -20,10 +21,11 @@ import LeaveManagement from './LeaveManagement';
 import { LoginPage } from './login/Login';
 import { CompletePasswordSetup, RequestPasswordSetup } from './login/PasswordSetup';
 import Onboarding from './Onboarding';
+import NotificationCenter, { NotificationPreferences } from './notifications/NotificationCenter';
 import Payroll from './Payroll';
 import Recruitment from './Recruitment';
 import RecruitmentApprovals from './RecruitmentApprovals';
-import StaffComplaints from './StaffComplaints';
+import StaffComplaints from './complaints/staff-complaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
 import UserManagement from './user-management/user-change-management';
@@ -31,6 +33,10 @@ import JobRoles from './user-management/job-roles';
 import Departments from './user-management/departments';
 import Companies from './user-management/companies';
 import AuditLeaves from './audit/audit-leaves';
+import PublicJobView from './PublicJobView';
+
+// Development-only reference for DESIGN.md. Not included in production builds.
+const DesignSystemPage = import.meta.env.DEV ? lazy(() => import('./design-system')) : null;
 
 const PAGES = {
   HRDashboard: HRDashboard,
@@ -68,9 +74,9 @@ const PAGES = {
 
   ExitApprovals: ExitApprovals,
 
-  StaffComplaints: StaffComplaints,
+  'staff-complaints': StaffComplaints,
 
-  ComplaintManagement: ComplaintManagement,
+  'complaint-management': ComplaintManagement,
 
   RequestTraining: RequestTraining,
 
@@ -81,6 +87,9 @@ const PAGES = {
   login: LoginPage,
   AuthorizationCenter,
   TrainingRequestReview,
+  notifications: NotificationCenter,
+  preferences: NotificationPreferences,
+  ...(DesignSystemPage ? { 'design-system': DesignSystemPage } : {}),
 };
 
 function _getCurrentPage(url) {
@@ -128,6 +137,7 @@ function PagesContent() {
         <Route path="/leave-management" element={<LeaveManagement />} />
         <Route path="/exit-management" element={<ExitManagement />} />
         <Route path="/company-documents" element={<CompanyDocuments />} />
+        <Route path="/CompanyDocuments" element={<CompanyDocuments />} />
         <Route path="/request-training" element={<RequestTraining />} />
 
         {/* Admin routes */}
@@ -147,11 +157,26 @@ function PagesContent() {
 
         <Route path="/Onboarding" element={<Onboarding />} />
 
-        <Route path="/StaffComplaints" element={<StaffComplaints />} />
+        <Route path="/staff-complaints" element={<StaffComplaints />} />
+        <Route path="/StaffComplaints" element={<Navigate to="/staff-complaints" replace />} />
 
-        <Route path="/ComplaintManagement" element={<ComplaintManagement />} />
+        <Route path="/complaint-management" element={<ComplaintManagement />} />
+        <Route path="/ComplaintManagement" element={<Navigate to="/complaint-management" replace />} />
 
+        <Route path="/notifications" element={<NotificationCenter />} />
+        <Route path="/notifications/preferences" element={<NotificationPreferences />} />
         <Route path="/cooperative" element={<Cooperative />} />
+
+        {DesignSystemPage ? (
+          <Route
+            path="/design-system"
+            element={
+              <Suspense fallback={null}>
+                <DesignSystemPage />
+              </Suspense>
+            }
+          />
+        ) : null}
       </Routes>
     </Layout>
   );
@@ -160,9 +185,17 @@ function PagesContent() {
 export default function Pages() {
   return (
     <Router>
-      <RequireAuth>
-        <PagesContent />
-      </RequireAuth>
+      <Routes>
+        <Route path="/PublicJobView" element={<PublicJobView />} />
+        <Route
+          path="/*"
+          element={
+            <RequireAuth>
+              <PagesContent />
+            </RequireAuth>
+          }
+        />
+      </Routes>
     </Router>
   );
 }

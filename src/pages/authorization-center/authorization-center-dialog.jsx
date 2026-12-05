@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PENDING_STATES } from '@/constants/pendingState';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, Loader2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { getRequestStatus } from './authorization-constants';
 
@@ -85,18 +84,12 @@ export const AuthorizationViewDialog = ({ moduleName, onOpenChange, viewingItem,
           )}
           <DialogFooter className="sticky bottom-0 bg-white z-10 border-t">
             {canDecide ? (
-              <div className="gap-3 p-6 flex w-full">
-                <Button
-                  onClick={() => submit('approve')}
-                  disabled={authorizing}
-                  className="flex-1 bg-green-600 hover:bg-green-700"
-                >
-                  {authorizing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle className="w-4 h-4 mr-2" />}
-                  Authorize
-                </Button>
-                <Button onClick={() => submit('reject')} disabled={authorizing} variant="destructive" className="flex-1">
-                  {authorizing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <XCircle className="w-4 h-4 mr-2" />}
+              <div className="flex w-full flex-wrap justify-end gap-3 p-6">
+                <Button onClick={() => submit('reject')} disabled={authorizing} variant="outline">
                   Reject
+                </Button>
+                <Button onClick={() => submit('approve')} disabled={authorizing}>
+                  {authorizing ? 'Processing...' : 'Authorize'}
                 </Button>
               </div>
             ) : null}

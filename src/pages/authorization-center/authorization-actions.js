@@ -1,4 +1,5 @@
 import {
+  complaintService,
   departmentService,
   employeeService,
   exitService,
@@ -14,6 +15,10 @@ import { companyService } from '@/api/company.service';
 import { TRAINING_STATUS } from './authorization-constants';
 
 const actions = {
+  complaints: {
+    approve: (id, note) => complaintService.approveComplaint(id, { note }),
+    reject: (id, note) => complaintService.rejectComplaint(id, { note }),
+  },
   companies: {
     approve: (id, note) => companyService.approveChange(id, note),
     reject: (id, note) => companyService.rejectChange(id, note),
