@@ -14,7 +14,7 @@ import { EmptyState, StatusBadge, formatDate, formatDateRange } from '@/componen
 import { logger } from '@/utils';
 import { calculateBusinessDays, formatLeaveType, getLeaveTypeDisplay } from '@/utils/leaveCalculator';
 import { showToast } from '@/utils/toast';
-import { AlertCircle, Calendar, CheckCircle, Clock, Info, Loader2, Paperclip, Upload, User, XCircle } from 'lucide-react';
+import { AlertCircle, Info, Loader2, Paperclip, Upload, User, XCircle } from 'lucide-react';
 import PropTypes from 'prop-types';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -87,8 +87,9 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
   const { addNotification } = notificationContext;
   const [leaveRequests, setLeaveRequests] = useState(preLoadedLeaves || []);
   const [employees, setEmployees] = useState([]);
-  const [leaveBalance, setLeaveBalance] = useState(preLoadedBalance || 0);
+  const [leaveBalance, setLeaveBalance] = useState(preLoadedBalance ?? null);
   const [leaveBalanceByType, setLeaveBalanceByType] = useState([]);
+  const [loadError, setLoadError] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(!preLoadedLeaves);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -114,24 +115,9 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
 
   const [formError, setFormError] = useState('');
 
-  // FIXED: Calculate leave balance using business days (excluding weekends)
-  const calculateLeaveBalance = React.useCallback(
-    (requests) => {
-      const approvedAnnualLeave = requests
-        .filter((r) => r.status === 'approved' && (r.type === 'vacation' || r.type === 'annual'))
-        .reduce((acc, curr) => {
-          const days = calculateBusinessDays(curr.startDate || curr.start_date, curr.endDate || curr.end_date, curr.leave_period);
-          return acc + days;
-        }, 0);
-      const entitlement = employee?.leaveEntitlement || 0;
-      const remaining = entitlement - approvedAnnualLeave;
-      setLeaveBalance(Math.max(0, remaining));
-    },
-    [employee?.leaveEntitlement],
-  );
-
-  const loadData = React.useCallback(async () => {
-    setLoading(true);
+  const loadData = React.useCallback(async (showLoading = false) => {
+    if (showLoading) setLoading(true);
+    setLoadError(false);
     try {
       // Use department-specific endpoint to get employees
       const deptId = employee?.department?.id;
@@ -161,51 +147,25 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
       setLeaveRequests(requests);
       setEmployees(allEmps);
 
-      // Default leave entitlements (must match backend defaults)
-      const DEFAULT_LEAVE_ENTITLEMENTS = {
-        annual: 15,
-        sick: 5,
-        maternity: 90,
-        paternity: 5,
-        compassionate: 5,
-        study: 5,
-        unpaid: 0,
-        casual: 5,
-      };
-
-      // If balances is empty, compute from requests
-      if (!balances || balances.length === 0) {
-        // Get unique leave types from requests
-        const leaveTypes = [...new Set(requests.map((r) => r.type || r.leave_type))];
-        const computedBalances = leaveTypes.map((type, idx) => ({
-          id: idx,
-          leaveType: type,
-          totalDays: DEFAULT_LEAVE_ENTITLEMENTS[type] || DEFAULT_LEAVE_ENTITLEMENTS.annual,
-        }));
-        setLeaveBalanceByType(computedBalances);
-      } else {
-        setLeaveBalanceByType(balances);
-        const annualBalance = balances.find((balance) => balance.leaveType === 'annual' || balance.leaveType === 'vacation');
-        setLeaveBalance(annualBalance?.remainingDays ?? 0);
-      }
-
-      // Calculate total balance for backward compatibility
-      if (employee?.annual_leave_entitlement) {
-        calculateLeaveBalance(requests);
-      }
+      setLeaveBalanceByType(balances);
+      const annualBalance = balances.find((balance) => balance.leaveType === 'annual' || balance.leaveType === 'vacation');
+      setLeaveBalance(annualBalance?.remainingDays ?? null);
     } catch (error) {
+      setLoadError(true);
+      setLeaveBalance(null);
+      setLeaveBalanceByType([]);
       if (error?.message?.includes('departmentId')) {
         showToast.error('Unable to load department information. Please refresh the page.', 'Error');
       } else {
         showToast.error(error?.message || 'Failed to load leave requests', 'Error');
       }
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
-  }, [calculateLeaveBalance, employee?.annual_leave_entitlement, employee?.id, employee?.department?.id]);
+  }, [employee?.id, employee?.department?.id]);
 
   useEffect(() => {
-    loadData();
+    loadData(true);
   }, [loadData]);
 
   // FIXED: Use business days calculator that excludes weekends
@@ -229,7 +189,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
 
     // Only check balance for leave types with entitlement
     const leaveTypesWithBalance = ['annual', 'vacation'];
-    if (leaveTypesWithBalance.includes(formData.leave_type) && daysRequested > leaveBalance) {
+    if (leaveTypesWithBalance.includes(formData.leave_type) && leaveBalance !== null && daysRequested > leaveBalance) {
       setFormError(`Insufficient leave balance. Available: ${leaveBalance} days, Requested: ${daysRequested} days.`);
       return;
     }
@@ -368,26 +328,13 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
       <div className="rounded-lg border bg-card p-4 sm:p-6">
         <h3 className="mb-4 text-card-title text-foreground">Leave balance summary</h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {leaveBalanceByType && leaveBalanceByType.length > 0 ? (
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Loading leave balances...</p>
+          ) : loadError ? (
+            <p role="alert" className="text-sm text-destructive">Unable to load leave data.</p>
+          ) : leaveBalanceByType.length > 0 ? (
             leaveBalanceByType.map((balance) => {
-              // Calculate approved days for this leave type
-              const approvedDaysForType = leaveRequests
-                .filter((req) => {
-                  const reqType = req.type || req.leave_type;
-                  const isApproved = req.status === 'approved';
-                  const typeMatches =
-                    reqType === balance.leaveType || reqType?.toLowerCase() === balance.leaveType?.toLowerCase();
-                  return isApproved && typeMatches;
-                })
-                .reduce((total, req) => {
-                  const days = calculateBusinessDays(
-                    req.startDate || req.start_date,
-                    req.endDate || req.end_date,
-                    req.leave_period,
-                  );
-                  return total + days;
-                }, 0);
-
+              const approvedDaysForType = balance.usedDays;
               const usagePercentage = balance.totalDays > 0 ? (approvedDaysForType / balance.totalDays) * 100 : 0;
               return (
                 <div key={balance.id} className="space-y-2">
@@ -407,49 +354,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
               );
             })
           ) : (
-            <>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-blue-100 rounded-lg">
-                  <Calendar className="w-6 h-6 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Total Entitlement</p>
-                  <p className="text-2xl font-bold text-gray-900">{employee?.annual_leave_entitlement || 15} days</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-orange-100 rounded-lg">
-                  <Clock className="w-6 h-6 text-orange-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Used (Approved)</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {leaveRequests
-                      .filter((r) => r.status === 'approved' && (r.type === 'vacation' || r.type === 'annual'))
-                      .reduce(
-                        (acc, curr) =>
-                          acc +
-                          calculateBusinessDays(
-                            curr.startDate || curr.start_date,
-                            curr.endDate || curr.end_date,
-                            curr.leave_period,
-                          ),
-                        0,
-                      )}{' '}
-                    days
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-green-100 rounded-lg">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Balance Remaining</p>
-                  <p className="text-2xl font-bold text-green-600">{leaveBalance} days</p>
-                </div>
-              </div>
-            </>
+            <p className="text-sm text-muted-foreground">No leave balance available.</p>
           )}
         </div>
       </div>
@@ -568,23 +473,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                 <h3 className="font-semibold text-lg border-b pb-2">Leave Balance by Type</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {leaveBalanceByType.map((balance) => {
-                    // Calculate approved days for this leave type
-                    const approvedDaysForType = leaveRequests
-                      .filter((req) => {
-                        const reqType = req.type || req.leave_type;
-                        const isApproved = req.status === 'approved';
-                        const typeMatches =
-                          reqType === balance.leaveType || reqType?.toLowerCase() === balance.leaveType?.toLowerCase();
-                        return isApproved && typeMatches;
-                      })
-                      .reduce((total, req) => {
-                        const days = calculateBusinessDays(
-                          req.startDate || req.start_date,
-                          req.endDate || req.end_date,
-                          req.leave_period,
-                        );
-                        return total + days;
-                      }, 0);
+                    const approvedDaysForType = balance.usedDays;
 
                     const usagePercentage = balance.totalDays > 0 ? (approvedDaysForType / balance.totalDays) * 100 : 0;
 
@@ -618,7 +507,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
               <Alert variant="info" className="bg-blue-50 border-blue-200">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-blue-800">
-                  Your current annual leave balance is <strong>{leaveBalance} days</strong>.
+                  {loadError ? 'Unable to load leave data.' : 'No leave balance available.'}
                 </AlertDescription>
               </Alert>
             )}

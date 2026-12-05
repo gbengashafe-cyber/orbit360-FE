@@ -86,7 +86,7 @@ export default function LeaveManagementPage() {
   const [rejectionNote, setRejectionNote] = useState('');
 
   useEffect(() => {
-    loadBaseData();
+    loadBaseData(true);
   }, []);
 
   const loadDataForEmployee = async (employee) => {
@@ -97,8 +97,8 @@ export default function LeaveManagementPage() {
     setCurrentEmployeeData(employee);
   };
 
-  const loadBaseData = async () => {
-    setLoading(true);
+  const loadBaseData = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     try {
       const userResponse = await userService.getCurrentUser();
       const user = userResponse?.data || userResponse;
@@ -188,7 +188,7 @@ export default function LeaveManagementPage() {
       console.error('Error loading data:', error);
       showToast.error('Failed to load leave management data', 'Error');
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
