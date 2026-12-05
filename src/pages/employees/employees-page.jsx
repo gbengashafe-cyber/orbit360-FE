@@ -137,10 +137,16 @@ export function Employees() {
     }
   };
 
-  const handleEdit = (employee) => {
-    setEditingEmployee(employee);
-    setShowForm(true);
+  const handleEdit = async (employee) => {
     setError('');
+    try {
+      const response = await employeeService.getEmployeeById(employee.id);
+      setEditingEmployee(response.data);
+      setShowForm(true);
+    } catch (error) {
+      logger.error({ caller: 'Employee page - load employee details', payload: error });
+      toast.error('Error', { description: error.message || 'Unable to load employee details.' });
+    }
   };
 
   const handleResendInstructions = (employee) => {
