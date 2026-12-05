@@ -20,6 +20,8 @@ import {
 import { NotificationCenterProvider } from '@/context/NotificationCenterContext';
 import { GlobalContextProvider, useGlobalContext } from '@/state/context';
 import { createPageUrl } from '@/utils';
+import { userFullName, userInitials } from '@/utils/user-initials';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Banknote,
   CheckCircle2,
@@ -66,7 +68,7 @@ const NAV = {
     title: 'Authorization Center',
     url: createPageUrl('authorization-center'),
     icon: ClipboardList,
-    requiresSupervisor: true,
+    requiresAuthorizationRole: true,
   },
   hrAuthorization: {
     title: 'Authorization Center',
@@ -166,6 +168,16 @@ const STAFF_MOVEMENT_HR_PERMISSIONS = [
   'MANAGE_STAFF_MOVEMENT_CONFIGURATION',
 ];
 
+const hasSupervisorAuthority = (user) =>
+  Boolean(user?.isSupervisor) &&
+  (hasAnyPermission(user, ['SUPERVISE_EMPLOYEES']) || user?.role?.toUpperCase() === 'ADMIN');
+
+const hasAuthorizationRole = (user) =>
+  hasSupervisorAuthority(user) ||
+  Boolean(user?.isHR) ||
+  user?.role?.toUpperCase() === 'ADMIN' ||
+  hasAnyPermission(user, STAFF_MOVEMENT_HR_PERMISSIONS);
+
 // Matches "HR Manager", "Human Resource Manager" and "Human Resources Manager" (e.g. "Chief Human Resource Manager").
 const isHRManager = (user) => {
   const roleTitle = user?.employeeData?.jobRole?.title ?? user?.employeeData?.jobRole?.name ?? '';
@@ -176,7 +188,8 @@ const isVisible = (item, user) => {
   if (item.enabled === false) return false;
   if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
   if (item.permissions && !hasAnyPermission(user, item.permissions)) return false;
-  if (item.requiresSupervisor && !user?.isSupervisor) return false;
+  if (item.requiresSupervisor && !hasSupervisorAuthority(user)) return false;
+  if (item.requiresAuthorizationRole && !hasAuthorizationRole(user)) return false;
   return true;
 };
 
@@ -438,9 +451,11 @@ const LayoutContent = ({ children }) => {
         {isLoadingUser ? null : (
           <SidebarFooter className="border-t border-sidebar-border p-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-primary">
-                <UserCheck className="h-[18px] w-[18px]" strokeWidth={1.75} />
-              </div>
+              <Avatar className="h-9 w-9" aria-label={`${userFullName(currentUser)} avatar`}>
+                <AvatarFallback className="bg-brand-50 text-sm font-medium text-primary">
+                  {userInitials(currentUser)}
+                </AvatarFallback>
+              </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-label font-medium text-foreground">
                   {currentUser?.firstName} {currentUser?.lastName}
