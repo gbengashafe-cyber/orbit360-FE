@@ -1,9 +1,11 @@
-import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
+import { isLoggedIn } from '@/utils/auth.util';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
+import AuditLeaves from './audit/audit-leaves';
 import AuthorizationCenter from './authorization-center';
 import CompanyDocuments from './CompanyDocuments';
 import ComplaintManagement from './complaints/complaint-management';
+import StaffComplaints from './complaints/staff-complaints';
 import DocumentManagement from './DocumentManagement';
 import { Dashboard } from './employee-portal/dashboard/Dashboard';
 import { EmployeeCooperative } from './employee-portal/employee-cooperative/cooperative-loan';
@@ -15,25 +17,23 @@ import { HRDashboard } from './hr-portal/dashboard/Dashboard';
 import Cooperative from './hr-portal/loans/Cooperative';
 import MyPayslips from './hr-portal/payslip/payslips';
 import { TrainingRequestReview } from './hr-portal/training-request-review';
-import Layout from './Layout.jsx';
+import { Layout } from './layout/index';
 import LeaveApprovals from './LeaveApprovals';
 import LeaveManagement from './LeaveManagement';
 import { LoginPage } from './login/Login';
 import { CompletePasswordSetup, RequestPasswordSetup } from './login/PasswordSetup';
-import Onboarding from './Onboarding';
 import NotificationCenter, { NotificationPreferences } from './notifications/NotificationCenter';
+import Onboarding from './Onboarding';
 import Payroll from './Payroll';
+import PublicJobView from './PublicJobView';
 import Recruitment from './Recruitment';
 import RecruitmentApprovals from './RecruitmentApprovals';
-import StaffComplaints from './complaints/staff-complaints';
 import TaxCalculator from './TaxCalculator';
 import RequestTraining from './training-requests/RequestTraining';
-import UserManagement from './user-management/user-change-management';
-import JobRoles from './user-management/job-roles';
-import Departments from './user-management/departments';
 import Companies from './user-management/companies';
-import AuditLeaves from './audit/audit-leaves';
-import PublicJobView from './PublicJobView';
+import Departments from './user-management/departments';
+import JobRoles from './user-management/job-roles';
+import UserManagement from './user-management/user-change-management';
 
 // Development-only reference for DESIGN.md. Not included in production builds.
 const DesignSystemPage = import.meta.env.DEV ? lazy(() => import('./design-system')) : null;
@@ -194,15 +194,6 @@ export default function Pages() {
     </Router>
   );
 }
-
-export const isLoggedIn = () => {
-  // const expiresAt = LocalStorageUtil.get(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
-  const accessToken = LocalStorageUtil.get(localStorageKeys.ACCESS_TOKEN);
-
-  if (!accessToken) return false;
-
-  return true;
-};
 
 const RequireAuth = ({ children }) => {
   const location = useLocation();

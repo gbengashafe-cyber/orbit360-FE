@@ -10,6 +10,7 @@
     "src/**/*.jsx",
     "src/utils/index.ts",
     "src/pages/user-management/new-user-form.tsx",
-    "src/components/self-service/leave/index.tsx"
+    "src/components/self-service/leave/index.tsx",
+    "src/pages/layout/index.tsx"
   ]
 }
