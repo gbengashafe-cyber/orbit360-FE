@@ -1,7 +1,8 @@
 import { userService } from '@/api';
 import { logger } from '@/utils';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
 
@@ -16,17 +17,20 @@ const GlobalContext = createContext({
 
 export const useGlobalContext = () => useContext(GlobalContext);
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CURRENT_USER_KEY = ['currentUser'];
+const STALE_TIME_MS = 5 * 60 * 1000;
 const MD_ROLE_TITLE = 'MANAGING DIRECTOR';
 
-const loadCachedUser = () => {
+// Cache shape: { user, fetchedAt }
+const readCachedUser = () => {
   try {
     const raw = LocalStorageUtil.get(localStorageKeys.CURRENT_USER);
     if (!raw) return null;
 
-    const saved = JSON.parse(raw);
-    const age = Date.now() - new Date(saved.lastFetched).getTime();
-    return age > CACHE_TTL_MS ? null : saved;
+    const { user, fetchedAt } = JSON.parse(raw);
+    if (!user || !fetchedAt || Date.now() - fetchedAt > STALE_TIME_MS) return null;
+
+    return { user, fetchedAt };
   } catch (error) {
     logger.error({ caller: 'Reading cached user', payload: error });
     return null;
@@ -34,51 +38,52 @@ const loadCachedUser = () => {
 };
 
 export const GlobalContextProvider = ({ children }) => {
-  const location = useLocation();
-  const isLoginRoute = location.pathname.startsWith('/login');
+  const queryClient = useQueryClient();
+  const { pathname } = useLocation();
+  const isLoginRoute = pathname.startsWith('/login');
 
-  const [currentUser, setCurrentUser] = useState(loadCachedUser);
-  const [isLoadingUser, setIsLoadingUser] = useState(() => !loadCachedUser());
+  // Read once so initialData and initialDataUpdatedAt come from the same snapshot
+  const cached = useMemo(readCachedUser, []);
 
-  const fetchUser = useCallback(async () => {
-    setIsLoadingUser(true);
-    try {
+  const {
+    data: currentUser = null,
+    isLoading: isLoadingUser,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: CURRENT_USER_KEY,
+    queryFn: async () => {
       const { data } = await userService.getCurrentUser();
-      const user = { ...data, lastFetched: Date.now() };
-      LocalStorageUtil.save(user, localStorageKeys.CURRENT_USER);
-      setCurrentUser(user);
-      return user;
-    } catch (error) {
-      logger.error({ caller: 'Loading current user', payload: error });
-      toast.error('Error loading current user', {
-        description: error.message ?? 'Failed to load user profile.',
-      });
-    } finally {
-      setIsLoadingUser(false);
-    }
-  }, []);
+      LocalStorageUtil.save({ user: data, fetchedAt: Date.now() }, localStorageKeys.CURRENT_USER);
+      return data;
+    },
+    enabled: !isLoginRoute,
+    staleTime: STALE_TIME_MS,
+    initialData: cached?.user,
+    initialDataUpdatedAt: cached?.fetchedAt,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    if (!error) return;
+    logger.error({ caller: 'Loading current user', payload: error });
+    toast.error('Error loading current user', {
+      description: error.message ?? 'Failed to load user profile.',
+    });
+  }, [error]);
 
   const clearUser = useCallback(() => {
     LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
-    setCurrentUser(null);
-  }, []);
-
-  // Fetch once when we have no user and aren't on the login page.
-  useEffect(() => {
-    if (isLoginRoute) return;
-    if (currentUser) {
-      setIsLoadingUser(false);
-      return;
-    }
-    fetchUser();
-  }, [isLoginRoute, currentUser, fetchUser]);
+    queryClient.removeQueries({ queryKey: CURRENT_USER_KEY });
+  }, [queryClient]);
 
   const isAdmin = Boolean(currentUser?.isAdmin);
   const isMD = currentUser?.employeeData?.jobRole?.title?.toUpperCase() === MD_ROLE_TITLE;
 
   const value = useMemo(
-    () => ({ currentUser, isMD, isAdmin, isLoadingUser, refreshUser: fetchUser, clearUser }),
-    [currentUser, isMD, isAdmin, isLoadingUser, fetchUser, clearUser],
+    () => ({ currentUser, isMD, isAdmin, isLoadingUser, refreshUser: refetch, clearUser }),
+    [currentUser, isMD, isAdmin, isLoadingUser, refetch, clearUser],
   );
 
   return <GlobalContext.Provider value={value}>{children}</GlobalContext.Provider>;

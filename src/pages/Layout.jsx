@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { userService } from '@/api';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { Button } from '@/components/ui/button';
@@ -356,16 +357,20 @@ const LayoutContent = ({ children }) => {
   );
 };
 
+const queryClient = new QueryClient();
+
 export default function Layout({ children, currentPageName }) {
   if (['publicjobview', 'scrollboard', 'login', 'design-system'].includes(currentPageName?.toLowerCase())) return <>{children}</>;
 
   return (
-    <GlobalContextProvider>
-      <SidebarProvider style={{ '--sidebar-width': '18rem', '--sidebar-width-mobile': '20rem' }}>
-        <NotificationCenterProvider>
-          <LayoutContent>{children}</LayoutContent>
-        </NotificationCenterProvider>
-      </SidebarProvider>
-    </GlobalContextProvider>
+    <QueryClientProvider client={queryClient}>
+      <GlobalContextProvider>
+        <SidebarProvider style={{ '--sidebar-width': '18rem', '--sidebar-width-mobile': '20rem' }}>
+          <NotificationCenterProvider>
+            <LayoutContent>{children}</LayoutContent>
+          </NotificationCenterProvider>
+        </SidebarProvider>
+      </GlobalContextProvider>
+    </QueryClientProvider>
   );
 }
