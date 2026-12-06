@@ -1,17 +1,17 @@
 import { employeeService, leaveService, userService } from '@/api';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader, formatDateRange } from '@/components/system';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { showToast } from '@/utils/toast';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import LeaveManagementComponent from '../components/selfservice/LeaveManagement';
 import EmployeeLeaveRequests from '../components/leave/EmployeeLeaveRequests';
 import LeaveReviewDetails from '../components/leave/LeaveReviewDetails';
+import LeaveManagementComponent from '../components/self-service/leave';
 
 const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
   if (requests.length === 0) {
@@ -230,7 +230,11 @@ export default function LeaveManagementPage() {
         <PageHeader title="Leave management" description="Manage your leave requests and view approvals." />
 
         {loading ? (
-          <div className="flex items-center justify-center p-8 text-muted-foreground" role="status" aria-label="Loading leave data">
+          <div
+            className="flex items-center justify-center p-8 text-muted-foreground"
+            role="status"
+            aria-label="Loading leave data"
+          >
             <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
           </div>
         ) : !currentEmployeeData ? (

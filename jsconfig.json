@@ -5,5 +5,11 @@
     },
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.js", "src/**/*.jsx", "src/utils/index.ts", "src/pages/user-management/new-user-form.tsx"]
+  "include": [
+    "src/**/*.js",
+    "src/**/*.jsx",
+    "src/utils/index.ts",
+    "src/pages/user-management/new-user-form.tsx",
+    "src/components/self-service/leave/index.tsx"
+  ]
 }

@@ -1,7 +1,7 @@
 import { employeeService, userService } from '@/api';
 
 import { useEffect, useState } from 'react';
-import ExitManagementComponent from '../components/selfservice/ExitManagement';
+import ExitManagementComponent from '../components/self-service/ExitManagement';
 
 export default function ExitManagementPage() {
   const [, setCurrentUser] = useState(null);
