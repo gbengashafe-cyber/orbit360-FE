@@ -116,6 +116,93 @@ function Events({ items }) {
     <p>No entries recorded.</p>
   );
 }
+
+function LiveCaseWorkspace({ caseRecord, user, role, onBack, onRefresh }) {
+  const [workspace, setWorkspace] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setWorkspace(null);
+    setError('');
+    Promise.all([disciplinaryService.workspace(caseRecord.id), disciplinaryService.get(caseRecord.id)])
+      .then(([result, detail]) => { if (!controller.signal.aborted) setWorkspace({ ...result, detail }); })
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason?.message || 'Unable to load the case workspace.'); });
+    return () => controller.abort();
+  }, [caseRecord.id]);
+
+  async function transition(status) {
+    setBusy(true);
+    setError('');
+    try {
+      await disciplinaryService.transition(caseRecord.id, status);
+      onRefresh();
+    } catch (reason) {
+      setError(reason?.message || 'This case changed in another session. Refresh and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function upload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setUploadMessage('Uploading evidence…');
+    try {
+      await disciplinaryService.uploadEvidence(caseRecord.id, file, { evidenceCategory: 'Supplementary Evidence', description: file.name });
+      setUploadMessage('Evidence uploaded and queued for security scanning.');
+      onRefresh();
+    } catch (reason) {
+      setUploadMessage(reason?.message || 'Unable to upload evidence.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !workspace) return <div role="alert" className="space-y-3"><p>{error}</p><Button variant="secondary" onClick={onRefresh}>Retry</Button></div>;
+  if (!workspace) return <p role="status">Loading the case workspace…</p>;
+
+  const detail = workspace.detail || {};
+  const latestInvestigation = workspace.investigations?.[0];
+  const latestFindings = workspace.findings?.filter((finding) => finding.report_id === latestInvestigation?.id) || [];
+  const canManage = role === 'hr-officer' && (caseRecord.assigned_hr_officer_user_id === user.id || (caseRecord.status === 'SUBMITTED' && !caseRecord.assigned_hr_officer_user_id));
+  return (
+    <section className="space-y-4">
+      <Button variant="outline" onClick={onBack}>Back to case queue</Button>
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-section-title">{caseRecord.case_reference}</h2><p>{caseRecord.employee_snapshot?.first_name} {caseRecord.employee_snapshot?.last_name} · {caseRecord.employee_snapshot?.staff_id || caseRecord.employee_id}</p></div>
+          <StatusBadge status={caseRecord.status} />
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {Object.entries({
+            Department: caseRecord.initiating_department_snapshot || caseRecord.department_id,
+            'Incident title': caseRecord.incident_title,
+            Category: caseRecord.misconduct_category,
+            Severity: caseRecord.preliminary_severity,
+            'Date submitted': caseRecord.submitted_at,
+          }).map(([label, value]) => <div key={label}><dt className="text-label text-muted-foreground">{label}</dt><dd>{value || '—'}</dd></div>)}
+        </dl>
+        {error && <p role="alert" className="text-status-danger">{error}</p>}
+        {canManage && <div className="flex flex-wrap gap-2">
+          {caseRecord.status === 'SUBMITTED' && <Button disabled={busy} onClick={() => transition('UNDER_REVIEW')}>Accept case for review</Button>}
+          {caseRecord.status === 'UNDER_REVIEW' && <Button disabled={busy} onClick={() => transition('UNDER_INVESTIGATION')}>Begin investigation</Button>}
+          {['UNDER_INVESTIGATION', 'DC_SCHEDULED', 'DC_HEARING_COMPLETED', 'REPORT_IN_DRAFT', 'RETURNED_FOR_EDIT'].includes(caseRecord.status) && <Link className="inline-flex h-9 items-center rounded-md border px-3 text-sm" to={`${DISCIPLINARY_ROUTES.hearing}?case=${encodeURIComponent(caseRecord.id)}`}>Open hearing management</Link>}
+          {['UNDER_INVESTIGATION', 'DC_SCHEDULED', 'DC_HEARING_COMPLETED', 'REPORT_IN_DRAFT', 'RETURNED_FOR_EDIT'].includes(caseRecord.status) && <Link className="inline-flex h-9 items-center rounded-md border px-3 text-sm" to={`${DISCIPLINARY_ROUTES.investigation}?case=${encodeURIComponent(caseRecord.id)}`}>Open investigation</Link>}
+        </div>}
+      </Card>
+      <Card className="space-y-3 p-5"><h3 className="text-card-title">Original allegations</h3>{detail.allegations?.length ? detail.allegations.map((item) => <p key={item.id}>{item.description || item.allegation_description || 'Allegation recorded.'}</p>) : <p>No allegations recorded.</p>}</Card>
+      <Card className="space-y-3 p-5"><h3 className="text-card-title">Evidence</h3>{detail.evidence?.length ? <ul className="space-y-2">{detail.evidence.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 border-b py-2"><span>{item.file_name} · {item.evidence_category} · {item.scan_status || 'Pending scan'}</span><span className="text-sm text-muted-foreground">Downloads unlock after security scanning.</span></li>)}</ul> : <p>No evidence recorded.</p>}{canManage && <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-sm">Add supplementary evidence<input className="sr-only" type="file" onChange={upload} disabled={busy} /></label>}{uploadMessage && <p role="status">{uploadMessage}</p>}</Card>
+      <Card className="space-y-3 p-5"><h3 className="text-card-title">Investigation and findings</h3>{latestInvestigation ? <><p>{latestInvestigation.summary}</p>{latestFindings.map((item) => <div key={item.id} className="border-t pt-2"><strong>{item.outcome}</strong><p>{item.findings}</p><p>{item.justification}</p></div>)}</> : <p>No investigation report recorded.</p>}</Card>
+      <Card className="space-y-3 p-5"><h3 className="text-card-title">Hearings</h3>{workspace.hearings?.length ? workspace.hearings.map((item) => <div key={item.id} className="border-b py-2"><p>{item.hearing_reference} · {formatDate(item.hearing_date)} · {item.hearing_time} · {item.venue}</p><StatusBadge status={item.status} /></div>) : <p>No hearings recorded.</p>}</Card>
+      <Card className="space-y-3 p-5"><h3 className="text-card-title">Case timeline</h3>{detail.timeline?.length ? <Events items={detail.timeline.map((item) => ({ label: item.event_type, date: item.event_at, description: item.description }))} /> : <p>No timeline events recorded.</p>}</Card>
+    </section>
+  );
+}
 function Workspace({ c, user, role, back, changed }) {
   const navigate = useNavigate();
 
@@ -129,19 +216,19 @@ function Workspace({ c, user, role, back, changed }) {
     actions = allowedActions(c, user, role);
   function begin(value) {
     if (value==='Submit Report for Approval' || (value==='Preview Completed Report' && role==='hr-officer' && (c.submittedReports?.length || c.dcDecisions?.ready))) {
-      navigate(DISCIPLINARY_ROUTES.reportReview+'?case='+encodeURIComponent(c.reference));
+      navigate(DISCIPLINARY_ROUTES.reportReview+'?case='+encodeURIComponent(c.id));
       return;
     }
     if(value==='Record DC Decisions'){
-      navigate(DISCIPLINARY_ROUTES.decisions+'?case='+encodeURIComponent(c.reference));
+      navigate(DISCIPLINARY_ROUTES.decisions+'?case='+encodeURIComponent(c.id));
       return;
     }
     if(value==='Record Investigation Findings'){
-      navigate(DISCIPLINARY_ROUTES.investigation+'?case='+encodeURIComponent(c.reference));
+      navigate(DISCIPLINARY_ROUTES.investigation+'?case='+encodeURIComponent(c.id));
       return;
     }
     if (['Schedule DC Hearing','Complete DC Hearing'].includes(value)) {
-      navigate(DISCIPLINARY_ROUTES.hearing+'?case='+encodeURIComponent(c.reference));
+      navigate(DISCIPLINARY_ROUTES.hearing+'?case='+encodeURIComponent(c.id));
       return;
     }
     setAction(value);
@@ -337,29 +424,15 @@ export default function CaseManagement({ user, role }) {
   const [liveCases, setLiveCases] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [revision, reload] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     setLoadError('');
     setLiveCases(null);
     disciplinaryService.list({ page: 1, rows: 100 }, { signal: controller.signal })
       .then(response => { if (!controller.signal.aborted) setLiveCases(response.data); })
-      .catch(() => { if (!controller.signal.aborted) setLoadError('Unable to load the live disciplinary queue.'); });
+      .catch((error) => { if (!controller.signal.aborted) setLoadError(error?.statusCode === 403 ? 'Your account is authenticated but is not granted access to the Disciplinary Action queue.' : 'Unable to load the live disciplinary queue.'); });
     return () => controller.abort();
   }, [revision]);
-  async function advance(id, status) {
-    setBusy(true);
-    setActionError('');
-    try {
-      await disciplinaryService.transition(id, status);
-      reload(n => n + 1);
-    } catch (error) {
-      setActionError(error.response?.data?.message || 'Unable to update this case. Refresh and try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
   const [search, setSearch] = useState(''),
     [stage, setStage] = useState(''),
     [department, setDepartment] = useState(''),
@@ -390,32 +463,8 @@ export default function CaseManagement({ user, role }) {
   }
   const ref = params.get('case');
   if (ref) {
-    const c = cases.find((r) => r.reference === ref);
-    if (c?.__live)
-      return (
-        <Card className="space-y-4 p-5">
-          <Button variant="outline" onClick={() => setParams({})}>Back to case queue</Button>
-          <h2 className="text-section-title">{c.reference}</h2>
-          <StatusBadge status={c.status} label={getStatusLabel(c.status)} />
-          <dl className="grid gap-3 sm:grid-cols-2">
-            {Object.entries({
-              'Employee Name': c.employeeName,
-              'Employee ID': c.employeeId,
-              Department: c.department,
-              'Incident Title': c.incident_title,
-              'Misconduct Category': c.category,
-              'Preliminary Severity': c.preliminary_severity,
-              'Date Submitted': c.dateSubmitted,
-            }).map(([label, value]) => <div key={label}><dt className="text-label text-muted-foreground">{label}</dt><dd>{value || '—'}</dd></div>)}
-          </dl>
-          {role === 'hr-officer' && c.status === 'SUBMITTED' && (!c.assignedHrOfficer || c.assignedHrOfficer === user.id) &&
-            <Button disabled={busy} onClick={() => advance(c.id, 'UNDER_REVIEW')}>Accept Case for Review</Button>}
-          {role === 'hr-officer' && c.status === 'UNDER_REVIEW' && c.assignedHrOfficer === user.id &&
-            <Button disabled={busy} onClick={() => advance(c.id, 'UNDER_INVESTIGATION')}>Begin Investigation</Button>}
-          {actionError && <p role="alert">{actionError}</p>}
-          <Link to={`${DISCIPLINARY_ROUTES.investigation}?case=${encodeURIComponent(c.reference)}`}>Open investigation workspace</Link>
-        </Card>
-      );
+    const c = cases.find((r) => String(r.id) === ref);
+    if (c?.__live) return <LiveCaseWorkspace caseRecord={c} user={user} role={role} onBack={() => setParams({})} onRefresh={() => reload((n) => n + 1)} />;
     return c ? (
       <Workspace key={c.id} c={c} user={user} role={role} changed={() => refresh((n) => n + 1)} back={() => setParams({})} />
     ) : (
@@ -538,7 +587,7 @@ export default function CaseManagement({ user, role }) {
                   </TableCell>
                 ))}
                 <TableCell>
-                  <Button variant="link" onClick={() => setParams({ case: c.reference })}>
+                  <Button variant="link" onClick={() => setParams({ case: c.id })}>
                     Open case
                   </Button>
                 </TableCell>

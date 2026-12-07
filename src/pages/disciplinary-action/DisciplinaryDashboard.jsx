@@ -45,7 +45,7 @@ const CHART_COLORS = ['#1A66E3', '#1553BD', '#14069A', '#3D8BBD', '#6B7689', '#9
 const STATUS_OPTIONS = [
   { value: 'SUBMITTED', label: 'Newly submitted' },
   { value: 'UNDER_INVESTIGATION', label: 'Under investigation' },
-  { value: 'PENDING_HR_APPROVAL', label: 'Pending HR approval' },
+  { value: 'PENDING_APPROVAL', label: 'Pending HR approval' },
   { value: 'RESUBMITTED', label: 'Resubmitted' },
   { value: 'RETURNED_FOR_EDIT', label: 'Returned for edit' },
   { value: 'PENDING_IMPLEMENTATION', label: 'Pending implementation' },
@@ -102,8 +102,9 @@ function LoadingBlock() {
   return <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground" aria-busy="true">Loading dashboard data…</div>;
 }
 
-function ErrorBlock({ onRetry }) {
-  return <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center" role="alert"><p className="font-semibold">Couldn&apos;t load dashboard data</p><p className="text-sm text-muted-foreground">Please try again.</p><Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button></div>;
+function ErrorBlock({ error, onRetry }) {
+  const forbidden = error?.status === 403 || error?.response?.status === 403 || error?.statusCode === 403;
+  return <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center" role="alert"><p className="font-semibold">{forbidden ? 'Disciplinary permission required' : 'Couldn&apos;t load dashboard data'}</p><p className="text-sm text-muted-foreground">{forbidden ? 'Your account is authenticated but is not granted access to the Disciplinary Action queue.' : 'Check your connection and try again.'}</p><Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button></div>;
 }
 
 function EmptyBlock({ message = 'No cases match the current filters.' }) {
@@ -149,7 +150,7 @@ export default function DisciplinaryDashboard({ children }) {
           assignedHrOfficer: item.assignedHrOfficer || item.assigned_hr_officer_user_id,
         })));
       })
-      .catch(() => active && setLoadError('Unable to load disciplinary cases. Please try again.'))
+      .catch((error) => active && setLoadError(error))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, []);
@@ -235,7 +236,7 @@ export default function DisciplinaryDashboard({ children }) {
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Disciplinary Dashboard" description="Monitor disciplinary cases, investigations, committee decisions and approvals." actions={canAccessDisciplinaryCapability(currentUser, 'initiate') ? <Button onClick={() => navigate(DISCIPLINARY_ROUTES.initiate)}><FilePlus2 aria-hidden="true" />Initiate New Case</Button> : null}>
-          <p className="pt-2 text-xs text-muted-foreground">Mock data scope: {viewerEmail || 'No mapped disciplinary role'}</p>
+          <p className="pt-2 text-xs text-muted-foreground">Showing cases available to {viewerEmail || 'your account'}.</p>
         </PageHeader>
         {children}
 
@@ -246,7 +247,7 @@ export default function DisciplinaryDashboard({ children }) {
           <Button variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>
         </div>
 
-        {loading ? <LoadingBlock /> : loadError ? <ErrorBlock onRetry={loadData} /> : (
+        {loading ? <LoadingBlock /> : loadError ? <ErrorBlock error={loadError} onRetry={loadData} /> : (
           <>
             <section aria-label="Disciplinary case summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {summaryCards.map((card) => <SummaryCard key={card.label} {...card} onClick={() => applyCardFilter(card)} />)}

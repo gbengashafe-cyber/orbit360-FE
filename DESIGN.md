@@ -216,6 +216,8 @@ One set (`lucide-react`), 16px (18px in the sidebar), stroke 1.75.
 
 Step 2 implements the shared sidebar, top bar and mobile navigation drawer. The app shell uses the sidebar design tokens, 18px Lucide navigation icons, compact 36px navigation rows, and the standard active state (`brand-50` background with brand text). On desktop, collapsing the sidebar retains every permitted navigation destination as an icon with a hover label. It uses borders and separators for hierarchy; navigation surfaces do not use gradients or decorative shadows.
 
+Expandable navigation group parents use the same row treatment as standard sidebar items: the shared sidebar foreground and accent tokens, `text-sm`/medium typography, 36px height, 18px icons, 10px horizontal padding, and the same default, hover and active states. The disclosure indicator is aligned at the trailing edge and rotates with the existing expandable behavior. Group parents must not introduce custom muted typography, colours, spacing, or duplicated navigation styles; child indentation and hierarchy remain separate.
+
 ### Role-based navigation
 
 | User type | Sidebar behaviour |

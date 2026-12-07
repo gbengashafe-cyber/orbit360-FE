@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  ClipboardCheck,
   Download,
   FileBox,
   FileText,
@@ -45,6 +46,8 @@ import {
   Users,
   Users2,
   Gavel,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
@@ -94,23 +97,25 @@ const adminNav = [
 ];
 
 const disciplinaryNav = [
-  { title: 'Disciplinary Dashboard', url: DISCIPLINARY_ROUTES.dashboard, icon: Gavel, disciplinaryCapability: 'dashboard' },
-  { title: 'Initiate Disciplinary Case', url: DISCIPLINARY_ROUTES.initiate, icon: Gavel, disciplinaryCapability: 'initiate' },
-  { title: 'My Initiated Cases', url: DISCIPLINARY_ROUTES.mine, icon: Gavel, disciplinaryCapability: 'mine' },
-  { title: 'Case Management', url: DISCIPLINARY_ROUTES.manage, icon: Gavel, disciplinaryCapability: 'manage' },
-  { title: 'DC Hearing Management', url: DISCIPLINARY_ROUTES.hearing, icon: Gavel, disciplinaryCapability: 'hearing' },
-  { title: 'Investigation and Findings', url: DISCIPLINARY_ROUTES.investigation, icon: Gavel, disciplinaryCapability: 'investigation' },
-  { title: 'DC Decisions', url: DISCIPLINARY_ROUTES.decisions, icon: Gavel, disciplinaryCapability: 'decisions' },
-  { title: 'Pending Approvals', url: DISCIPLINARY_ROUTES.approvals, icon: Gavel, disciplinaryCapability: 'approvals' },
-  { title: 'Disciplinary History', url: DISCIPLINARY_ROUTES.history, icon: Gavel, disciplinaryCapability: 'history' },
-  { title: 'Reports and Analytics', url: DISCIPLINARY_ROUTES.reports, icon: Gavel, disciplinaryCapability: 'reports' },
-  { title: 'Disciplinary Settings', url: DISCIPLINARY_ROUTES.settings, icon: Gavel, disciplinarySettings: true },
+  { title: 'Disciplinary Dashboard', url: DISCIPLINARY_ROUTES.dashboard, disciplinaryCapability: 'dashboard' },
+  { title: 'Initiate Disciplinary Case', url: DISCIPLINARY_ROUTES.initiate, disciplinaryCapability: 'initiate' },
+  { title: 'My Initiated Cases', url: DISCIPLINARY_ROUTES.mine, disciplinaryCapability: 'mine' },
+  { title: 'Case Management', url: DISCIPLINARY_ROUTES.manage, disciplinaryCapability: 'manage' },
+  { title: 'DC Hearing Management', url: DISCIPLINARY_ROUTES.hearing, disciplinaryCapability: 'hearing' },
+  { title: 'Investigation and Findings', url: DISCIPLINARY_ROUTES.investigation, disciplinaryCapability: 'investigation' },
+  { title: 'DC Decisions', url: DISCIPLINARY_ROUTES.decisions, disciplinaryCapability: 'decisions' },
+  { title: 'Pending Approvals', url: DISCIPLINARY_ROUTES.approvals, disciplinaryCapability: 'approvals' },
+  { title: 'Disciplinary History', url: DISCIPLINARY_ROUTES.history, disciplinaryCapability: 'history' },
+  { title: 'Reports and Analytics', url: DISCIPLINARY_ROUTES.reports, disciplinaryCapability: 'reports' },
+  { title: 'Disciplinary Settings', url: DISCIPLINARY_ROUTES.settings, disciplinarySettings: true },
 ];
 
 const hasAnyPermission = (user, permissions) => {
   const userPermissions = (user?.permissions ?? []).map((permission) => permission?.toString().toUpperCase());
   return permissions.some((permission) => userPermissions.includes(permission));
 };
+
+const navigationRowClassName = 'h-9 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground';
 
 const isHRManager = (user) => {
   const roleTitle = user?.employeeData?.jobRole?.title ?? user?.employeeData?.jobRole?.name ?? '';
@@ -132,7 +137,7 @@ function PerformanceMenuGroup({ group, pathname, renderGroup }) {
   useEffect(() => {
     if (active) setOpen(true);
   }, [active, pathname]);
-  return renderGroup({ title: group.title, items: group.items, isOpen: open, onOpenChange: setOpen });
+  return renderGroup({ title: group.title, items: group.items, isOpen: open, onOpenChange: setOpen, active });
 }
 
 const LayoutContent = ({ children }) => {
@@ -145,8 +150,7 @@ const LayoutContent = ({ children }) => {
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
   const performanceGroups = corporateGroups.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canOpenPerformancePage(currentUser, item))
-      .map((item) => ({ ...item, icon: ClipboardList })),
+    items: group.items.filter((item) => canOpenPerformancePage(currentUser, item)),
   })).filter((group) => group.items.length);
   const initializedNavigation = useRef(false);
   const { setOpenMobile, state, toggleSidebar } = useSidebar();
@@ -197,9 +201,9 @@ const LayoutContent = ({ children }) => {
     const active = location.pathname === item.url;
     return (
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={active} tooltip={item.permission ? item.group + ' · ' + item.title : item.title} className="h-9 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">
+        <SidebarMenuButton asChild isActive={active} tooltip={item.permission ? item.group + ' · ' + item.title : item.title} className={navigationRowClassName}>
           <Link aria-current={active ? 'page' : undefined} aria-label={item.permission ? item.group + ', ' + item.title : undefined} style={active && item.permission ? { borderInlineStart: '3px solid hsl(var(--chart-4))' } : undefined} to={item.url} onClick={() => setOpenMobile(false)} className="flex items-center gap-2.5">
-            <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            {item.icon ? <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} /> : null}
             <span className="flex-1 truncate">{item.title}</span>
             {item.notificationHub && unread.total > 0 ? <span className="rounded-sm bg-primary px-1.5 text-xs font-semibold leading-5 text-primary-foreground">{unread.total > 99 ? '99+' : unread.total}</span> : null}
           </Link>
@@ -214,13 +218,13 @@ const LayoutContent = ({ children }) => {
     </SidebarMenu>
   );
 
-  const NavGroup = ({ title, isOpen, onOpenChange, items, excludeAuthorization, children }) => (
+  const NavGroup = ({ title, icon: Icon, isOpen, onOpenChange, items, excludeAuthorization, active = false, children }) => (
     <Collapsible open={isOpen} onOpenChange={onOpenChange} className="group/collapsible">
-      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-label font-semibold text-muted-foreground hover:bg-accent hover:text-foreground">
-        {title}
-        <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" strokeWidth={1.75} />
+      <CollapsibleTrigger data-active={active} className={`flex w-full items-center justify-between ${navigationRowClassName}`}>
+        <span className="flex items-center gap-2.5">{Icon ? <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} /> : null}<span className="truncate">{title}</span></span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-180" strokeWidth={1.75} />
       </CollapsibleTrigger>
-      <CollapsibleContent className="pt-1">
+      <CollapsibleContent className="pt-1 pl-2">
         <NavigationItems items={items} excludeAuthorization={excludeAuthorization} />
         {children}
       </CollapsibleContent>
@@ -234,6 +238,7 @@ const LayoutContent = ({ children }) => {
   const compactDisciplinaryItems = disciplinaryNav.filter((item) => isVisible(item, currentUser));
   const nestedItems = nestUnderHR ? compactDisciplinaryItems : [];
   const isSidebarCollapsed = state === 'collapsed';
+  const compactItems = (items) => items.map((item) => ({ ...item, icon: item.icon || (item.disciplinaryCapability ? Gavel : FileText) }));
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -257,24 +262,24 @@ const LayoutContent = ({ children }) => {
               <>
                 {compactHrItems.length + nestedItems.length > 0 ? (
                   <SidebarGroup className="shrink-0 p-0">
-                    <SidebarGroupContent><NavigationItems items={[...compactHrItems, ...nestedItems]} /></SidebarGroupContent>
+                    <SidebarGroupContent><NavigationItems items={compactItems([...compactHrItems, ...nestedItems])} /></SidebarGroupContent>
                   </SidebarGroup>
                 ) : null}
                 {userIsHR && compactHrItems.length > 0 && compactEmployeeItems.length > 0 ? <SidebarSeparator className="mx-0 my-2 w-full shrink-0" /> : null}
                 <SidebarGroup className="shrink-0 p-0">
-                  <SidebarGroupContent><NavigationItems items={compactEmployeeItems} /></SidebarGroupContent>
+                  <SidebarGroupContent><NavigationItems items={compactItems(compactEmployeeItems)} /></SidebarGroupContent>
                 </SidebarGroup>
-                {userIsHR && performanceGroups.map((group) => <NavigationItems key={group.title} items={group.items} />)}
+                {userIsHR && performanceGroups.map((group) => <NavigationItems key={group.title} items={compactItems(group.items)} />)}
                 {isAdmin && compactAdminItems.length > 0 ? (
                   <>
                     <SidebarSeparator className="mx-0 my-2 w-full shrink-0" />
-                    <SidebarGroup className="shrink-0 p-0"><SidebarGroupContent><NavigationItems items={compactAdminItems} /></SidebarGroupContent></SidebarGroup>
+                    <SidebarGroup className="shrink-0 p-0"><SidebarGroupContent><NavigationItems items={compactItems(compactAdminItems)} /></SidebarGroupContent></SidebarGroup>
                   </>
                 ) : null}
                 {!nestUnderHR && compactDisciplinaryItems.length > 0 ? (
                   <>
                     <SidebarSeparator className="mx-0 my-2 w-full shrink-0" />
-                    <SidebarGroup className="shrink-0 p-0"><SidebarGroupContent><NavigationItems items={compactDisciplinaryItems} /></SidebarGroupContent></SidebarGroup>
+                    <SidebarGroup className="shrink-0 p-0"><SidebarGroupContent><NavigationItems items={compactItems(compactDisciplinaryItems)} /></SidebarGroupContent></SidebarGroup>
                   </>
                 ) : null}
               </>
@@ -282,13 +287,13 @@ const LayoutContent = ({ children }) => {
               <>
                 {userIsHR || nestedItems.length > 0 ? (
               <SidebarGroup className="p-0">
-                <NavGroup title="Human resources" isOpen={isHrNavOpen} onOpenChange={setHrNavOpen} items={userIsHR ? hrNav : []} excludeAuthorization={userIsHRManager}>
+                <NavGroup title="HR Resources" icon={Users2} isOpen={isHrNavOpen} onOpenChange={setHrNavOpen} items={userIsHR ? hrNav : []} excludeAuthorization={userIsHRManager} active={hrNav.some((item) => item.url === location.pathname)}>
                   {userIsHR && performanceGroups.map((group) => (
                     <div className="mt-1" key={group.title}>
-                      <PerformanceMenuGroup group={group} pathname={location.pathname} renderGroup={NavGroup} />
+                      <PerformanceMenuGroup group={group} pathname={location.pathname} renderGroup={(props) => <NavGroup {...props} icon={group.title === 'KPI Management' ? Target : group.title === 'Performance Management' ? TrendingUp : ClipboardCheck} />} />
                     </div>
                   ))}
-                  {nestedItems.length > 0 && <div className="mt-1"><NavGroup title="Disciplinary Action" isOpen={isDisciplinaryNavOpen} onOpenChange={setIsDisciplinaryNavOpen} items={nestedItems} /></div>}
+                  {nestedItems.length > 0 && <div className="mt-1"><NavGroup title="Disciplinary Action" icon={Gavel} isOpen={isDisciplinaryNavOpen} onOpenChange={setIsDisciplinaryNavOpen} items={nestedItems} active={nestedItems.some((item) => item.url === location.pathname)} /></div>}
                 </NavGroup>
               </SidebarGroup>
                 ) : null}
@@ -305,7 +310,7 @@ const LayoutContent = ({ children }) => {
 
                 {!userIsHR && performanceGroups.map((group) => (
                   <SidebarGroup key={group.title} className="p-0">
-                    <PerformanceMenuGroup group={group} pathname={location.pathname} renderGroup={NavGroup} />
+                    <PerformanceMenuGroup group={group} pathname={location.pathname} renderGroup={(props) => <NavGroup {...props} icon={group.title === 'KPI Management' ? Target : group.title === 'Performance Management' ? TrendingUp : ClipboardCheck} />} />
                   </SidebarGroup>
                 ))}
                 {userIsHR ? <SidebarSeparator className="my-3" /> : null}
@@ -327,7 +332,7 @@ const LayoutContent = ({ children }) => {
                   <>
                     <SidebarSeparator className="my-3" />
                     <SidebarGroup className="p-0">
-                      <NavGroup title="Disciplinary Action" isOpen={isDisciplinaryNavOpen} onOpenChange={setIsDisciplinaryNavOpen} items={disciplinaryNav} />
+                    <NavGroup title="Disciplinary Action" icon={Gavel} isOpen={isDisciplinaryNavOpen} onOpenChange={setIsDisciplinaryNavOpen} items={disciplinaryNav} active={disciplinaryNav.some((item) => item.url === location.pathname)} />
                     </SidebarGroup>
                   </>
                 ) : null}

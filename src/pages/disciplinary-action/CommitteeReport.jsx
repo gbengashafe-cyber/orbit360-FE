@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { ConfirmDialog, formatDate, formatDateTime } from '@/components/system';
 import { investigationStages, managementCases, persistCommitteeReport, reviewReport } from './disciplinary-action.mock';
 import { attestation, approvalBranches } from './committee-report';
 import { DISCIPLINARY_ROUTES as routes } from './disciplinary-action.routes';
+import { disciplinaryService } from '@/api/disciplinary.service';
 
 function sourceLink(c, target) {
   const page = routes[target] || routes.investigation;
@@ -311,7 +312,8 @@ function Workspace({ initial, user, role }) {
   );
 }
 
-export default function CommitteeReport({ user, role }) {
+// eslint-disable-next-line no-unused-vars
+function LegacyCommitteeReport({ user, role }) {
   const [params] = useSearchParams();
   const c = managementCases(user, role).find(
     (item) => item.reference === params.get('case') && item.assignedHrOfficerEmail === user.email.toLowerCase(),
@@ -327,3 +329,50 @@ export default function CommitteeReport({ user, role }) {
     return <p>Complete the investigation and DC decisions for an assigned case to open its report.</p>;
   return <Workspace key={c.id} initial={c} user={user} role={role} />;
 }
+
+function liveValue(value) {
+  if (typeof value === 'string') {
+    try { return JSON.parse(value); } catch { return {}; }
+  }
+  return value || {};
+}
+
+function LiveCommitteeReport() {
+  const [params, setParams] = useSearchParams();
+  const [cases, setCases] = useState([]), [workspace, setWorkspace] = useState(null), [summary, setSummary] = useState('');
+  const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
+  const selectedId = params.get('case') || '';
+  useEffect(() => {
+    disciplinaryService.list({}).then((response) => setCases((response?.data || []).filter((item) => ['REPORT_IN_DRAFT', 'RETURNED_FOR_EDIT'].includes(item.status)))).catch((reason) => setError(reason?.message || 'Unable to load report cases.'));
+  }, []);
+  useEffect(() => {
+    if (selectedId) disciplinaryService.workspace(Number(selectedId)).then(setWorkspace).catch((reason) => setError(reason?.message || 'Unable to load the report workspace.'));
+    else setWorkspace(null);
+  }, [selectedId]);
+  const selected = cases.find((item) => String(item.id) === selectedId);
+  const draft = workspace?.versions?.find((item) => item.report_status === 'DRAFT');
+  const submitted = workspace?.versions?.find((item) => item.report_status === 'SUBMITTED');
+  const snapshot = liveValue(draft?.snapshot_json || submitted?.snapshot_json);
+  async function submit() {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await disciplinaryService.submitReport(Number(selectedId), { recordVersion: Number(draft?.record_version || 0), correctionSummary: summary });
+      setMessage('Report submitted to the HR Manager.');
+      setWorkspace(await disciplinaryService.workspace(Number(selectedId)));
+    } catch (reason) { setError(reason?.message || 'Unable to submit the report.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-4">{error && <p role="alert" className="text-status-danger">{error}</p>}
+    <label>Disciplinary case<select className="block w-full rounded-md border bg-card p-2" value={selectedId} onChange={(event) => setParams(event.target.value ? { case: event.target.value } : {})}><option value="">Select case</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.case_reference} · {item.employee_name || item.employee_snapshot?.first_name}</option>)}</select></label>
+    {selected && workspace ? <Card className="space-y-5 p-5"><ReportDocument report={{ reference: selected.case_reference, version: draft?.version || submitted?.version || 1, status: draft?.report_status || submitted?.report_status || 'DRAFT', createdAt: draft?.created_at || new Date().toISOString(), sections: [
+      { title: 'Investigation and findings', populated: Boolean(snapshot.investigationId || snapshot.findings?.length), data: { investigationId: snapshot.investigationId, findings: snapshot.findings } },
+      { title: 'Committee decisions', populated: Boolean(snapshot.decisions?.length), data: snapshot.decisions },
+      { title: 'Evidence and hearing record', populated: Boolean(snapshot.evidence?.length || snapshot.hearings?.length), data: { evidence: snapshot.evidence, hearings: snapshot.hearings } },
+    ] }} />
+      {selected.status === 'RETURNED_FOR_EDIT' && <><p className="font-medium">Returned-report instructions</p><p>{workspace.approvals?.at(-1)?.correction_instructions || 'Review the manager instructions before resubmitting.'}</p><Textarea value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="Summarise the corrections made." /></>}
+      {message && <p role="status">{message}</p>}<Button disabled={busy || !draft || (selected.status === 'RETURNED_FOR_EDIT' && !summary.trim())} onClick={submit}>{busy ? 'Submitting…' : selected.status === 'RETURNED_FOR_EDIT' ? 'Resubmit to HR Manager' : 'Submit to HR Manager'}</Button>
+    </Card> : <p>Select a report draft to review and submit.</p>}
+  </section>;
+}
+
+export default LiveCommitteeReport;

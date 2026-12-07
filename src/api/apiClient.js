@@ -53,13 +53,17 @@ API.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalConfig = error.config;
+    const responsePayload = error?.response?.data;
+    const failure = responsePayload && typeof responsePayload === 'object'
+      ? { ...responsePayload, statusCode: error.response?.status }
+      : error;
     const unauthorized = error.response?.status === 401;
     const attemptedRefreshToken = originalConfig?._retry;
     const isRefreshTokenCall = originalConfig?.url?.includes(apiRoutes.RefreshToken);
 
     if (attemptedRefreshToken || isRefreshTokenCall || !unauthorized) {
       logger.error({ caller: 'API call: ' + originalConfig.url, payload: error });
-      return Promise.reject(error?.response?.data || error || new Error('Oops! Something went wrong'));
+      return Promise.reject(failure || new Error('Oops! Something went wrong'));
     }
 
     if (isRefreshing) {
@@ -89,7 +93,7 @@ API.interceptors.response.use(
       processQueue(error);
       LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN);
       window.location.href = '/login';
-      return Promise.reject(error?.response?.data || error || new Error('Oops! Something went wrong'));
+      return Promise.reject(failure || new Error('Oops! Something went wrong'));
     } finally {
       isRefreshing = false;
     }

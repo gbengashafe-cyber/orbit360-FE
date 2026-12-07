@@ -1,11 +1,11 @@
 import {names} from './configuration';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { FormSection, formatDate } from '@/components/system';
+import { DataPanel, FormSection, formatDate } from '@/components/system';
 import {
   employeeHistory,
   findingOutcomes,
@@ -16,6 +16,7 @@ import {
   saveInvestigation,
 } from './disciplinary-action.mock';
 import { DISCIPLINARY_ROUTES as routes } from './disciplinary-action.routes';
+import { disciplinaryService } from '@/api';
 
 const answers = ['Yes', 'No', 'Pending', 'Not Applicable'];
 const verify = ['Verified', 'Unverified', 'Disputed', 'Inconclusive', 'Not Applicable'];
@@ -244,7 +245,7 @@ export function InvestigationReport({ c, user, role, readOnly = false }) {
       setReport(saved);
       setError('');
       setMessage('Investigation draft saved.');
-      if (ready) navigate(routes.decisions + '?case=' + encodeURIComponent(c.reference));
+      if (ready) navigate(routes.decisions + '?case=' + encodeURIComponent(c.id));
     } catch (e) {
       setError(e.message);
     }
@@ -415,7 +416,7 @@ export function InvestigationReport({ c, user, role, readOnly = false }) {
             {preview ? 'Back to editing' : 'Preview Investigation Report'}
           </Button>
           <Button onClick={() => save(true)}>Continue to DC Decisions</Button>
-          <Button variant="ghost" onClick={() => navigate(routes.manage + '?case=' + encodeURIComponent(c.reference))}>
+          <Button variant="ghost" onClick={() => navigate(routes.manage + '?case=' + encodeURIComponent(c.id))}>
             Cancel
           </Button>
         </div>
@@ -423,7 +424,7 @@ export function InvestigationReport({ c, user, role, readOnly = false }) {
     </Card>
   );
 }
-export default function Investigation({ user, role }) {
+export function LegacyInvestigation({ user, role }) {
   const [params, setParams] = useSearchParams();
   const cases = managementCases(user, role).filter((c) =>
     role === 'hr-officer'
@@ -432,7 +433,7 @@ export default function Investigation({ user, role }) {
   );
   const section = params.get("section");
   useEffect(() => { if (section) document.getElementById("investigation-"+section)?.scrollIntoView(); }, [section]);
-  const selected = cases.find((c) => c.reference === params.get('case'));
+  const selected = cases.find((c) => String(c.id) === params.get('case'));
   return (
     <div className="space-y-4">
       <label>
@@ -457,5 +458,31 @@ export default function Investigation({ user, role }) {
       )}
     </div>
   );
+}
+
+function LiveInvestigationEditor({ caseRecord, workspace, onSaved }) {
+  const previous = workspace.investigations?.[0];
+  const [form, setForm] = useState({ start: previous?.start_date?.slice(0, 10) || '', completion: previous?.completion_date?.slice(0, 10) || '', scope: previous?.scope || '', methodology: previous?.methodology || '', summary: previous?.summary || '', findings: (workspace.findings || []).filter((item) => item.report_id === previous?.id).map((item) => ({ allegationId: item.allegation_id, outcome: item.outcome, finding: item.findings, justification: item.justification })) });
+  const [response, setResponse] = useState({ notified: 'Pending', attended: 'Pending', opportunity: 'Pending', written: '', verbal: '', explanation: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const updateFinding = (index, key, value) => setForm((current) => ({ ...current, findings: current.findings.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) }));
+  async function save() {
+    setBusy(true); setError('');
+    try { await disciplinaryService.saveInvestigation(caseRecord.id, { ...form, response, witnesses: [] }); onSaved(); } catch (reason) { setError(reason?.message || 'Unable to save the investigation.'); } finally { setBusy(false); }
+  }
+  return <Card className="space-y-5 p-5"><div><h2 className="text-section-title">Investigation and findings</h2><p>{caseRecord.case_reference} · {caseRecord.employee_snapshot?.first_name} {caseRecord.employee_snapshot?.last_name}</p></div><div className="grid gap-4 sm:grid-cols-2"><label>Investigation start date<Input type="date" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} /></label><label>Investigation completion date<Input type="date" value={form.completion} onChange={(event) => setForm({ ...form, completion: event.target.value })} /></label><label>Scope<Textarea value={form.scope} onChange={(event) => setForm({ ...form, scope: event.target.value })} /></label><label>Methodology<Textarea value={form.methodology} onChange={(event) => setForm({ ...form, methodology: event.target.value })} /></label><label className="sm:col-span-2">Summary<Textarea value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} /></label></div><section className="space-y-3"><h3 className="text-card-title">Employee response</h3><div className="grid gap-4 sm:grid-cols-3">{[['notified', 'Employee notified'], ['attended', 'Employee attended hearing'], ['opportunity', 'Opportunity to respond']].map(([key, label]) => <label key={key}>{label}<select className="block w-full rounded-md border p-2" value={response[key]} onChange={(event) => setResponse({ ...response, [key]: event.target.value })}><option>Yes</option><option>No</option><option>Pending</option><option>Not Applicable</option></select></label>)}</div><Textarea placeholder="Written response, defence or explanation" value={response.written} onChange={(event) => setResponse({ ...response, written: event.target.value })} /></section><section className="space-y-3"><h3 className="text-card-title">Allegation findings</h3>{(workspace.allegations || []).map((allegation, index) => <div key={allegation.id} className="space-y-2 rounded-md border p-4"><p className="font-medium">{allegation.description || allegation.allegation_description || `Allegation ${index + 1}`}</p><select className="block w-full rounded-md border p-2" value={form.findings[index]?.outcome || 'INCONCLUSIVE'} onChange={(event) => updateFinding(index, 'outcome', event.target.value)}><option>SUBSTANTIATED</option><option>PARTIALLY_SUBSTANTIATED</option><option>NOT_SUBSTANTIATED</option><option>INCONCLUSIVE</option></select><Textarea placeholder="Finding" value={form.findings[index]?.finding || ''} onChange={(event) => updateFinding(index, 'finding', event.target.value)} /><Textarea placeholder="Justification" value={form.findings[index]?.justification || ''} onChange={(event) => updateFinding(index, 'justification', event.target.value)} /></div>)}</section>{error && <p role="alert" className="text-status-danger">{error}</p>}<div className="flex flex-wrap gap-2"><Button disabled={busy || !form.findings.length} onClick={save}>{busy ? 'Saving…' : 'Save investigation report'}</Button><Button variant="outline" disabled={busy} onClick={save}>Save and continue to decisions</Button></div></Card>;
+}
+
+export default function Investigation({ user }) {
+  const [cases, setCases] = useState(null), [selected, setSelected] = useState(''), [workspace, setWorkspace] = useState(null), [error, setError] = useState('');
+  const load = useCallback(async () => { try { const result = await disciplinaryService.list({ page: 1, rows: 100 }); setCases((result?.data || []).filter((item) => item.assigned_hr_officer_user_id === user.id)); } catch (reason) { setError(reason?.message || 'Unable to load investigations.'); } }, [user.id]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { const requested = new URLSearchParams(window.location.search).get('case'); if (requested && cases?.some((item) => String(item.id) === requested)) setSelected(requested); }, [cases]);
+  useEffect(() => { if (!selected) { setWorkspace(null); return; } disciplinaryService.workspace(Number(selected)).then(setWorkspace).catch((reason) => setError(reason?.message || 'Unable to load the investigation workspace.')); }, [selected]);
+  if (error && !cases) return <p role="alert">{error}</p>;
+  if (!cases) return <p role="status">Loading investigations…</p>;
+  const current = cases.find((item) => String(item.id) === selected);
+  return <section className="space-y-4">{error && <p role="alert">{error}</p>}<label>Disciplinary case<select className="block w-full rounded-md border bg-card p-2" value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">Select a case</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.case_reference} · {item.employee_snapshot?.first_name} {item.employee_snapshot?.last_name}</option>)}</select></label>{current && workspace ? <LiveInvestigationEditor caseRecord={current} workspace={workspace} onSaved={async () => { await load(); setWorkspace(await disciplinaryService.workspace(current.id)); }} /> : <DataPanel title="Investigation queue" count={cases.length} isEmpty={!cases.length} empty={{ title: 'No assigned cases', description: 'Assigned cases available for investigation appear here.' }} />}</section>;
 }
 import { DecisionsTable } from './CommitteeDecisions';

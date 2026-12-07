@@ -1,5 +1,5 @@
 import {names,fieldsFor} from './configuration';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,6 +21,7 @@ import {
   removeDecision,
 } from './decision-config';
 import { DISCIPLINARY_ROUTES as routes } from './disciplinary-action.routes';
+import { disciplinaryService } from '@/api/disciplinary.service';
 
 export function DecisionsTable({ rows = [], edit, remove }) {
   if (!rows.length) return <p>No committee decisions recorded.</p>;
@@ -300,7 +301,8 @@ function Editor({ c, user, role }) {
     </Card>
   );
 }
-export default function CommitteeDecisions({ user, role }) {
+// eslint-disable-next-line no-unused-vars
+function LegacyCommitteeDecisions({ user, role }) {
   const [params, setParams] = useSearchParams();
   const cases = managementCases(user, role).filter(
     (c) =>
@@ -339,3 +341,85 @@ export default function CommitteeDecisions({ user, role }) {
     </section>
   );
 }
+
+function parseConfigValue(value) {
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value || {};
+}
+
+function LiveCommitteeDecisions() {
+  const [params, setParams] = useSearchParams();
+  const [cases, setCases] = useState([]), [workspace, setWorkspace] = useState(null), [options, setOptions] = useState([]);
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const selectedId = params.get('case') || '';
+  const selected = cases.find((item) => String(item.id) === selectedId);
+  useEffect(() => {
+    Promise.all([disciplinaryService.list({}), disciplinaryService.configurationOptions()])
+      .then(([caseResponse, optionResponse]) => {
+        setCases((caseResponse?.data || []).filter((item) => ['DC_HEARING_COMPLETED', 'REPORT_IN_DRAFT', 'RETURNED_FOR_EDIT'].includes(item.status)));
+        setOptions((optionResponse || []).filter((item) => item.config_group === 'DC Decisions').map((item) => ({ code: item.config_key, ...parseConfigValue(item.config_value_json) })));
+      })
+      .catch((reason) => setError(reason?.message || 'Unable to load committee decision options.'));
+  }, []);
+  useEffect(() => {
+    setWorkspace(null);
+    if (selectedId) disciplinaryService.workspace(Number(selectedId)).then(setWorkspace).catch((reason) => setError(reason?.message || 'Unable to load the decision workspace.'));
+  }, [selectedId]);
+  const draft = workspace?.versions?.find((item) => item.report_status === 'DRAFT');
+  const latestInvestigation = workspace?.investigations?.[0];
+  const findings = (workspace?.findings || []).filter((item) => item.report_id === latestInvestigation?.id);
+  const [decisions, setDecisions] = useState([]);
+  useEffect(() => {
+    const stored = parseConfigValue(draft?.snapshot_json)?.decisions || [];
+    setDecisions((workspace?.allegations || []).map((allegation) => stored.find((item) => item.allegationId === allegation.id) || {
+      allegationId: allegation.id, code: '', description: '', customDescription: '', additionalInformation: '', fields: {},
+    }));
+  }, [workspace, draft?.id, draft?.snapshot_json]);
+  function update(index, patch) {
+    setDecisions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+    setMessage('');
+  }
+  async function save(andContinue = false) {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const result = await disciplinaryService.saveDecisions(Number(selectedId), {
+        recordVersion: Number(draft?.record_version || 0),
+        decisions: decisions.map(({ allegationId, code, description, customDescription, additionalInformation, fields }) => ({
+          allegationId, code, description: description || undefined, customDescription: customDescription || undefined,
+          additionalInformation: additionalInformation || undefined, fields: fields || {},
+        })),
+      });
+      setMessage('Committee decisions saved.');
+      const refreshed = await disciplinaryService.workspace(Number(selectedId));
+      setWorkspace(refreshed);
+      if (andContinue) setParams({ case: selectedId });
+      return result;
+    } catch (reason) { setError(reason?.message || 'Unable to save committee decisions.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-4">
+    {error && <p role="alert" className="text-status-danger">{error}</p>}
+    <label>Disciplinary case<select className="block w-full rounded-md border bg-card p-2" value={selectedId} onChange={(event) => setParams(event.target.value ? { case: event.target.value } : {})}>
+      <option value="">Select case</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.case_reference} · {item.employee_name || item.employee_snapshot?.first_name}</option>)}
+    </select></label>
+    {selected && workspace && <Card className="space-y-5 p-5"><FormSection title="Case and investigation summary"><p>{selected.case_reference}</p><p>{findings.length} allegation finding(s) recorded.</p></FormSection>
+      {!options.length ? <p role="alert">No active committee decision configuration is available for this company.</p> : decisions.map((decision, index) => {
+        const finding = findings.find((item) => item.allegation_id === decision.allegationId), rule = options.find((item) => item.code === decision.code);
+        return <div className="space-y-3 rounded-md border p-4" key={decision.allegationId}><p className="font-medium">{workspace.allegations?.find((item) => item.id === decision.allegationId)?.description || `Allegation ${index + 1}`}</p><p className="text-sm text-muted-foreground">Finding: {finding?.outcome || 'Not recorded'}</p>
+          <label>Committee decision<select className="block w-full rounded-md border p-2" value={decision.code} onChange={(event) => update(index, { code: event.target.value, description: '' })}><option value="">Select decision</option>{options.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
+          <label>Description<select className="block w-full rounded-md border p-2" value={decision.description} onChange={(event) => update(index, { description: event.target.value })} disabled={!rule}><option value="">Select description</option>{(rule?.descriptions || []).map((item) => <option key={item}>{item}</option>)}</select></label>
+        </div>;
+      })}
+      {message && <p role="status">{message}</p>}<div className="flex flex-wrap gap-2"><Button disabled={busy || !options.length || decisions.some((item) => !item.code || !item.description)} onClick={() => save(false)}>{busy ? 'Saving…' : 'Save decisions'}</Button><Button variant="outline" disabled={busy || !options.length || decisions.some((item) => !item.code || !item.description)} onClick={() => save(true)}>Save and continue to report</Button></div>
+    </Card>}
+    {!selected && <p>Select a completed hearing case to record committee decisions.</p>}
+  </section>;
+}
+
+export default LiveCommitteeDecisions;
