@@ -92,7 +92,12 @@ const NAV = {
   exit: { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
 
   // HR resources
-  hrDashboard: { title: 'HR Dashboard', url: createPageUrl('hr-dashboard'), icon: LayoutDashboard },
+  hrDashboard: {
+    title: 'HR Dashboard',
+    url: createPageUrl('hr-dashboard'),
+    icon: LayoutDashboard,
+    permissions: ['VIEW_HR_ANALYTICS'],
+  },
   employees: { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
   recruitment: { title: 'Recruitment', url: createPageUrl('Recruitment'), icon: UserCheck },
   recruitmentApprovals: { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
@@ -178,12 +183,6 @@ const hasAuthorizationRole = (user) =>
   user?.role?.toUpperCase() === 'ADMIN' ||
   hasAnyPermission(user, STAFF_MOVEMENT_HR_PERMISSIONS);
 
-// Matches "HR Manager", "Human Resource Manager" and "Human Resources Manager" (e.g. "Chief Human Resource Manager").
-const isHRManager = (user) => {
-  const roleTitle = user?.employeeData?.jobRole?.title ?? user?.employeeData?.jobRole?.name ?? '';
-  return /HUMAN RESOURCES? MANAGER|HR MANAGER/i.test(roleTitle);
-};
-
 const isVisible = (item, user) => {
   if (item.enabled === false) return false;
   if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
@@ -221,8 +220,7 @@ const LayoutContent = ({ children }) => {
   const hasMovementHrAuthority = hasAnyPermission(currentUser, STAFF_MOVEMENT_HR_PERMISSIONS);
   const limitedMovementHr = !currentUser?.isHR && hasMovementHrAuthority;
   const userIsHR = Boolean(currentUser?.isHR) || hasMovementHrAuthority;
-  const userIsHRManager = userIsHR && isHRManager(currentUser);
-  const showAuthorizationGroup = userIsHRManager;
+  const showAuthorizationGroup = userIsHR;
 
   const hrSections = userIsHR
     ? visibleSections(HR_SECTIONS, currentUser)
@@ -392,7 +390,7 @@ const LayoutContent = ({ children }) => {
               ))
             ) : userIsHR ? (
               <>
-                {/* HR Managers: Authorization comes first, above HR resources. */}
+                {/* HR roles: Authorization comes first, above HR resources. */}
                 {authorizationSections.length > 0 ? (
                   <>
                     <SidebarGroup className="p-0">

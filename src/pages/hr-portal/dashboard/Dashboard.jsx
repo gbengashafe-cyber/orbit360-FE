@@ -1,18 +1,18 @@
 import { dashboardService } from '@/api/dashboard-service';
-import { departmentService } from '@/api/department.service';
+import { DateRangePicker, EmptyState, PageHeader, StatCard, formatDate } from '@/components/system';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PageHeader, StatCard, formatDate } from '@/components/system';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useGlobalContext } from '@/state/context';
 import { logger } from '@/utils';
-import { startOfMonth, subMonths } from 'date-fns';
-import { Calendar as CalendarIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
   Cell,
-  Legend,
   Line,
   LineChart,
   Pie,
@@ -23,279 +23,348 @@ import {
   YAxis,
 } from 'recharts';
 
-// Material Design Chart Colors
-const CHART_COLORS = {
-  gender: ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))'],
-  attrition: 'hsl(var(--status-danger))',
+const CHART_COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))'];
+
+const lagosToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(),
+  );
+
+const startOfSixMonthWindow = (today) => {
+  const [year, month] = today.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10);
 };
 
-const MaterialTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="rounded-lg border bg-popover p-3 text-popover-foreground shadow-overlay">
-        <p className="mb-2 font-medium text-foreground">{label}</p>
-        {payload.map((entry, index) => (
-          <p key={index} style={{ color: entry.color }} className="text-sm">
-            {`${entry.name}: ${entry.dataKey.includes('Rate') ? `${entry.value.toFixed(2)}%` : entry.value.toLocaleString()}`}
-          </p>
-        ))}
+const initialFilters = () => {
+  const today = lagosToday();
+  return { companyId: 'all', departmentId: 'all', dateRange: { from: startOfSixMonthWindow(today), to: today } };
+};
+
+const canViewAnalytics = (user) =>
+  (user?.permissions ?? []).some((permission) => permission?.toString().toUpperCase() === 'VIEW_HR_ANALYTICS');
+
+const isForbidden = (error) =>
+  [error?.status, error?.statusCode, error?.code, error?.response?.status].map(Number).includes(403) ||
+  /organizational assignment|outside your HR organizational assignment|not authorized/i.test(error?.message ?? '');
+
+const monthLabel = (month) =>
+  new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit', timeZone: 'Africa/Lagos' }).format(
+    new Date(`${month}-01T00:00:00Z`),
+  );
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-overlay">
+      {label ? <p className="mb-1 font-medium text-foreground">{label}</p> : null}
+      {payload.map((entry) => (
+        <p key={entry.dataKey ?? entry.name} className="tabular-nums">
+          {entry.name}: {Number(entry.value).toLocaleString()}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function ChartCard({ title, children }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+function DistributionList({ items, emptyText }) {
+  const max = Math.max(...items.map((item) => Number(item.value)), 1);
+  if (!items.length) return <EmptyState title="No workforce data" description={emptyText} />;
+  return (
+    <ul className="space-y-3" aria-label="Distribution values">
+      {items.map((item) => (
+        <li key={item.id ?? item.name} className="space-y-1.5">
+          <div className="flex items-center justify-between gap-4 text-sm">
+            <span className="truncate text-foreground">{item.name}</span>
+            <span className="shrink-0 tabular-nums font-medium">{Number(item.value).toLocaleString()}</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${(Number(item.value) / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-label="Loading HR analytics">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-28" />)}
       </div>
-    );
-  }
-  return null;
-};
-
-const ChartCard = ({ title, subtitle, children, actions }) => (
-  <section className="rounded-lg border bg-card">
-    <div className="p-4 pb-2 sm:p-6 sm:pb-2">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="text-card-title text-foreground">{title}</h2>
-          {subtitle && <p className="mt-1 text-body text-muted-foreground">{subtitle}</p>}
-        </div>
-        {actions && <div className="flex gap-2">{actions}</div>}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Skeleton className="h-80" />
+        <Skeleton className="h-80" />
       </div>
     </div>
-    <div className="px-4 pb-4 sm:px-6 sm:pb-6">{children}</div>
-  </section>
-);
+  );
+}
 
 export function HRDashboard() {
-  const [loading, setLoading] = useState(true);
+  const { currentUser, isLoadingUser } = useGlobalContext();
+  const [filters, setFilters] = useState(initialFilters);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [accessDenied, setAccessDenied] = useState(false);
 
-  const [filters, setFilters] = useState({
-    department: 'all',
-    dateRange: {
-      from: startOfMonth(subMonths(new Date(), 1)),
-      to: new Date(),
-    },
-  });
-  const [departments, setDepartments] = useState([]);
-  const [metrics, setMetrics] = useState({
-    genderDistribution: [
-      {
-        gender: 'M',
-        count: 0,
-      },
-      {
-        gender: 'F',
-        count: 0,
-      },
-    ],
-  });
+  const permitted = canViewAnalytics(currentUser);
+  const requestFilters = useMemo(
+    () => ({
+      from: filters.dateRange.from,
+      to: filters.dateRange.to,
+      ...(filters.companyId !== 'all' ? { companyId: Number(filters.companyId) } : {}),
+      ...(filters.departmentId !== 'all' ? { departmentId: Number(filters.departmentId) } : {}),
+    }),
+    [filters],
+  );
+
+  const loadData = useCallback(async () => {
+    if (isLoadingUser || !permitted) return;
+    setLoading(true);
+    setError(null);
+    setAccessDenied(false);
+    try {
+      const response = await dashboardService.getHRDashboard(requestFilters);
+      setData(response.data);
+    } catch (loadError) {
+      logger.error({ caller: 'Loading HR analytics dashboard', payload: loadError });
+      if (isForbidden(loadError)) setAccessDenied(true);
+      else setError(loadError?.message ?? 'The dashboard could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isLoadingUser, permitted, requestFilters]);
 
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const departmentsData = await departmentService.getDepartments({ rows: 1000 });
+    setData(null);
+    if (!isLoadingUser && permitted) loadData();
+  }, [currentUser?.id, loadData, isLoadingUser, permitted]);
 
-        const analytics = await dashboardService.getHRDashboard({
-          department: filters.department,
-          startDate: filters.dateRange.from,
-          endDate: filters.dateRange.to,
-        });
+  const resetFilters = () => setFilters(initialFilters());
+  const groupWide = Boolean(data?.access?.groupWide);
+  const officerCompanyId = data?.effectiveFilters?.companyId ? String(data.effectiveFilters.companyId) : 'all';
+  const selectedCompany = !groupWide || filters.companyId !== 'all';
 
-        setDepartments(departmentsData.data);
-        setMetrics((prev) => ({ ...prev, ...analytics.data }));
-      } catch (error) {
-        logger.error({ caller: 'Error loading HR dashboard data:', payload: error });
-      } finally {
-        setLoading(false);
-      }
-    };
+  if (!isLoadingUser && !permitted) {
+    return (
+      <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+        <PageHeader title="Access denied" description="Your account is not authorized to view corporate HR analytics." />
+      </main>
+    );
+  }
 
-    loadData();
-  }, [filters]);
-
-  if (loading) {
-    return <div className="flex min-h-[50vh] items-center justify-center"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" /><p className="text-body font-medium text-foreground">Loading analytics dashboard…</p></div></div>;
+  if (accessDenied) {
+    return (
+      <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          title="Organizational access required"
+          description="Your account has analytics permission but no active HR organizational assignment for this request."
+        />
+      </main>
+    );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
-        <PageHeader title="Analytics dashboard" description="Workforce and request insights for the selected period" actions={<div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2">
-            <div>
-              <Select value={filters.department} onValueChange={(val) => setFilters((f) => ({ ...f, department: val }))}>
-                <SelectTrigger className="w-48">
-                  <SelectValue placeholder="Department" />
-                </SelectTrigger>
+        <PageHeader title="HR analytics" description="Monitor current workforce composition and the HR work requiring attention." />
+
+        <section className="rounded-lg border bg-card p-4" aria-label="Dashboard filters">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(16rem,1.5fr)_auto] lg:items-end">
+            <div className="space-y-1.5">
+              <label htmlFor="analytics-sbu" className="text-label text-foreground">SBU</label>
+              <Select
+                value={groupWide ? filters.companyId : officerCompanyId}
+                onValueChange={(companyId) => setFilters((current) => ({ ...current, companyId, departmentId: 'all' }))}
+                disabled={!groupWide || (loading && !data)}
+              >
+                <SelectTrigger id="analytics-sbu"><SelectValue placeholder="All authorized SBUs" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Departments</SelectItem>
-                  {departments.length
-                    ? departments.map((department) => (
-                        <SelectItem key={department.id} value={department.name} className="capitalize">
-                          {department.name}
-                        </SelectItem>
-                      ))
-                    : null}
+                  {groupWide ? <SelectItem value="all">All authorized SBUs</SelectItem> : null}
+                  {(data?.filterOptions?.companies ?? []).map((company) => (
+                    <SelectItem key={company.id} value={String(company.id)}>{company.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="secondary" className="w-72 justify-start text-left font-normal">
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {filters.dateRange?.from ? (
-                    filters.dateRange.to ? `${formatDate(filters.dateRange.from)} – ${formatDate(filters.dateRange.to)}` : formatDate(filters.dateRange.from)
-                  ) : (
-                    <span>Pick a date range</span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end">
-                <Calendar
-                  mode="range"
-                  defaultMonth={filters.dateRange?.from}
-                  selected={filters.dateRange}
-                  onSelect={(range) => setFilters((f) => ({ ...f, dateRange: range || f.dateRange }))}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>} />
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Active headcount" value={metrics?.overview?.totalHeadcount || 0} />
-          <StatCard label="Leave requests" value={metrics?.overview?.pendingLeaveRequests || 0} tone="pending" />
-          <StatCard label="Attrition rate" value={`${metrics?.overview?.attritionRate || '0%'}`} tone="danger" />
-          <StatCard label="Pending loan requests" value={`${metrics?.overview?.pendingLoanRequests || '0'}`} tone="pending" />
-        </div>
-
-        <div className="grid grid-cols-1 gap-6">
-          {/* Gender Distribution */}
-          <ChartCard title="Gender Distribution" subtitle="Workforce demographics overview">
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={metrics.genderDistribution}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={2}
-                    labelLine={false}
-                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-                      const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                      const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
-                      const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
-                      return (
-                        <text
-                          x={x}
-                          y={y}
-                          fill="white"
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          fontSize={14}
-                          fontWeight="600"
-                        >
-                          {`${(percent * 100).toFixed(0)}%`}
-                        </text>
-                      );
-                    }}
-                  >
-                    {metrics.genderDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={CHART_COLORS.gender[index % CHART_COLORS.gender.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<MaterialTooltip />} />
-                  <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="space-y-1.5">
+              <label htmlFor="analytics-department" className="text-label text-foreground">Department</label>
+              <Select
+                value={filters.departmentId}
+                onValueChange={(departmentId) => setFilters((current) => ({ ...current, departmentId }))}
+                disabled={!selectedCompany || (loading && !data)}
+              >
+                <SelectTrigger id="analytics-department"><SelectValue placeholder="All departments" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All departments</SelectItem>
+                  {(data?.filterOptions?.departments ?? []).map((department) => (
+                    <SelectItem key={department.id} value={String(department.id)}>{department.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </ChartCard>
-
-          {/* Leave Requests */}
-          {/* <ChartCard title="Leave Requests" subtitle="By department for selected period">
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.leaveByDepartment} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E0E0E0" />
-                  <XAxis
-                    dataKey="name"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    angle={-45}
-                    textAnchor="end"
-                    height={80}
-                  />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip content={<MaterialTooltip />} />
-                  <Bar dataKey="requests" fill={MATERIAL_COLORS.secondary} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="space-y-1.5">
+              <label htmlFor="analytics-period" className="text-label text-foreground">Reporting period</label>
+              <DateRangePicker
+                id="analytics-period"
+                value={filters.dateRange}
+                onChange={(dateRange) => setFilters((current) => ({ ...current, dateRange }))}
+                maxDate={lagosToday()}
+                clearable={false}
+              />
             </div>
-          </ChartCard> */}
-
-          {/* Budget Progress */}
-          {/* <ChartCard title="Budget Utilization" subtitle={`${format(filters.dateRange.from, 'MMM yyyy')} performance`}>
-            <div className="space-y-6">
-              <div className="text-center">
-                <div className="text-4xl font-bold text-gray-900 mb-2">{analytics.budgetVsActual.progress.toFixed(1)}%</div>
-                <p className="text-gray-600">of budget utilized</p>
-              </div>
-
-              <div className="space-y-4">
-                <Progress
-                  value={analytics.budgetVsActual.progress}
-                  className="h-3 bg-gray-100"
-                  style={{
-                    background: 'linear-gradient(90deg, #4CAF50 0%, #8BC34A 100%)',
-                  }}
-                />
-
-                <div className="flex justify-between text-sm text-gray-600">
-                  <div>
-                    <p className="font-medium">Spent</p>
-                    <p className="text-lg font-bold text-gray-900">₦{analytics.budgetVsActual.actual.toLocaleString()}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium">Budget</p>
-                    <p className="text-lg font-bold text-gray-900">₦{analytics.budgetVsActual.allocated.toLocaleString()}</p>
-                  </div>
-                </div>
-
-                <div className={`p-3 rounded-lg ${analytics.budgetVsActual.progress > 90 ? 'bg-red-50' : 'bg-green-50'}`}>
-                  <p
-                    className={`text-sm font-medium ${
-                      analytics.budgetVsActual.progress > 90 ? 'text-red-700' : 'text-green-700'
-                    }`}
-                  >
-                    {analytics.budgetVsActual.progress > 90 ? '⚠️ Approaching budget limit' : '✅ Budget on track'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </ChartCard> */}
-        </div>
-
-        {/* Attrition Rate Chart */}
-        <ChartCard title="Employee Attrition Trend" subtitle="Monthly turnover rate over the last 6 months">
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={metrics.attritionTrend} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip content={<MaterialTooltip />} />
-                <Legend iconType="circle" />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  stroke={CHART_COLORS.attrition}
-                  strokeWidth={3}
-                  dot={{ r: 6, fill: CHART_COLORS.attrition }}
-                  activeDot={{ r: 8, fill: CHART_COLORS.attrition }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <Button type="button" variant="secondary" onClick={resetFilters}>Reset filters</Button>
           </div>
-        </ChartCard>
+          <p className="mt-3 text-caption text-muted-foreground">
+            Workforce cards are current snapshots. The reporting period applies only to supported hiring metrics.
+          </p>
+        </section>
+
+        {error ? (
+          <Card>
+            <EmptyState
+              title="HR analytics could not be loaded"
+              description={`${error} Check your connection and try again.`}
+              action={<Button onClick={loadData}>Retry</Button>}
+            />
+          </Card>
+        ) : null}
+
+        {loading && !data ? <DashboardSkeleton /> : null}
+
+        {data ? (
+          <>
+            <section className="space-y-3" aria-labelledby="workforce-summary-title">
+              <div>
+                <h2 id="workforce-summary-title" className="text-section-title text-foreground">Workforce summary</h2>
+                <p className="text-body text-muted-foreground">As of {formatDate(data.effectiveFilters.asOf)} in the selected organizational scope.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard className="min-h-24" label="Total workforce" value={data.snapshot.totalWorkforce} />
+                <StatCard className="min-h-24" label="Active employees" value={data.snapshot.activeEmployees} />
+                <StatCard className="min-h-24" label="Suspended employees" value={data.snapshot.suspendedEmployees} tone={data.snapshot.suspendedEmployees ? 'pending' : 'neutral'} />
+                <StatCard className="min-h-24" label="On leave today" value={data.snapshot.employeesOnLeaveToday} />
+                <StatCard
+                  className="min-h-24"
+                  label="New hires"
+                  value={data.period.newHires.state === 'available' ? data.period.newHires.value : '—'}
+                />
+              </div>
+            </section>
+
+            {data.hiringTrend.state === 'available' ? (
+              <ChartCard title="Hiring trend">
+                <div className="h-72" role="img" aria-label="Monthly group new hire counts">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.hiringTrend.data} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="month" tickFormatter={monthLabel} fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis allowDecimals={false} fontSize={12} tickLine={false} axisLine={false} />
+                      <Tooltip content={<ChartTooltip />} labelFormatter={monthLabel} />
+                      <Line type="monotone" dataKey="value" name="New hires" stroke="hsl(var(--chart-1))" strokeWidth={2} activeDot={{ r: 5 }} isAnimationActive={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            ) : (
+              <Card>
+                <EmptyState title="Hiring trend unavailable" description={data.hiringTrend.reason} />
+              </Card>
+            )}
+
+            <section className="space-y-3" aria-labelledby="distribution-title">
+              <div>
+                <h2 id="distribution-title" className="text-section-title text-foreground">Workforce distribution</h2>
+                <p className="text-body text-muted-foreground">Current employed workforce, including employment suspension.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <ChartCard title="Gender">
+                  {data.distributions.gender.length ? (
+                    <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="h-64" role="img" aria-label="Gender distribution chart">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie data={data.distributions.gender} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={2} isAnimationActive={false}>
+                              {data.distributions.gender.map((entry, index) => <Cell key={entry.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+                            </Pie>
+                            <Tooltip content={<ChartTooltip />} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <ul className="space-y-2 text-sm">
+                        {data.distributions.gender.map((entry, index) => (
+                          <li key={entry.name} className="flex items-center justify-between gap-6">
+                            <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} aria-hidden="true" />{entry.name}</span>
+                            <span className="tabular-nums font-medium">{entry.value}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : <EmptyState title="No gender data" description="No current employees match the selected scope." />}
+                </ChartCard>
+                {data.access.groupWide ? (
+                  <ChartCard title="By SBU">
+                    <DistributionList items={data.distributions.companies} emptyText="No current employees match the selected SBU scope." />
+                  </ChartCard>
+                ) : null}
+                <ChartCard title="By department">
+                  <DistributionList items={data.distributions.departments} emptyText="No current employees match the selected department scope." />
+                </ChartCard>
+                <ChartCard title="Employee tenure">
+                  {data.distributions.tenure.length ? (
+                    <div className="h-64" role="img" aria-label="Employee tenure bar chart">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={data.distributions.tenure} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
+                          <YAxis allowDecimals={false} fontSize={12} tickLine={false} axisLine={false} />
+                          <Tooltip content={<ChartTooltip />} />
+                          <Bar dataKey="value" name="Employees" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : <EmptyState title="No tenure data" description="No tenure data is available for the selected scope." />}
+                </ChartCard>
+              </div>
+            </section>
+
+            <section className="space-y-3" aria-labelledby="operations-title">
+              <div>
+                <h2 id="operations-title" className="text-section-title text-foreground">Operational backlogs</h2>
+                <p className="text-body text-muted-foreground">Requests currently eligible for your review or authorization.</p>
+              </div>
+              {data.operations.length ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {data.operations.map((item) => (
+                    <Link key={item.key} to={item.href} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                      <Card className="h-full transition-colors hover:bg-accent/50">
+                        <CardContent className="flex h-full items-center justify-between gap-4 p-4">
+                          <p className="text-label font-medium text-foreground">{item.label}</p>
+                          <span className="text-2xl font-semibold tabular-nums text-status-pending">{item.count}</span>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <Card><EmptyState title="No operational queues" description="Your current capabilities do not include an HR review or authorization queue." /></Card>
+              )}
+            </section>
+          </>
+        ) : null}
       </div>
-    </div>
+    </main>
   );
 }
