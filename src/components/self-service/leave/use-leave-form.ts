@@ -1,13 +1,13 @@
 import { leaveService } from '@/api';
 import { logger } from '@/utils';
 import { calculateBusinessDays } from '@/utils/leaveCalculator';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { buildLeaveFormData, getInitialFormData, validateLeaveForm } from './leave-utils';
 import { invalidateLeaveData } from './use-leave-data';
 
-export function useLeaveForm({ employee, annualRemaining, onSubmitted }) {
+export function useLeaveForm({ employee, onSubmitted }) {
   const queryClient = useQueryClient();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -15,6 +15,12 @@ export function useLeaveForm({ employee, annualRemaining, onSubmitted }) {
   const [supportingFiles, setSupportingFiles] = useState([]);
   const [handoverFiles, setHandoverFiles] = useState([]);
   const [formError, setFormError] = useState('');
+  const year = formData.start_date ? Number(formData.start_date.slice(0, 4)) : null;
+  const balanceQuery = useQuery({
+    queryKey: ['leaveBalance', employee.id, year],
+    queryFn: () => leaveService.getLeaveBalance(employee.id),
+    enabled: Boolean(employee.id && year && formData.leave_type && formData.leave_type !== 'unpaid'),
+  });
 
   // Computed once per render and shared by the Total Days field and the submit check
   const daysRequested = useMemo(
@@ -63,7 +69,8 @@ export function useLeaveForm({ employee, annualRemaining, onSubmitted }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const error = validateLeaveForm({ formData, daysRequested, annualRemaining });
+    const balances = balanceQuery.data?.data ?? [];
+    const error = validateLeaveForm({ formData, daysRequested, balances, balanceLoading: balanceQuery.isLoading, balanceError: balanceQuery.isError });
     if (error) {
       setFormError(error);
       return;

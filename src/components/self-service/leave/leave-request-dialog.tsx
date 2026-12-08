@@ -132,6 +132,7 @@ export function LeaveRequestDialog({ form, employee, supervisorName, people, bal
                 id="start_date"
                 type="date"
                 required
+                max={`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date())}-12-31`}
                 value={formData.start_date}
                 onChange={(e) => updateField('start_date', e.target.value)}
               />

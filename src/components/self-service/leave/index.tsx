@@ -19,7 +19,6 @@ export default function LeaveManagement({ employee: rawEmployee, onUpdate, preLo
 
   const form = useLeaveForm({
     employee,
-    annualRemaining: data.annualRemaining,
     onSubmitted: onUpdate,
   });
 

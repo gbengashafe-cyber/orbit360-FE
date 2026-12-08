@@ -1,8 +1,6 @@
 import { departmentService, leaveService } from '@/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { BALANCE_TRACKED_TYPES } from './constants';
 import { normalizeEmployee, normalizeLeave } from './leave-utils';
 
 // Stable reference so memoized consumers don't re-run while data is loading
@@ -54,18 +52,12 @@ export function useLeaveData({ employeeId, departmentId, preLoadedLeaves }) {
 
   const balances = balancesQuery.data ?? EMPTY;
 
-  const annualRemaining = useMemo(
-    () => balances.find((b) => BALANCE_TRACKED_TYPES.includes(b.leaveType))?.remainingDays ?? null,
-    [balances],
-  );
-
   return {
     leaves: leavesQuery.data ?? EMPTY,
     isLoadingLeaves: leavesQuery.isLoading,
     isLeavesError: leavesQuery.isError,
 
     balances,
-    annualRemaining,
     isLoadingBalances: balancesQuery.isLoading,
     isBalancesError: balancesQuery.isError,
 

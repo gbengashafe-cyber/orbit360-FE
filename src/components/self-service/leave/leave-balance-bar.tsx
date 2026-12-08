@@ -1,6 +1,14 @@
 import PropTypes from 'prop-types';
 
 export function LeaveBalanceBar({ balance }) {
+  if (balance.leaveType === 'unpaid') {
+    return (
+      <div className="flex items-center justify-between">
+        <p className="text-body font-medium text-foreground">Unpaid</p>
+        <span className="text-body text-muted-foreground">No balance limit</span>
+      </div>
+    );
+  }
   const used = balance.usedDays ?? 0;
   const total = balance.totalDays ?? 0;
   const percentage = total > 0 ? Math.min((used / total) * 100, 100) : 0;

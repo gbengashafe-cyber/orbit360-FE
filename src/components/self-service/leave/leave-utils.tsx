@@ -1,5 +1,4 @@
 import { formatLeaveType } from '@/utils/leaveCalculator';
-import { BALANCE_TRACKED_TYPES } from './constants';
 
 const asText = (value) => (value && typeof value === 'object' ? (value.title ?? value.name ?? '') : (value ?? ''));
 
@@ -46,16 +45,23 @@ export const getInitialFormData = (employee) => ({
 });
 
 /** Returns an error message, or an empty string when the form is valid. */
-export const validateLeaveForm = ({ formData, daysRequested, annualRemaining }) => {
-  const { leave_type, start_date, end_date } = formData;
+export const validateLeaveForm = ({ formData, daysRequested, balances, balanceLoading, balanceError }) => {
+  const { leave_type, start_date, end_date, leave_period } = formData;
 
   if (!leave_type) return 'Please select a leave type';
   if (!start_date || !end_date) return 'Please choose a start and end date';
+  const currentYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date());
+  if (start_date.slice(0, 4) !== currentYear) return 'Leave start date must be in the current year';
   if (end_date < start_date) return 'End date must be on or after the start date';
+  if (leave_period !== 'full_day' && start_date !== end_date) return 'Half-day leave must be on one working date';
   if (!(daysRequested > 0)) return 'The selected dates contain no working days';
 
-  if (BALANCE_TRACKED_TYPES.includes(leave_type) && annualRemaining !== null && daysRequested > annualRemaining) {
-    return `Insufficient leave balance. Available: ${annualRemaining} days, Requested: ${daysRequested} days.`;
+  if (leave_type !== 'unpaid') {
+    if (balanceLoading) return 'Leave balance is still loading';
+    if (balanceError) return 'Unable to check your leave balance';
+    const balance = balances.find((item) => item.leaveType === leave_type);
+    if (!balance) return `No ${leave_type} leave balance is available for ${start_date.slice(0, 4)}`;
+    if (daysRequested > Number(balance.remainingDays)) return `Insufficient leave balance. Available: ${balance.remainingDays} days, Requested: ${daysRequested} days.`;
   }
 
   return '';

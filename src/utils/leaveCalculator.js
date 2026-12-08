@@ -13,7 +13,8 @@ export const calculateBusinessDays = (startDate, endDate, period = 'full_day') =
 
   // Handle same day half day
   if (period !== 'full_day' && start.toDateString() === end.toDateString()) {
-    return 0.5;
+    const day = start.getDay();
+    return day === 0 || day === 6 ? 0 : 0.5;
   }
 
   let count = 0;

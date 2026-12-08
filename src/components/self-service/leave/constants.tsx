@@ -1,8 +1,5 @@
 export const MAX_FILE_SIZE_MB = 5;
 
-// Leave types that draw down a tracked entitlement (checked against the annual balance)
-export const BALANCE_TRACKED_TYPES = ['annual', 'vacation'];
-
 // Requests in these statuses can no longer be deleted by the employee
 export const NON_DELETABLE_STATUSES = ['approved', 'cancelled'];
 
