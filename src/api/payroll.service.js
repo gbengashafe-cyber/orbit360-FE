@@ -29,11 +29,11 @@ export const payrollService = {
     return apiClient.post(ApiRoutes.payroll.regenerate, { companyId, payPeriod });
   },
 
-  approvePayrollBatch: async (id, data) => {
-    return apiClient.patch(ApiRoutes.payroll.approveBatch(id), data);
+  approvePayrollBatch: async (id, comment) => {
+    return apiClient.post(ApiRoutes.payroll.approveBatch(id), { comment: comment || null });
   },
-  rejectPayrollBatch: async (id, data) => {
-    return apiClient.patch(ApiRoutes.payroll.rejectBatch(id), data);
+  rejectPayrollBatch: async (id, comment) => {
+    return apiClient.post(ApiRoutes.payroll.rejectBatch(id), { comment });
   },
 
   async updatePayroll(id, data) {
@@ -58,6 +58,10 @@ export const payrollService = {
 
   async getUploadedPayrolls({ rows = 20, page = 1 } = { rows: 20, page: 1 }) {
     return apiClient.get(`${ApiRoutes.GetUploadedPayrollReports}?page=${page}&rows=${rows}`);
+  },
+
+  async downloadUploadedPayroll(id) {
+    return apiClient.get(`${ApiRoutes.GetUploadedPayrollReports}/${id}/download`, { responseType: 'blob' });
   },
 
   async deleteUploadedPayroll(id) {

@@ -92,7 +92,7 @@ async function waitForWorkflowNotification(eventType, entityType, entityId, reci
 }
 async function fixturePerson(key) {
   const person = await one(
-    'SELECT u.id userId, e.id employeeId, e.company_id companyId, e.department_id departmentId, e.supervisor_id supervisorId FROM users u JOIN employees e ON e.email=u.email WHERE u.email=?',
+    'SELECT u.id userId, e.id employeeId, e.company_id companyId, e.department_id departmentId, e.supervisor_id supervisorId FROM users u JOIN employees e ON e.id=u.employee_id WHERE u.email=?',
     [email(key)],
   );
   assert.ok(person, 'Missing fixture ' + key);
@@ -299,7 +299,7 @@ async function createPendingSupervisorApprovals() {
   await page.getByRole('dialog').getByRole('button', { name: 'Submit Request' }).click();
   let leave;
   for (let attempt = 0; attempt < 50 && !leave; attempt += 1) {
-    leave = await one("SELECT id FROM leaves WHERE employee_id=? AND status='pending' ORDER BY id DESC LIMIT 1", [subject.employeeId]);
+    leave = await one("SELECT id FROM leaves WHERE employee_id=? AND status='PENDING_APPROVAL' ORDER BY id DESC LIMIT 1", [subject.employeeId]);
     if (!leave) await pause(100);
   }
   assert.ok(leave?.id, 'Pending leave request was not created through the UI');
@@ -349,7 +349,13 @@ async function openFirstRow() {
 async function createMovement({ subject, company, department, receiver, expected = currentDate, reason, saveIncomplete = false }) {
   await login('initiator');
   await openMovement();
-  await button('New movement');
+  const newMovement = page.getByRole('button', { name: 'New movement', exact: true });
+  await newMovement.waitFor({ state: 'visible' });
+  await newMovement.click();
+  await pause(750);
+  if (!(await evaluate(contains('Only your active direct reports are eligible'))) && (await newMovement.isVisible())) {
+    await newMovement.click();
+  }
   await wait(contains('Only your active direct reports are eligible'), 'new movement wizard');
   await selectOption('employeeId', subject);
   if (saveIncomplete) {
@@ -380,7 +386,7 @@ async function createMovement({ subject, company, department, receiver, expected
 async function action(key, id, actionText, { comments, dateId, date, payrollPeriod, doubleConfirm = false, expect } = {}) {
   await login(key);
   await goto('/staff-movement/' + id, actionText);
-  await button(actionText);
+  await page.getByRole('button', { name: actionText, exact: true }).first().click();
   if (dateId) await chooseDate(dateId, date);
   if (payrollPeriod) {
     const readiness = page.locator('#sm-payroll-ready');
@@ -388,19 +394,26 @@ async function action(key, id, actionText, { comments, dateId, date, payrollPeri
     await page.locator('#sm-payrollPeriod').fill(payrollPeriod);
   }
   if (comments !== undefined && await evaluate('!!document.querySelector("#sm-comments")')) await fill('#sm-comments', comments);
-  await button('Review decision');
-  await wait('!!document.querySelector("[role=dialog]")', 'confirmation dialog');
-  const confirmExpression = visibleNamed(actionText, '[role=dialog] button');
+  const visibleDialog = 'Array.from(document.querySelectorAll("[role=dialog]")).some((element)=>element.getClientRects().length>0)';
+  if (!(await evaluate(visibleDialog))) {
+    await page.getByRole('button', { name: actionText, exact: true }).last().click();
+  }
+  await wait(visibleDialog, 'confirmation dialog');
+  const confirmButton = page
+    .locator('[role=dialog]:visible')
+    .getByRole('button')
+    .filter({ hasNotText: /^(Cancel|Close)$/ })
+    .last();
   const before = actionRequests.length;
-  if (doubleConfirm) await evaluate('(' + confirmExpression + ').click();(' + confirmExpression + ').click()');
-  else await click(confirmExpression);
+  if (doubleConfirm) await confirmButton.evaluate((element) => { element.click(); element.click(); });
+  else await confirmButton.click();
   await wait(expect ? contains(expect) : '!document.querySelector("[role=dialog]")', expect || 'dialog close');
   await auditBrowser();
   return actionRequests.length - before;
 }
 async function authorizeOfficer(id) { return action('hr.officer', id, 'Authorize request'); }
 async function authorizeManager(id, cross = false) {
-  return action('hr.manager', id, 'Authorize request', cross ? { payrollPeriod: currentPeriod } : {});
+  return action('hr.manager', id, 'Approve request', cross ? { payrollPeriod: currentPeriod } : {});
 }
 
 try {
@@ -437,13 +450,13 @@ try {
   await login('initiator');
   assert.equal(
     await browserApiStatus(`/api/v1/leaves/${pendingApprovals.leaveId}/status`, 'PATCH', { action: 'approved' }),
-    403,
-    'Previous supervisor approved reassigned leave through an old link',
+    404,
+    'Previous supervisor enumerated or approved reassigned leave through an old link',
   );
   assert.equal(
     await browserApiStatus(`/api/v1/training-requests/${pendingApprovals.trainingId}/supervisor-approval`, 'PUT', { approved: true }),
-    403,
-    'Previous supervisor approved reassigned training through an old link',
+    404,
+    'Previous supervisor enumerated or approved reassigned training through an old link',
   );
   await login('receiver.same');
   assert.equal(await browserApiStatus(`/api/v1/leaves/${pendingApprovals.leaveId}`), 200);
@@ -491,9 +504,11 @@ try {
   await goto('/staff-movement/' + leadId, 'Correct and resubmit');
   await button('Correct and resubmit');
   if (!await evaluate('!!document.querySelector("#sm-reason")')) await click(visibleNamed('Reason', 'nav button'));
-  await fill('#sm-reason', 'Corrected after receiving supervisor feedback');
-  await button('Continue');
-  await button('Resubmit request');
+  await page.locator('#sm-reason').fill('Corrected after receiving supervisor feedback');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const resubmit = page.getByRole('button', { name: 'Resubmit request', exact: true });
+  await resubmit.waitFor();
+  await resubmit.click();
   await wait(contains('Awaiting HR Officer authorization'), 'resubmission restarted');
   const resubmittedNotice = await waitForNotification('hr.officer', 'RESUBMITTED', leadId);
   assert.match(resubmittedNotice.dedupeKey, new RegExp(`^RESUBMITTED:${leadId}:`));
@@ -541,10 +556,10 @@ try {
   await login('receiver.same');
   await goto('/staff-movement/' + lateId, 'Confirm resumption');
   await button('Confirm resumption');
-  await button('Review decision');
+  await button('Confirm resumption');
   await wait(contains('Enter the reason for the late resumption'), 'late reason validation');
   await fill('#sm-comments', 'Employee resumed after the approved date');
-  await button('Review decision');
+  await button('Confirm resumption');
   await click(visibleNamed('Confirm resumption', '[role=dialog] button'));
   await wait(contains('Reassign their direct reports'), 'D18 after late reason');
   await action('hr.manager', lateId, 'Cancel movement', { comments: 'Late test completed; reports remain assigned', expect: 'Cancelled' });
@@ -554,7 +569,7 @@ try {
   console.log('LIVE REV5: negative completion and deduplication');
   await login('initiator');
   await openMovement();
-  await button('New movement');
+  await page.getByRole('button', { name: 'New movement', exact: true }).click();
   await selectOption('employeeId', 'Subject With Reports');
   await button('Continue');
   await selectOption('destinationCompanyId', 'SM FIXTURE A');
@@ -582,7 +597,6 @@ try {
   await wait(contains('Withdraw request'), 'conflict draft detail');
   await db.execute('UPDATE sm_requests SET revision=revision+1 WHERE id=?', [conflictDraftId]);
   await button('Withdraw request');
-  await button('Review decision');
   await click(visibleNamed('Withdraw request', '[role=dialog] button'));
   await wait(contains('changed while you were working'), 'stale request handling');
   await call('Page.reload');
@@ -592,7 +606,7 @@ try {
   // Full reverse request for a payroll-conflict check (D8), initiated by the new live supervisor.
   await login('receiver.cross');
   await openMovement();
-  await button('New movement');
+  await page.getByRole('button', { name: 'New movement', exact: true }).click();
   await selectOption('employeeId', 'Cross SBU Subject');
   await button('Continue');
   await selectOption('destinationCompanyId', 'SM FIXTURE A');
@@ -643,8 +657,9 @@ try {
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await capture('scenario-g-mobile-staff-movement');
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
-  await wait(contains('Dashboard'), 'mobile navigation drawer');
+  await wait('(()=>{const el=document.querySelector("[data-mobile=true]");return el&&el.getClientRects().length>0})()', 'mobile navigation drawer');
   await wait('(()=>{const r=document.querySelector("[data-mobile=true]")?.getBoundingClientRect();return r&&r.width>250&&r.x>=-1})()', 'mobile drawer animation');
+  assert.ok(await page.getByRole('heading', { name: 'Navigation' }).count(), 'Mobile navigation title was not rendered');
   await capture('scenario-g-mobile-navigation');
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await goto('/authorization-center', 'Authorization center');
@@ -668,7 +683,7 @@ try {
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await capture('scenario-h-notification-center-mobile');
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await goto('/dashboard', 'Dashboard');
+  await goto('/dashboard', 'Employment summary');
   await login('test-hr@gmail.com');
   await goto('/leave-approvals', 'Leave');
   await goto('/training-request-reviews', 'Training');

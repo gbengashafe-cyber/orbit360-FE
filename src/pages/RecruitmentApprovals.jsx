@@ -1,16 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { recruitmentService, userService } from '@/api';
 import { showToast } from '@/utils/toast';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { EmptyState, PageHeader, StatusBadge } from '@/components/system';
+import { EmptyState, PageHeader, StatusBadge, formatDate } from '@/components/system';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, AlertCircle, Eye, MapPin, Briefcase as JobIcon, Calendar, DollarSign } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Loader2, Eye, MapPin, Briefcase as JobIcon, Calendar, DollarSign } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 
 export default function RecruitmentApprovals() {
-  const [currentUser, setCurrentUser] = useState(null);
   const [pendingJobs, setPendingJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [approvalDialog, setApprovalDialog] = useState({
@@ -33,13 +31,9 @@ export default function RecruitmentApprovals() {
     try {
       const userResponse = await userService.getCurrentUser();
       const user = userResponse?.data || userResponse;
-      setCurrentUser(user);
 
-      // Check if user has permission - can be admin, or have APPROVE_RECRUITMENT permission
-      const hasPermission = user?.role === 'admin' || 
-                           user?.permissions?.includes('APPROVE_RECRUITMENT') ||
-                           user?.permissions?.includes('MANAGE_RECRUITMENT');
-      
+      const hasPermission = user?.permissions?.includes('APPROVE_JOB_POSTINGS');
+
       if (!hasPermission) {
         showToast.error('You do not have permission to approve recruitment requests', 'Access Denied');
         setLoading(false);
@@ -48,10 +42,10 @@ export default function RecruitmentApprovals() {
 
       const response = await recruitmentService.getJobPostings(1, 100);
       const allJobs = response?.data || response || [];
-      const pending = Array.isArray(allJobs) 
-        ? allJobs.filter(job => job.status === 'pending_approval')
+      const pending = Array.isArray(allJobs)
+        ? allJobs.filter(job => job.status === 'PENDING_APPROVAL')
         : [];
-      
+
       console.log('Pending jobs:', pending);
       setPendingJobs(pending);
     } catch (error) {
@@ -74,13 +68,17 @@ export default function RecruitmentApprovals() {
   const handleConfirmApproval = async () => {
     const { jobId, action, comment } = approvalDialog;
 
+    if (action === 'reject' && !comment.trim()) {
+      showToast.error('A rejection reason is required', 'Validation Error');
+      return;
+    }
+
     try {
       if (action === 'approve') {
-        await recruitmentService.approveJobPosting(jobId, currentUser?.id || currentUser?.userId);
+        await recruitmentService.approveJobPosting(jobId, comment);
         showToast.success('Job posting approved successfully', 'Success');
       } else {
-        // For rejection, use the reject endpoint if needed
-        console.log('Reject with comment:', comment);
+        await recruitmentService.rejectJobPosting(jobId, comment);
         showToast.success('Job posting rejected successfully', 'Success');
       }
 
@@ -152,7 +150,7 @@ export default function RecruitmentApprovals() {
                           <Calendar className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
                           <div className="min-w-0">
                             <p className="text-xs font-medium text-gray-500 uppercase">Posted</p>
-                            <p className="text-sm font-medium text-gray-900">{new Date(job.posted_date).toLocaleDateString()}</p>
+                            <p className="text-sm font-medium text-gray-900">{formatDate(job.posted_date)}</p>
                           </div>
                         </div>
 
@@ -214,7 +212,7 @@ export default function RecruitmentApprovals() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500">Posted Date</p>
-                    <p className="text-sm font-medium">{new Date(detailsDialog.job.posted_date).toLocaleDateString()}</p>
+                    <p className="text-sm font-medium">{formatDate(detailsDialog.job.posted_date)}</p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500">Status</p>
@@ -326,7 +324,7 @@ export default function RecruitmentApprovals() {
               </p>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Rejection Reason (Optional)
+                  Rejection reason (required)
                 </label>
                 <Textarea
                   placeholder="Provide a reason for rejection..."

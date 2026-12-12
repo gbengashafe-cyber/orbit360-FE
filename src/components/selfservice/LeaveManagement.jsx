@@ -9,22 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useNotification } from '@/context/NotificationContext';
+import LeaveReviewDetails from '@/components/leave/LeaveReviewDetails';
 import { EmptyState, StatusBadge, formatDate, formatDateRange } from '@/components/system';
 import { logger } from '@/utils';
 import { calculateBusinessDays, formatLeaveType, getLeaveTypeDisplay } from '@/utils/leaveCalculator';
 import { showToast } from '@/utils/toast';
-import {
-  AlertCircle,
-  Calendar,
-  CheckCircle,
-  Clock,
-  Info,
-  Loader2,
-  Paperclip,
-  Upload,
-  User,
-  XCircle,
-} from 'lucide-react';
+import { AlertCircle, Calendar, CheckCircle, Clock, Info, Loader2, Paperclip, Upload, User, XCircle } from 'lucide-react';
 import PropTypes from 'prop-types';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -144,9 +134,9 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
     setLoading(true);
     try {
       // Use department-specific endpoint to get employees
-      const deptId = employee?.department.id;
+      const deptId = employee?.department?.id;
       const promisesToAwait = [
-        leaveService.getLeaves(1, 100),
+        employee?.id ? leaveService.getLeavesByEmployee(employee.id, 1, 100) : Promise.resolve({ data: [] }),
         employee?.id ? leaveService.getLeaveBalance(employee.id) : Promise.resolve({ data: [] }),
       ];
 
@@ -195,6 +185,8 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
         setLeaveBalanceByType(computedBalances);
       } else {
         setLeaveBalanceByType(balances);
+        const annualBalance = balances.find((balance) => balance.leaveType === 'annual' || balance.leaveType === 'vacation');
+        setLeaveBalance(annualBalance?.remainingDays ?? 0);
       }
 
       // Calculate total balance for backward compatibility
@@ -210,7 +202,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
     } finally {
       setLoading(false);
     }
-  }, [calculateLeaveBalance, employee?.annual_leave_entitlement, employee?.id, employee?.department.id]);
+  }, [calculateLeaveBalance, employee?.annual_leave_entitlement, employee?.id, employee?.department?.id]);
 
   useEffect(() => {
     loadData();
@@ -219,7 +211,6 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
   // FIXED: Use business days calculator that excludes weekends
   const calculateDays = (startDate, endDate, period) => {
     const result = calculateBusinessDays(startDate, endDate, period);
-    // Debug: Log calculation to verify it's working
     return result;
   };
 
@@ -282,13 +273,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
         throw new Error(response?.message || 'Failed to create leave request');
       }
 
-      // Backend automatically sends emails to supervisor, HR, and employee
-      // No need to send emails from frontend
-
-      addNotification(
-        'Leave request submitted successfully! Notification emails have been sent to your supervisor and HR.',
-        'success',
-      );
+      addNotification('Leave request submitted successfully!', 'success');
       setShowForm(false);
       resetForm();
       loadData();
@@ -498,15 +483,19 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                     return (
                       <TableRow key={request.id}>
                         <TableCell className="capitalize">{getLeaveTypeDisplay(leaveType)}</TableCell>
-                        <TableCell>
-                          {formatDateRange(startDate, endDate)}
-                        </TableCell>
+                        <TableCell>{formatDateRange(startDate, endDate)}</TableCell>
                         <TableCell>{days}</TableCell>
                         <TableCell>
                           <StatusBadge status={request.status} />
                         </TableCell>
                         <TableCell>{formatDate(request.createdAt || request.created_date)}</TableCell>
                         <TableCell>
+                          <LeaveReviewDetails
+                            request={{
+                              ...request,
+                              employee_name: `${employee.firstName || employee.first_name} ${employee.lastName || employee.last_name}`,
+                            }}
+                          />
                           {!['approved', 'cancelled'].includes(request.status) && (
                             <Button
                               variant="outline"
@@ -527,7 +516,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
             </div>
           )}
           {!loading && leaveRequests.length === 0 && (
-            <EmptyState title="No leave history" description="You haven&apos;t submitted any leave requests yet." />
+            <EmptyState title="No leave history" description="You haven't submitted any leave requests yet." />
           )}
         </CardContent>
       </Card>

@@ -1,13 +1,23 @@
-import { recruitmentService, userService } from '@/api';
+import { recruitmentService } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useGlobalContext } from '@/state/context';
 import { showToast } from '@/utils/toast';
 import { Briefcase, Calendar, Check, Copy, FileText, Linkedin, Plus, TrendingUp, Users, View, X } from 'lucide-react';
+import JobbermanIcon from '@/components/ui/JobbermanIcon';
 import { useEffect, useState } from 'react';
 
 import ApplicationPipeline from '../components/recruitment/ApplicationPipeline';
@@ -26,37 +36,17 @@ export default function Recruitment() {
   const [loading, setLoading] = useState(true);
   const [showJobForm, setShowJobForm] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [isMD, setIsMD] = useState(false);
+  const [rejectingJob, setRejectingJob] = useState(null);
+  const [rejectionNote, setRejectionNote] = useState('');
   const [copiedJobId, setCopiedJobId] = useState(null);
   const [accessDenied, setAccessDenied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    loadCurrentUser();
     loadData();
   }, []);
 
-  const { currentUser: contextUser } = useGlobalContext();
-
-  const loadCurrentUser = async () => {
-    try {
-      const user = await userService.getCurrentUser();
-      setCurrentUser(user?.data || user);
-
-      // Check if user is a Managing Director - use context employee data
-      const currentEmployee = contextUser?.employeeData;
-
-      const isMDUser =
-        currentEmployee?.position === 'Managing Director' || currentEmployee?.jobRole?.title === 'MANAGING DIRECTOR';
-      console.log('Current user:', user?.data?.email || user?.email);
-      console.log('Current employee:', currentEmployee?.position || currentEmployee?.jobRole?.title);
-      console.log('Is Managing Director:', isMDUser);
-      setIsMD(isMDUser);
-    } catch (error) {
-      console.error('Error loading current user:', error);
-    }
-  };
+  const { isMD } = useGlobalContext();
 
   const loadData = async () => {
     console.log('loadData called');
@@ -134,10 +124,20 @@ export default function Recruitment() {
   // Helper function to create full public page URLs (e.g., "https://example.com/PublicJobView?id=...")
   const createPublicPageUrl = (pathWithQuery) => `${window.location.origin}${createPagePathSegment(pathWithQuery)}`;
 
+  const handleShareOnJobberman = (job) => {
+    const params = new URLSearchParams({
+      title: job.title,
+      description: `${job.description}\n\nRequirements: ${job.requirements || ''}`,
+      location: job.location || '',
+      job_type: job.employment_type?.replace('_', ' ') || '',
+    });
+    window.open(`https://www.jobberman.com/post-a-job?${params.toString()}`, '_blank');
+  };
+
   const handleShareOnLinkedIn = (job) => {
-    // Assuming a public job page URL structure
     const jobUrl = createPublicPageUrl(`PublicJobView?id=${job.id}`);
-    const shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(jobUrl)}&title=${encodeURIComponent(job.title)}&summary=${encodeURIComponent(job.description.substring(0, 200) + '...')}`;
+    const text = `${job.title}\n\n${job.description}\n\nLocation: ${job.location}\nType: ${job.employment_type?.replace('_', ' ')}`;
+    const shareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(jobUrl)}&text=${encodeURIComponent(text)}`;
     window.open(shareUrl, '_blank');
   };
 
@@ -166,12 +166,18 @@ export default function Recruitment() {
     }
   };
 
-  const handleApproval = async (job, approved) => {
+  const handleApproval = async (job, approved, note = '') => {
+    if (!approved && !note.trim()) {
+      setRejectingJob(job);
+      return;
+    }
     try {
       if (approved) {
-        await recruitmentService.approveJobPosting(job.id, currentUser.email);
+        await recruitmentService.approveJobPosting(job.id);
       } else {
-        await recruitmentService.rejectJobPosting(job.id);
+        await recruitmentService.rejectJobPosting(job.id, note);
+        setRejectingJob(null);
+        setRejectionNote('');
       }
 
       showToast.success(`Job posting ${approved ? 'approved' : 'rejected'} successfully!`, 'Success');
@@ -222,7 +228,7 @@ export default function Recruitment() {
   //   );
   // }
 
-  const pendingApprovalJobs = jobPostings.filter((j) => j.status === 'pending_approval');
+  const pendingApprovalJobs = jobPostings.filter((j) => j.status === 'PENDING_APPROVAL');
   const displayedJobs = jobPostings; // Show all jobs in the main table
 
   return (
@@ -393,7 +399,7 @@ export default function Recruitment() {
                               <View />
                               View
                             </Button>
-                            {job.status === 'pending_approval' && isMD && (
+                            {job.status === 'PENDING_APPROVAL' && isMD && (
                               <>
                                 <Button
                                   size="sm"
@@ -423,14 +429,32 @@ export default function Recruitment() {
                                     variant="outline"
                                     className="text-blue-600 border-blue-600 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
                                     onClick={() => handleShareOnLinkedIn(job)}
-                                    disabled={job.status !== 'active'}
+                                    disabled={job.status !== 'ACTIVE'}
                                   >
                                     <Linkedin className="w-4 h-4" />
                                   </Button>
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {job.status === 'active' ? 'Share on LinkedIn' : 'Only available for active jobs'}
+                                {job.status === 'ACTIVE' ? 'Share on LinkedIn' : 'Only available for active jobs'}
+                              </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="pointer-events-auto">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="text-green-700 border-green-700 hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    onClick={() => handleShareOnJobberman(job)}
+                                    disabled={job.status !== 'active'}
+                                  >
+                                    <JobbermanIcon className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {job.status === 'active' ? 'Post on Jobberman' : 'Only available for active jobs'}
                               </TooltipContent>
                             </Tooltip>
                             <Tooltip>
@@ -441,7 +465,7 @@ export default function Recruitment() {
                                     variant="outline"
                                     className="text-gray-600 border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                                     onClick={() => handleCopyLink(job)}
-                                    disabled={job.status !== 'active'}
+                                    disabled={job.status !== 'ACTIVE'}
                                   >
                                     {copiedJobId === job.id ? (
                                       <Check className="w-4 h-4 text-green-600" />
@@ -452,10 +476,10 @@ export default function Recruitment() {
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {job.status === 'active' ? 'Copy link' : 'Only available for active jobs'}
+                                {job.status === 'ACTIVE' ? 'Copy link' : 'Only available for active jobs'}
                               </TooltipContent>
                             </Tooltip>
-                            {job.status === 'active' && (
+                            {job.status === 'ACTIVE' && (
                               <Button
                                 size="sm"
                                 variant="destructive"
@@ -490,6 +514,48 @@ export default function Recruitment() {
             )}
           </CardContent>
         </Card>
+
+        <Dialog
+          open={!!rejectingJob}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRejectingJob(null);
+              setRejectionNote('');
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Reject job posting</DialogTitle>
+              <DialogDescription>Provide a reason for rejecting {rejectingJob?.title}.</DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={rejectionNote}
+              onChange={(event) => setRejectionNote(event.target.value)}
+              placeholder="Rejection reason"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRejectingJob(null);
+                  setRejectionNote('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!rejectionNote.trim()}
+                onClick={() => handleApproval(rejectingJob, false, rejectionNote)}
+              >
+                Reject
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Application Pipeline in a Modal */}
         <Dialog

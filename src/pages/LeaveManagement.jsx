@@ -1,5 +1,7 @@
 import { employeeService, leaveService, userService } from '@/api';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader, formatDateRange } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -7,6 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { showToast } from '@/utils/toast';
 import { useEffect, useState } from 'react';
 import LeaveManagementComponent from '../components/selfservice/LeaveManagement';
+import EmployeeLeaveRequests from '../components/leave/EmployeeLeaveRequests';
+import LeaveReviewDetails from '../components/leave/LeaveReviewDetails';
 
 const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
   if (requests.length === 0) {
@@ -48,26 +52,15 @@ const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
                   <span className="text-xs text-gray-500">{req.employee_department}</span>
                 </TableCell>
                 <TableCell className="capitalize">{req.leave_type}</TableCell>
-                <TableCell>
-                  {formatDateRange(req.start_date, req.end_date)}
-                </TableCell>
+                <TableCell>{formatDateRange(req.start_date, req.end_date)}</TableCell>
                 <TableCell>{req.days_requested}</TableCell>
                 <TableCell className="max-w-xs truncate">{req.reason}</TableCell>
                 <TableCell className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onAction(req, true)}
-                    disabled={isProcessingAction}
-                  >
+                  <LeaveReviewDetails request={req} />
+                  <Button size="sm" variant="outline" onClick={() => onAction(req, true)} disabled={isProcessingAction}>
                     Approve
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onAction(req, false)}
-                    disabled={isProcessingAction}
-                  >
+                  <Button size="sm" variant="outline" onClick={() => onAction(req, false)} disabled={isProcessingAction}>
                     Reject
                   </Button>
                 </TableCell>
@@ -81,6 +74,7 @@ const LeaveApprovals = ({ requests, onAction, isProcessingAction }) => {
 };
 
 export default function LeaveManagementPage() {
+  const [currentUser, setCurrentUser] = useState(null);
   const [currentEmployeeData, setCurrentEmployeeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isApprover, setIsApprover] = useState(false);
@@ -88,6 +82,8 @@ export default function LeaveManagementPage() {
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const selectedEmployeeId = 'self';
   const [activeTab, setActiveTab] = useState('my_leave');
+  const [rejectingLeave, setRejectingLeave] = useState(null);
+  const [rejectionNote, setRejectionNote] = useState('');
 
   useEffect(() => {
     loadBaseData();
@@ -106,6 +102,7 @@ export default function LeaveManagementPage() {
     try {
       const userResponse = await userService.getCurrentUser();
       const user = userResponse?.data || userResponse;
+      setCurrentUser(user);
 
       // Fetch current user's employee data instead of all employees
       const myEmployeeResponse = await employeeService.getUserEmployeeData();
@@ -130,18 +127,21 @@ export default function LeaveManagementPage() {
         // Filter leaves pending approval for this user
         const approvals = allLeaves.filter(
           (leave) =>
-            leave.status === 'pending' &&
-            (leave.approverId === userEmployeeRecord.id || leave.current_approver_id === userEmployeeRecord.id),
+            leave.status === 'PENDING_APPROVAL' &&
+            leave.employee?.supervisorId === userEmployeeRecord.id &&
+            leave.employeeId !== userEmployeeRecord.id,
         );
 
         if (approvals.length > 0) {
           setIsApprover(true);
           const enrichedApprovals = await Promise.all(
             approvals.map(async (req) => {
-              const empData = allEmpsData.find((e) => e.id === req.employeeId);
+              const empData = allEmpsData.find((e) => e.id === req.employeeId) || req.employee;
               return {
                 ...req,
-                employee_name: empData ? `${empData.first_name} ${empData.last_name}` : 'Unknown',
+                employee_name: empData
+                  ? `${empData.first_name || empData.firstName} ${empData.last_name || empData.lastName}`
+                  : 'Unknown',
                 employee_department: empData ? empData.department : 'Unknown',
                 employee_email: empData ? empData.email : '',
                 start_date: req.startDate,
@@ -192,12 +192,17 @@ export default function LeaveManagementPage() {
     }
   };
 
-  const handleApprovalAction = async (request, isApproved) => {
+  const handleApprovalAction = async (request, isApproved, note = '') => {
+    if (!isApproved && !note.trim()) {
+      setRejectingLeave(request);
+      return;
+    }
     setIsProcessingAction(true);
     try {
-      const nextStatus = isApproved ? 'approved' : 'rejected';
-
-      await leaveService.updateLeaveStatus(request.id, nextStatus);
+      if (isApproved) await leaveService.approveLeave(request.id, note);
+      else await leaveService.rejectLeave(request.id, note);
+      setRejectingLeave(null);
+      setRejectionNote('');
 
       showToast.success(`Request has been successfully ${isApproved ? 'approved' : 'rejected'}.`, 'Success');
     } catch (error) {
@@ -225,29 +230,19 @@ export default function LeaveManagementPage() {
   if (isApprover) {
     tabs.push({ id: 'approvals', label: 'Leave Approvals' });
   }
+  const canManageEmployees = currentUser?.permissions?.includes('MANAGE_EMPLOYEES');
+  if (canManageEmployees) {
+    tabs.push({ id: 'employee_leaves', label: 'Employee Leave' });
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Leave management" description="Manage your leave requests and view approvals." />
 
-        {/* {isHrAdmin && (
-                    <div className="flex flex-col md:flex-row items-center justify-between bg-blue-50 border border-blue-200 p-4 rounded-xl gap-4">
-                        <p className="text-sm font-medium text-blue-800">Admin: You are viewing an employee portal.</p>
-                        <div className="w-full md:w-72">
-                            <Select value={selectedEmployeeId} onValueChange={handleEmployeeSwitch}>
-                                <SelectTrigger className="bg-white"><SelectValue placeholder="View as..." /></SelectTrigger>
-                                <SelectContent>
-                                    {selfEmployeeRecord && <SelectItem value="self">View My Portal ({selfEmployeeRecord.first_name} {selfEmployeeRecord.last_name})</SelectItem>}
-                                    {allEmployees.map(emp => (<SelectItem key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name} ({emp.employee_id})</SelectItem>))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                )} */}
-
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            {isApprover && <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          {tabs.length > 1 && (
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
               {tabs.map((tab) => (
                 <TabsTrigger
                   key={tab.id}
@@ -257,23 +252,70 @@ export default function LeaveManagementPage() {
                   <span>{tab.label}</span>
                 </TabsTrigger>
               ))}
-            </TabsList>}
-            <div className={isApprover ? 'mt-6' : ''}>
-              <TabsContent value="my_leave">
-                <LeaveManagementComponent employee={currentEmployeeData} onUpdate={loadBaseData} />
+            </TabsList>
+          )}
+          <div className={isApprover ? 'mt-6' : ''}>
+            <TabsContent value="my_leave">
+              <LeaveManagementComponent employee={currentEmployeeData} onUpdate={loadBaseData} />
+            </TabsContent>
+            {isApprover && (
+              <TabsContent value="approvals">
+                <LeaveApprovals
+                  requests={pendingApprovals}
+                  onAction={handleApprovalAction}
+                  isProcessingAction={isProcessingAction}
+                />
               </TabsContent>
-              {isApprover && (
-                <TabsContent value="approvals">
-                  <LeaveApprovals
-                    requests={pendingApprovals}
-                    onAction={handleApprovalAction}
-                    isProcessingAction={isProcessingAction}
-                  />
-                </TabsContent>
-              )}
-            </div>
-          </Tabs>
+            )}
+            {canManageEmployees && (
+              <TabsContent value="employee_leaves">
+                <EmployeeLeaveRequests />
+              </TabsContent>
+            )}
+          </div>
+        </Tabs>
       </div>
+      <Dialog
+        open={!!rejectingLeave}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectingLeave(null);
+            setRejectionNote('');
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject leave request</DialogTitle>
+            <DialogDescription>Provide a reason for rejecting this request.</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={rejectionNote}
+            onChange={(event) => setRejectionNote(event.target.value)}
+            placeholder="Rejection reason"
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRejectingLeave(null);
+                setRejectionNote('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isProcessingAction || !rejectionNote.trim()}
+              onClick={() => handleApprovalAction(rejectingLeave, false, rejectionNote)}
+            >
+              Reject
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

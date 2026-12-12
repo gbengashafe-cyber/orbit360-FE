@@ -19,15 +19,16 @@ import {
 } from '@/components/ui/sidebar';
 import { NotificationCenterProvider } from '@/context/NotificationCenterContext';
 import { GlobalContextProvider, useGlobalContext } from '@/state/context';
-import { createPageUrl } from '@/utils';
+import { createPageUrl, logger } from '@/utils';
 import { userFullName, userInitials } from '@/utils/user-initials';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Banknote,
+  Building,
+  Building2,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  Download,
   FileBox,
   FileText,
   FolderArchive,
@@ -48,9 +49,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { isLoggedIn } from '.';
-import EmployeeGate from '../components/EmployeeGate';
-import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 import logo from '../ORBIT360_logo_white.png';
+import { localStorageKeys, LocalStorageUtil } from '../utils/local-storage.util';
 
 /*
  * Navigation hierarchy (see docs/NAVIGATION-RESTRUCTURE.md and DESIGN.md §10).
@@ -87,7 +87,7 @@ const NAV = {
   loans: { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
   myPayslips: { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
   training: { title: 'Request Training', url: createPageUrl('request-training'), icon: NotebookPen },
-  documentHub: { title: 'Document Hub', url: createPageUrl('CompanyDocuments'), icon: FileBox },
+  documentHub: { title: 'Document Hub', url: '/company-documents', icon: FileBox },
   complaints: { title: 'Staff Complaints', url: createPageUrl('staff-complaints'), icon: MessageSquareWarning },
   exit: { title: 'Exit Management', url: createPageUrl('exit-management'), icon: UserRoundX },
 
@@ -98,11 +98,11 @@ const NAV = {
     icon: LayoutDashboard,
     permissions: ['VIEW_HR_ANALYTICS'],
   },
-  employees: { title: 'Employees', url: createPageUrl('Employees'), icon: Users2 },
-  recruitment: { title: 'Recruitment', url: createPageUrl('Recruitment'), icon: UserCheck },
-  recruitmentApprovals: { title: 'Recruitment Approvals', url: '/RecruitmentApprovals', icon: CheckCircle2 },
+  employees: { title: 'Employees', url: createPageUrl('employees'), icon: Users2 },
+  recruitment: { title: 'Recruitment', url: createPageUrl('recruitment'), icon: UserCheck },
+  recruitmentApprovals: { title: 'Recruitment Approvals', url: '/recruitment-approvals', icon: CheckCircle2 },
   // The onboarding API requires MANAGE_ONBOARDING, so the item is hidden for users without it.
-  onboarding: { title: 'Onboarding', url: createPageUrl('Onboarding'), icon: ClipboardList, permissions: ['MANAGE_ONBOARDING'] },
+  onboarding: { title: 'Onboarding', url: createPageUrl('onboarding'), icon: ClipboardList, permissions: ['MANAGE_ONBOARDING'] },
   staffMovement: {
     title: 'Staff Movement',
     url: '/staff-movement',
@@ -110,23 +110,25 @@ const NAV = {
     requiresEmployeeRecord: true,
     permissions: ['REVIEW_STAFF_MOVEMENT', 'APPROVE_STAFF_MOVEMENT', 'MANAGE_STAFF_MOVEMENT_CONFIGURATION'],
   },
-  exitReview: { title: 'Exit Review', url: '/ExitApprovals', icon: UserRoundX },
+  exitReview: { title: 'Exit Review', url: '/exit-approvals', icon: UserRoundX },
   leaveApprovals: { title: 'Leave Approvals', url: createPageUrl('leave-approvals'), icon: CheckCircle2 },
   payrolls: { title: 'Payrolls', url: createPageUrl('payroll'), icon: Banknote },
   payslips: { title: 'Payslips', url: createPageUrl('payslips'), icon: FileText },
-  cooperative: { title: 'Cooperative & Loans', url: createPageUrl('Cooperative'), icon: HandCoins },
+  cooperative: { title: 'Cooperative & Loans', url: createPageUrl('cooperative'), icon: HandCoins },
   trainingReview: { title: 'Training Requests Review', url: createPageUrl('training-request-reviews'), icon: NotebookPen },
-  hrDocuments: { title: 'Documents', url: createPageUrl('DocumentManagement'), icon: FolderArchive },
+  hrDocuments: { title: 'Documents', url: createPageUrl('document-management'), icon: FolderArchive },
   complaintManagement: {
     title: 'Staff Complaints',
     url: createPageUrl('complaint-management'),
     icon: MessageSquareWarning,
     permissions: ['MANAGE_COMPLAINTS', 'APPROVE_COMPLAINTS'],
   },
-
   // Administration
-  userManagement: { title: 'User Management', url: createPageUrl('UserManagement'), icon: Users },
-  installApp: { title: 'Install App', url: createPageUrl('InstallApp'), icon: Download },
+  userManagement: { title: 'User Management', url: createPageUrl('user-management'), icon: Users },
+  jobRoles: { title: 'Job Roles', url: createPageUrl('job-roles'), icon: UserCheck },
+  departments: { title: 'Departments', url: createPageUrl('departments'), icon: Building },
+  companies: { title: 'Companies', url: createPageUrl('companies'), icon: Building2 },
+  auditLeaves: { title: 'Leave requests', url: '/audit/leaves', icon: ClipboardList, permissions: ['AUDIT_LIST_LEAVES'] },
 };
 
 const SELF_SERVICE_ITEMS = [NAV.leave, NAV.loans, NAV.myPayslips, NAV.training, NAV.documentHub, NAV.complaints, NAV.exit];
@@ -160,7 +162,8 @@ const HR_SECTIONS = [
 ];
 
 const AUTHORIZATION_SECTIONS = [{ key: 'authorization', items: [NAV.hrAuthorization] }];
-const ADMIN_SECTIONS = [{ key: 'admin', items: [NAV.userManagement, NAV.installApp] }];
+const ADMIN_SECTIONS = [{ key: 'admin', items: [NAV.userManagement, NAV.jobRoles, NAV.departments, NAV.companies] }];
+const AUDIT_SECTIONS = [{ key: 'audit', items: [NAV.auditLeaves] }];
 
 const hasAnyPermission = (user, permissions) => {
   const userPermissions = (user?.permissions ?? []).map((permission) => permission?.toString().toUpperCase());
@@ -175,14 +178,13 @@ const STAFF_MOVEMENT_HR_PERMISSIONS = [
 
 const hasSupervisorAuthority = (user) =>
   Boolean(user?.isSupervisor) &&
-  (hasAnyPermission(user, ['SUPERVISE_EMPLOYEES']) || user?.role?.toUpperCase() === 'ADMIN');
+  (hasAnyPermission(user, ['SUPERVISE_EMPLOYEES']) || Boolean(user?.isAdmin));
 
 const hasAuthorizationRole = (user) =>
   hasSupervisorAuthority(user) ||
   Boolean(user?.isHR) ||
-  user?.role?.toUpperCase() === 'ADMIN' ||
+  Boolean(user?.isAdmin) ||
   hasAnyPermission(user, STAFF_MOVEMENT_HR_PERMISSIONS);
-
 const isVisible = (item, user) => {
   if (item.enabled === false) return false;
   if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
@@ -211,6 +213,7 @@ const LayoutContent = ({ children }) => {
   const [isAuthorizationNavOpen, setAuthorizationNavOpen] = useState(false);
   const [isEmployeePortalNavOpen, setEmployeePortalNavOpen] = useState(false);
   const [isAdminNavOpen, setIsAdminNavOpen] = useState(false);
+  const [isAuditNavOpen, setIsAuditNavOpen] = useState(false);
   const initializedNavigation = useRef(false);
   const { currentUser, isAdmin, isLoadingUser } = useGlobalContext();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
@@ -234,6 +237,7 @@ const LayoutContent = ({ children }) => {
   // HR Managers see the Authorization Center in its own group, so it is not repeated in their employee portal.
   const portalSections = visibleSections(employeeSections({ includeAuthorization: !showAuthorizationGroup }), currentUser);
   const adminSections = isAdmin ? visibleSections(ADMIN_SECTIONS, currentUser) : [];
+  const auditSections = visibleSections(AUDIT_SECTIONS, currentUser);
 
   const inGroup = (sections) => flattenItems(sections).some((item) => isActivePath(location.pathname, item.url));
 
@@ -256,6 +260,7 @@ const LayoutContent = ({ children }) => {
     if (inGroup(authorizationSections)) setAuthorizationNavOpen(true);
     if (inGroup(portalSections) && !onLandingPage) setEmployeePortalNavOpen(true);
     if (inGroup(adminSections)) setIsAdminNavOpen(true);
+    if (inGroup(auditSections)) setIsAuditNavOpen(true);
     // Section arrays are rebuilt each render from currentUser; re-run only when the user or page changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoadingUser, location.pathname, currentUser?.id]);
@@ -263,11 +268,16 @@ const LayoutContent = ({ children }) => {
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
 
   const handleLogout = async () => {
-    await userService.logout();
-    LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN);
-    LocalStorageUtil.delete(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
-    LocalStorageUtil.delete(localStorageKeys.CURRENT_USER);
-    window.location.href = '/login';
+    try {
+      await userService.logout();
+    } catch (error) {
+      logger.error({ caller: 'Logging out', payload: error });
+    } finally {
+      LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN);
+      LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
+      LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
+      window.location.href = '/login';
+    }
   };
 
   const NavItem = ({ item }) => {
@@ -332,7 +342,7 @@ const LayoutContent = ({ children }) => {
   // Collapsed desktop sidebar: icons only, no headings, groups separated by separators, no duplicate destinations.
   const compactGroups = (() => {
     const seen = new Set();
-    return [authorizationSections, hrSections, portalSections, adminSections]
+    return [authorizationSections, hrSections, portalSections, adminSections, auditSections]
       .map((sections) =>
         flattenItems(sections).filter((item) => {
           if (seen.has(item.url)) return false;
@@ -420,20 +430,6 @@ const LayoutContent = ({ children }) => {
                     sections={portalSections}
                   />
                 </SidebarGroup>
-
-                {adminSections.length > 0 ? (
-                  <>
-                    <SidebarSeparator className="my-3" />
-                    <SidebarGroup className="p-0">
-                      <NavGroup
-                        title="Administration"
-                        isOpen={isAdminNavOpen}
-                        onOpenChange={setIsAdminNavOpen}
-                        sections={adminSections}
-                      />
-                    </SidebarGroup>
-                  </>
-                ) : null}
               </>
             ) : (
               // Employees and supervisors: direct navigation, no portal dropdowns.
@@ -443,6 +439,27 @@ const LayoutContent = ({ children }) => {
                 </SidebarGroupContent>
               </SidebarGroup>
             )}
+            {!isSidebarCollapsed && adminSections.length > 0 ? (
+              <>
+                <SidebarSeparator className="my-3" />
+                <SidebarGroup className="p-0">
+                  <NavGroup
+                    title="Administration"
+                    isOpen={isAdminNavOpen}
+                    onOpenChange={setIsAdminNavOpen}
+                    sections={adminSections}
+                  />
+                </SidebarGroup>
+              </>
+            ) : null}
+            {!isSidebarCollapsed && auditSections.length > 0 ? (
+              <>
+                <SidebarSeparator className="my-3" />
+                <SidebarGroup className="p-0">
+                  <NavGroup title="Audit" isOpen={isAuditNavOpen} onOpenChange={setIsAuditNavOpen} sections={auditSections} />
+                </SidebarGroup>
+              </>
+            ) : null}
           </SidebarContent>
         )}
 
@@ -491,17 +508,15 @@ const LayoutContent = ({ children }) => {
 };
 
 export default function Layout({ children, currentPageName }) {
-  if (['PublicJobView', 'ScrollBoard', 'login', 'design-system'].includes(currentPageName?.toLowerCase())) return <>{children}</>;
+  if (['publicjobview', 'scrollboard', 'login', 'design-system'].includes(currentPageName?.toLowerCase())) return <>{children}</>;
 
   return (
-    <EmployeeGate>
-      <GlobalContextProvider>
-        <SidebarProvider style={{ '--sidebar-width': '18rem', '--sidebar-width-mobile': '20rem' }}>
-          <NotificationCenterProvider>
-            <LayoutContent>{children}</LayoutContent>
-          </NotificationCenterProvider>
-        </SidebarProvider>
-      </GlobalContextProvider>
-    </EmployeeGate>
+    <GlobalContextProvider>
+      <SidebarProvider style={{ '--sidebar-width': '18rem', '--sidebar-width-mobile': '20rem' }}>
+        <NotificationCenterProvider>
+          <LayoutContent>{children}</LayoutContent>
+        </NotificationCenterProvider>
+      </SidebarProvider>
+    </GlobalContextProvider>
   );
 }

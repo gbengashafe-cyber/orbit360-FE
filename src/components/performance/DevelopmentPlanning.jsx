@@ -1,8 +1,8 @@
-import React from 'react';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { BookOpen } from 'lucide-react';
 
-export default function DevelopmentPlanning({ currentUser }) {
+export default function DevelopmentPlanning() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">

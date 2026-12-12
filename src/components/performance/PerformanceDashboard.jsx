@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Goal, Feedback, CheckIn, Employee, Recognition } from '@/api/entities';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Button } from '@/components/ui/button';
-import { Target, MessageSquare, Calendar, Award, TrendingUp, Users, Clock } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { Target, MessageSquare, Calendar, Award } from 'lucide-react';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -91,7 +90,7 @@ export default function PerformanceDashboard({ currentUser }) {
                 Welcome back, {dashboardData.employee?.first_name}! 👋
               </h2>
               <p className="text-gray-600 mt-1">
-                Here's your performance overview for this quarter
+                Here&apos;s your performance overview for this quarter
               </p>
             </div>
             <div className="text-right">

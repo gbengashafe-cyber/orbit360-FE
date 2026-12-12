@@ -2,7 +2,7 @@ import { StatusBadge } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2 } from 'lucide-react';
-import React from 'react';
+import { getRequestStatus } from './authorization-constants';
 import { getTransactionProps } from './authorization-center.util';
 
 export function TransactionsTable({ moduleName, transactions, setViewingItem, isLoading }) {
@@ -19,7 +19,7 @@ export function TransactionsTable({ moduleName, transactions, setViewingItem, is
             <TableHead>Title/Description</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Created Date</TableHead>
-            <TableHead>{['LOANS'].includes(moduleName?.toUpperCase()) ? 'Reviewed By' : 'Created By'}</TableHead>
+            <TableHead>{moduleName === 'loans' ? 'Reviewed By' : 'Created By'}</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -27,23 +27,22 @@ export function TransactionsTable({ moduleName, transactions, setViewingItem, is
           {transactions?.length > 0 ? (
             transactions.map((transaction) => {
               const { type, description, initiator, createdAt } = getTransactionProps(transaction, moduleName);
+              const status = getRequestStatus(transaction, moduleName);
               return (
-                <React.Fragment key={`${type}-${transaction.id}`}>
-                  <TableRow>
-                    <TableCell className="font-medium capitalize">{type}</TableCell>
-                    <TableCell className="text-ellipsis text-nowrap overflow-hidden max-w-36">{description}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={transaction.status} />
-                    </TableCell>
-                    <TableCell>{createdAt}</TableCell>
-                    <TableCell>{initiator || 'N/A'}</TableCell>
-                    <TableCell>
-                      <Button size="sm" variant="outline" onClick={() => setViewingItem(transaction)}>
-                        View
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                </React.Fragment>
+                <TableRow key={`${type}-${transaction.id}`}>
+                  <TableCell className="font-medium capitalize">{type}</TableCell>
+                  <TableCell className="text-ellipsis text-nowrap overflow-hidden max-w-36">{description}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={status} />
+                  </TableCell>
+                  <TableCell>{createdAt}</TableCell>
+                  <TableCell>{initiator || 'N/A'}</TableCell>
+                  <TableCell>
+                    <Button size="sm" variant="outline" onClick={() => setViewingItem(transaction)}>
+                      View
+                    </Button>
+                  </TableCell>
+                </TableRow>
               );
             })
           ) : (

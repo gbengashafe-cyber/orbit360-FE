@@ -42,11 +42,11 @@ export const employeeService = {
     return signal ? apiClient.get(endpoint, { signal }) : apiClient.get(endpoint);
   },
 
-  approveMaintenance: async (id) => {
-    return apiClient.post(ApiRoutes.employee.approve(id));
+  approveMaintenance: async (id, comment) => {
+    return apiClient.post(ApiRoutes.employee.approve(id), { comment: comment || null });
   },
-  rejectMaintenance: async (id) => {
-    return apiClient.post(ApiRoutes.employee.reject(id));
+  rejectMaintenance: async (id, comment) => {
+    return apiClient.post(ApiRoutes.employee.reject(id), { comment });
   },
 
   async searchEmployees({ page = 1, rows = 10, options }, { signal }) {

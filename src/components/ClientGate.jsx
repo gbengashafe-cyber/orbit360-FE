@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import ClientAuth from "../pages/ClientAuth";
 import Logo from "./Logo";
 
 export default function ClientGate({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [clientInfo, setClientInfo] = useState(null);
+  const [, setClientInfo] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

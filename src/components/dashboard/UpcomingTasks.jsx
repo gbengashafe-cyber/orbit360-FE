@@ -1,4 +1,4 @@
-import React from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,7 +78,7 @@ export default function UpcomingTasks() {
           {upcomingTasks.length === 0 && (
             <div className="p-8 text-center text-slate-500">
               <Calendar className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-              <p>No upcoming tasks. You're all caught up!</p>
+              <p>No upcoming tasks. You&apos;re all caught up!</p>
             </div>
           )}
         </div>

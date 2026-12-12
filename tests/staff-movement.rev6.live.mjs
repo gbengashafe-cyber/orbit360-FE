@@ -68,7 +68,7 @@ async function requestFor(email) {
 
 async function cleanupOwnedLiveFixture() {
   const person = await one(
-    'SELECT u.id userId,e.id employeeId FROM users u JOIN employees e ON e.email=u.email WHERE u.email=?',
+    'SELECT u.id userId,e.id employeeId FROM users u JOIN employees e ON e.id=u.employee_id WHERE u.email=?',
     [liveEmail],
   );
   if (!person) return;
@@ -105,17 +105,18 @@ async function ensureSubject(email, firstName, lastName, staffId) {
   await db.beginTransaction();
   try {
     const [created] = await db.execute(
-      `INSERT INTO users(email,password,first_name,last_name,role,job_role_id,department_id,status,created_at,updated_at)
-       SELECT ?,password,?,?,'user',job_role_id,department_id,'ACTIVE',NOW(),NOW()
+      `INSERT INTO users(email,password,first_name,last_name,profile_type,permission_set,employee_id,status,access_version,failed_login_attempts,created_at,updated_at)
+       SELECT ?,password,?,?,profile_type,permission_set,NULL,'ACTIVE',0,0,NOW(),NOW()
          FROM users WHERE email='sm.fixture.subject.same@example.invalid'`,
       [email, firstName, lastName],
     );
-    await db.execute(
+    const [employee] = await db.execute(
       `INSERT INTO employees(company_id,department_id,job_role_id,created_by,staff_id,email,first_name,last_name,phone,dob,hire_date,annual_basic_salary,nhf_applicable,status,supervisor_id,bank_name,account_name,created_at,updated_at)
        SELECT company_id,department_id,job_role_id,?,?,?, ?,?,'00000000000','1990-01-01','2020-01-01',1200000,0,'ACTIVE',supervisor_id,'FIXTURE BANK','FIXTURE ACCOUNT',NOW(),NOW()
          FROM employees WHERE email='sm.fixture.subject.same@example.invalid'`,
       [created.insertId, staffId, email, firstName, lastName],
     );
+    await db.execute('UPDATE users SET employee_id=? WHERE id=?', [employee.insertId, created.insertId]);
     await db.commit();
   } catch (error) {
     await db.rollback();

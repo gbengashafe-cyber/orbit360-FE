@@ -69,12 +69,12 @@ async function one(sql, values = []) {
 
 async function account(email) {
   const row = await one(
-    `SELECT u.id userId,u.email,u.role,u.status userStatus,e.id employeeId,e.first_name firstName,
+    `SELECT u.id userId,u.email,u.profile_type profileType,u.permission_set permissionSet,u.status userStatus,e.id employeeId,e.first_name firstName,
             e.last_name lastName,e.staff_id staffId,e.status employeeStatus,e.supervisor_id supervisorId,
             jr.title jobRole,d.name department,c.name company,
             CONCAT_WS(' ',s.first_name,s.last_name) supervisorName,s.email supervisorEmail
        FROM users u
-       JOIN employees e ON e.email=u.email
+       JOIN employees e ON e.id=u.employee_id
        LEFT JOIN job_roles jr ON jr.id=e.job_role_id
        LEFT JOIN departments d ON d.id=e.department_id
        LEFT JOIN companies c ON c.id=e.company_id
@@ -92,8 +92,8 @@ async function ensureEmptyAccount() {
   await db.beginTransaction();
   try {
     const [created] = await db.execute(
-      `INSERT INTO users(email,password,first_name,last_name,role,job_role_id,department_id,status,created_at,updated_at)
-       SELECT ?,password,?,?,'user',job_role_id,department_id,'ACTIVE',NOW(),NOW()
+      `INSERT INTO users(email,password,first_name,last_name,profile_type,permission_set,employee_id,status,access_version,failed_login_attempts,created_at,updated_at)
+       SELECT ?,password,?,?,profile_type,permission_set,NULL,'ACTIVE',0,0,NOW(),NOW()
          FROM users WHERE id=?`,
       [
         emptyEmail,
@@ -119,6 +119,7 @@ async function ensureEmptyAccount() {
       ],
     );
     emptyEmployeeId = Number(employee.insertId);
+    await db.execute('UPDATE users SET employee_id=? WHERE id=?', [emptyEmployeeId, emptyUserId]);
     await db.commit();
   } catch (error) {
     await db.rollback();
@@ -147,12 +148,14 @@ async function cleanupOwned() {
 }
 
 async function login(email) {
-  await page.context().clearCookies();
-  await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
+  if (!page.url().startsWith(origin)) {
+    await page.goto(`${origin}/login?bootstrap=${Date.now()}`, { waitUntil: 'domcontentloaded' });
+  }
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
   });
+  await page.context().clearCookies();
   await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(env.TEST_PASSWORD);
@@ -228,14 +231,15 @@ async function saveScreenshot(name) {
 async function apiDecision(id, action) {
   return page.evaluate(
     async ({ id, action }) => {
-      const response = await fetch(`http://localhost:3000/api/v1/leaves/${id}/status`, {
-        method: 'PATCH',
+      const endpoint = action === 'approved' ? 'approval' : 'rejection';
+      const response = await fetch(`http://localhost:3000/api/v1/leaves/${id}/${endpoint}`, {
+        method: 'POST',
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('orbit360-access-token')}`,
         },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ comment: `Employee dashboard live test ${action}` }),
       });
       return { status: response.status, body: await response.text() };
     },
@@ -274,7 +278,7 @@ try {
 
   const [createdLeave] = await db.execute(
     `INSERT INTO leaves(employee_id,start_date,end_date,type,status,reason,leave_period,created_at,updated_at)
-     VALUES(?,'2028-06-12','2028-06-13','personal','pending',?,'full_day',NOW(6),NOW(6))`,
+     VALUES(?,'2028-06-12','2028-06-13','personal','PENDING_APPROVAL',?,'full_day',NOW(6),NOW(6))`,
     [empty.employeeId, runTag],
   );
   ownedLeaveId = Number(createdLeave.insertId);
@@ -283,7 +287,7 @@ try {
   let changedSummary = await dashboardApi(ordinary.employeeId);
   assert.equal(changedSummary.body.data.pendingRequests, 1);
   assert.equal(changedSummary.body.data.recentRequests[0].id, String(ownedLeaveId));
-  assert.equal(changedSummary.body.data.recentRequests[0].status, 'pending');
+  assert.equal(changedSummary.body.data.recentRequests[0].status, 'PENDING_APPROVAL');
 
   assert.ok(empty.supervisorEmail, 'Disposable employee needs a persisted supervisor');
   const decisionSupervisor = await account(empty.supervisorEmail);
@@ -346,7 +350,7 @@ try {
   assert.ok(employmentAvatarBox.x < employmentNameBox.x);
   assert.ok(Math.abs(employmentAvatarBox.y + employmentAvatarBox.height / 2 - (employmentNameBox.y + employmentNameBox.height / 2)) < 2);
   await saveScreenshot('followup-hr-avatar-1440');
-  await page.getByRole('button', { name: /Employee portal/i }).click();
+  await page.getByRole('button', { name: /^Authorization/i }).click();
   assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 1);
 
   await login(seededHrManager.email);
@@ -387,7 +391,7 @@ try {
     ['Request loan', '/employee-cooperative'],
     ['Request training', '/request-training'],
     ['View payslips', '/my-payslips'],
-    ['View documents', '/companydocuments'],
+    ['View documents', '/company-documents'],
     ['Submit a complaint', '/staff-complaints'],
   ];
   for (const [label, path] of quickActions) {
@@ -502,5 +506,5 @@ try {
   await context.close();
   await cleanupOwned();
   await db.end();
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 });
 }

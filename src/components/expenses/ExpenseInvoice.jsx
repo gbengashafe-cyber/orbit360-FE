@@ -1,4 +1,4 @@
-import React from 'react';
+
 import Logo from '../Logo';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 
@@ -90,7 +90,7 @@ export default function ExpenseInvoice({ request, logs = [] }) {
                         </TableCell>
                         <TableCell>
                             <p>{log.user_name}</p>
-                            {log.comment && <p className="text-xs italic text-gray-600">"{log.comment}"</p>}
+                            {log.comment && <p className="text-xs italic text-gray-600">&quot;{log.comment}&quot;</p>}
                         </TableCell>
                     </TableRow>
                 ))}

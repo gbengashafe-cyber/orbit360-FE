@@ -2,6 +2,21 @@ import { apiClient, makeQueryParams } from './apiClient';
 import { ApiRoutes } from './apiRoutes';
 
 export const departmentService = {
+  async getManagedDepartments(page = 1, rows = 10) {
+    return apiClient.get(`/v1/departments/manage?page=${page}&rows=${rows}`);
+  },
+  async getChangeRequests(page = 1, rows = 10) {
+    return apiClient.get(`/v1/departments/change-requests?page=${page}&rows=${rows}`);
+  },
+  async submitChange(id, data) {
+    return apiClient.post(id ? `/v1/departments/${id}/change-requests` : '/v1/departments/change-requests', data);
+  },
+  async approveChange(id, comment) {
+    return apiClient.post(`/v1/departments/change-requests/${id}/approval`, { comment: comment || null });
+  },
+  async rejectChange(id, comment) {
+    return apiClient.post(`/v1/departments/change-requests/${id}/rejection`, { comment });
+  },
   async getDepartments({ page = 1, rows = 10, options }) {
     if (options) {
       const queryParams = makeQueryParams(options);

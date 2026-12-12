@@ -1,4 +1,3 @@
-import { employeeService } from '@/api';
 import { useDebounce } from '@/api/apiClient';
 import { companyService } from '@/api/company.service';
 import { departmentService } from '@/api/department.service';
@@ -26,7 +25,7 @@ import { useEmployeeCompensation } from './hooks/use-employee-compensation';
 import { useSupervisorSearch } from './hooks/use-supervisor-search';
 
 export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, allCompanies = [] }) {
-  const [employeeLoans, setEmployeeLoans] = useState([]);
+  const [employeeLoans] = useState(() => employee?.loans?.filter((loan) => loan.status === 'active') || []);
   const [query, setQuery] = useState('');
   const [shouldCreateUser, setShouldCreateUser] = useState(true);
   const [open, setOpen] = useState(false);
@@ -89,21 +88,6 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
 
   const compensation = useEmployeeCompensation(formData, employeeLoans);
 
-  useEffect(() => {
-    async function loadEmployeeLoans() {
-      try {
-        if (employee?.id) {
-          const employeeData = await employeeService.getEmployeeById(employee.id);
-          const activeLoans = employeeData.data.loans.filter((l) => l.status === 'active');
-          setEmployeeLoans(activeLoans);
-        }
-      } catch (error) {
-        logger.error({ caller: 'Employee form - load employee data', payload: error });
-        toast.error('Error', { description: error.message ?? 'Unable to load employee loan data' });
-      }
-    }
-    loadEmployeeLoans();
-  }, [employee?.id]);
 
   useEffect(() => {
     const loadCompanyDepartments = async () => {
@@ -742,8 +726,8 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                         Create User Account for this Employee
                       </label>
                       <p className="text-sm text-muted-foreground">
-                        This will create a user profile, granting access to the Employee Self-Service Portal. An email will be
-                        sent with instructions to log in via their Google account.
+                        After the employee request is approved, a user account will be created and sign-in instructions will be sent
+                        according to the configured authentication method.
                       </p>
                     </div>
                   </div>

@@ -6,19 +6,30 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PENDING_STATES } from '@/constants/pendingState';
 import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { getRequestStatus } from './authorization-constants';
 
-export const AuthorizationViewDialog = ({
-  moduleName,
-  onOpenChange,
-  viewingItem,
-  canAuthorize,
-  handleAuthorize,
-  authorizeError,
-  authorizing,
-  setApprovalNote,
-  approverNote,
-}) => {
+const DEFAULT_ERROR = 'Unable to process this request. Kindly contact the system administrator';
+
+export const AuthorizationViewDialog = ({ moduleName, onOpenChange, viewingItem, canAuthorize, authorizing, onAuthorize }) => {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
   const { initiator } = getTransactionProps(viewingItem, moduleName);
+  const status = getRequestStatus(viewingItem, moduleName);
+  const canDecide = canAuthorize && PENDING_STATES.includes(status?.toLowerCase());
+
+  const submit = async (action) => {
+    if (action === 'reject' && !note.trim()) {
+      setError('A note is required when rejecting a request.');
+      return;
+    }
+    setError('');
+    try {
+      await onAuthorize(viewingItem, action, note.trim());
+    } catch (submitError) {
+      setError(submitError?.message || DEFAULT_ERROR);
+    }
+  };
   return (
     <Dialog open={!!viewingItem} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col gap-y-0 p-0">
@@ -31,22 +42,17 @@ export const AuthorizationViewDialog = ({
             <div className="space-y-6 px-6">
               <RequestDetailsView
                 item={
-                  moduleName?.toLowerCase() === 'loans'
-                    ? { ...viewingItem, _calculations: LoanUtil.calculations(viewingItem) }
-                    : viewingItem
+                  moduleName === 'loans' ? { ...viewingItem, _calculations: LoanUtil.calculations(viewingItem) } : viewingItem
                 }
                 moduleName={moduleName}
               />
 
-              {/* Notes */}
-              <form>
-                <div className="space-y-2">
-                  <Label htmlFor="approverNote">Notes</Label>
-                  <Textarea id="approverNote" value={approverNote} onChange={(e) => setApprovalNote(e.target.value)} />
-                </div>
-              </form>
+              <div className="space-y-2">
+                <Label htmlFor="approverNote">Notes (required for rejection)</Label>
+                <Textarea id="approverNote" value={note} onChange={(event) => setNote(event.target.value)} />
+              </div>
 
-              {authorizeError ? <div className="text-red-900 bg-red-100 rounded-lg py-2 px-3">{authorizeError}</div> : null}
+              {error ? <div className="text-red-900 bg-red-100 rounded-lg py-2 px-3">{error}</div> : null}
 
               <div className="pt-4 border-t space-y-3 bg-gray-50 p-4 rounded-lg -mx-6">
                 <div className="grid grid-cols-2 gap-4 text-sm">
@@ -77,19 +83,12 @@ export const AuthorizationViewDialog = ({
             </div>
           )}
           <DialogFooter className="sticky bottom-0 bg-white z-10 border-t">
-            {viewingItem && canAuthorize && PENDING_STATES.includes(viewingItem.status?.toLowerCase()) ? (
+            {canDecide ? (
               <div className="flex w-full flex-wrap justify-end gap-3 p-6">
-                <Button
-                  onClick={() => handleAuthorize(viewingItem, 'reject', moduleName)}
-                  disabled={authorizing}
-                  variant="outline"
-                >
+                <Button onClick={() => submit('reject')} disabled={authorizing} variant="outline">
                   Reject
                 </Button>
-                <Button
-                  onClick={() => handleAuthorize(viewingItem, 'approve', moduleName)}
-                  disabled={authorizing}
-                >
+                <Button onClick={() => submit('approve')} disabled={authorizing}>
                   {authorizing ? 'Processing...' : 'Authorize'}
                 </Button>
               </div>

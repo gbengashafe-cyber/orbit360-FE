@@ -24,7 +24,7 @@ export class LocalStorageUtil {
     }
   };
 
-  static delete = (key) => {
+  static remove = (key) => {
     this.validateKey(key);
 
     localStorage.removeItem(key);

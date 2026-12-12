@@ -1,6 +1,5 @@
 
-import React, { useState } from 'react';
-import { ExpenseCategory } from '@/api/entities';
+import { useState } from 'react';
 import { UploadFile } from '@/api/integrations';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

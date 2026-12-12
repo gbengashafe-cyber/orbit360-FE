@@ -1,18 +1,8 @@
-import React from "react";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { 
-  Bug, 
-  CheckSquare, 
-  Circle, 
-  AlertTriangle, 
-  Target, 
-  Zap,
-  ArrowUp,
-  ArrowDown,
-  Minus
-} from "lucide-react";
+import { Bug, CheckSquare, Circle, Target, Zap, ArrowUp, ArrowDown, Minus } from "lucide-react";
 
 const ISSUE_TYPE_ICONS = {
   epic: Target,
@@ -21,14 +11,6 @@ const ISSUE_TYPE_ICONS = {
   bug: Bug,
   subtask: Minus,
   improvement: Zap
-};
-
-const PRIORITY_COLORS = {
-  highest: "text-red-600",
-  high: "text-orange-600",
-  medium: "text-yellow-600",
-  low: "text-green-600",
-  lowest: "text-blue-600"
 };
 
 export default function IssueCard({ issue, users, onClick }) {

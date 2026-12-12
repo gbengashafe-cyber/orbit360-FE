@@ -6,8 +6,16 @@ import { leaveSchema } from './leave';
 import { loanSchema } from './loan';
 import { payrollBatchSchema } from './payroll-batch';
 import { trainingRequestSchema } from './training-request';
+import { userSchema } from './user';
+import { jobRoleSchema } from './job-role';
+import { departmentSchema } from './department';
+import { companySchema } from './company';
 
 export const MODULE_SCHEMAS = {
+  users: userSchema,
+  'job roles': jobRoleSchema,
+  departments: departmentSchema,
+  companies: companySchema,
   payrolls: payrollBatchSchema,
   loans: loanSchema,
   employees: EmployeeSchema,

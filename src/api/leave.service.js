@@ -10,6 +10,10 @@ export const leaveService = {
     return apiClient.get(ApiRoutes.GetLeaveById(id));
   },
 
+  async downloadDocument(id, documentId) {
+    return apiClient.get(ApiRoutes.GetLeaveDocument(id, documentId), { responseType: 'blob' });
+  },
+
   async getLeavesByEmployee(employeeId, page = 1, rows = 10) {
     return apiClient.get(`${ApiRoutes.GetLeavesByEmployee(employeeId)}?page=${page}&rows=${rows}`);
   },
@@ -42,14 +46,12 @@ export const leaveService = {
     return apiClient.get(ApiRoutes.GetLeaveBalance(employeeId));
   },
 
-  async updateLeaveStatus(id, status, rejectionReason = null) {
-    const payload = { action: status };
-    if (rejectionReason) {
-      payload.rejection_reason = rejectionReason;
-    }
-    return apiClient.patch(ApiRoutes.UpdateLeaveStatus(id), payload);
+  async approveLeave(id, comment) {
+    return apiClient.post(ApiRoutes.ApproveLeave(id), { comment: comment || null });
   },
-
+  async rejectLeave(id, comment) {
+    return apiClient.post(ApiRoutes.RejectLeave(id), { comment });
+  },
   async calculateLeaveDays(data) {
     return apiClient.post(ApiRoutes.CalculateLeaveDays, data);
   },

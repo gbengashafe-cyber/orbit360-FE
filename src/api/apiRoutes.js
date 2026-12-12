@@ -10,7 +10,6 @@ export class ApiRoutes {
   static RefreshToken = '/auth/refresh';
   static Logout = '/auth/logout';
   static GetCurrentUser = '/auth/me';
-  static GoogleCallback = '/auth/google/callback';
 
   static pendingAuthorization = {
     pendingItems: '/v1/pending-authorization',
@@ -21,9 +20,10 @@ export class ApiRoutes {
   // Users
   static GetUsers = '/v1/users';
   static GetUserById = (id) => `/v1/users/${id}`;
-  static CreateUser = '/v1/users';
   static UpdateUser = (id) => `/v1/users/${id}`;
   static DeleteUser = (id) => `/v1/users/${id}`;
+
+  static user = { createUser: '/v1/users' };
 
   // Employees
   static GetEmployees = '/v1/employees';
@@ -70,8 +70,8 @@ export class ApiRoutes {
   static CloseJobPosting = (id) => `/v1/recruitment/postings/${id}/close`;
 
   static jobPosting = {
-    approve: (id) => `/v1/recruitment/postings/${id}/approve`,
-    reject: (id) => `/v1/recruitment/postings/${id}/reject`,
+    approve: (id) => `/v1/recruitment/postings/${id}/approval`,
+    reject: (id) => `/v1/recruitment/postings/${id}/rejection`,
   };
 
   // Recruitment - Job Applications
@@ -100,14 +100,16 @@ export class ApiRoutes {
   // Leave Management
   static GetLeaves = '/v1/leaves';
   static GetLeaveById = (id) => `/v1/leaves/${id}`;
+  static GetLeaveDocument = (id, documentId) => `/v1/leaves/${id}/documents/${documentId}`;
   static CreateLeave = '/v1/leaves';
   static UpdateLeave = (id) => `/v1/leaves/${id}`;
   static DeleteLeave = (id) => `/v1/leaves/${id}`;
   static GetLeavesByEmployee = (employeeId) => `/v1/leaves/employee/${employeeId}`;
   static GetLeaveTypes = '/v1/leaves/types';
   static GetLeaveBalance = (employeeId) => `/v1/leaves/balance/${employeeId}`;
-  static CalculateLeaveDays = '/v1/leave/calculate/days';
-  static UpdateLeaveStatus = (id) => `/v1/leaves/${id}/status`;
+  static CalculateLeaveDays = '/v1/leaves/calculate/days';
+  static ApproveLeave = (id) => `/v1/leaves/${id}/approval`;
+  static RejectLeave = (id) => `/v1/leaves/${id}/rejection`;
 
   // Exit Management
   static GetExits = '/v1/exits';
@@ -116,8 +118,10 @@ export class ApiRoutes {
   static UpdateExit = (id) => `/v1/exits/${id}`;
   static DeleteExit = (id) => `/v1/exits/${id}`;
   static GetExitsByEmployee = (employeeId) => `/v1/exits/employee/${employeeId}`;
-  static ReviewExit = (id) => `/v1/exits/${id}/review`;
-  static ApproveExit = (id) => `/v1/exits/${id}/approve`;
+  static ApproveExitReview = (id) => `/v1/exits/${id}/review/approval`;
+  static RejectExitReview = (id) => `/v1/exits/${id}/review/rejection`;
+  static ApproveExit = (id) => `/v1/exits/${id}/approval`;
+  static RejectExit = (id) => `/v1/exits/${id}/rejection`;
 
   // HR Documents
   static InitializeDocuments = '/v1/hr-documents/initialize';
@@ -191,8 +195,8 @@ export class ApiRoutes {
     cancelRequest: (loanId) => `/v1/employees/loans/${loanId}/cancellation`,
     reviewRequest: (loanId) => `/v1/loans/${loanId}/reviews`,
     getMyLoans: '/v1/employees/loans',
-    approve: (id) => `/v1/loans/${id}/approve`,
-    reject: (id) => `/v1/loans/${id}/reject`,
+    approve: (id) => `/v1/loans/${id}/approval`,
+    reject: (id) => `/v1/loans/${id}/rejection`,
     loanTypes: '/v1/loans/types',
   };
 
@@ -234,12 +238,15 @@ export class ApiRoutes {
   static TrainingRequests = '/v1/training-requests';
   static SubmitTrainingRequest = () => `${ApiRoutes.TrainingRequests}`;
   static GetTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
-  static SupervisorApproveTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}/supervisor-approval`;
-  static HRReviewTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}/hr-review`;
-  static FinalApproveTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}/final-approval`;
   static DeleteTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
 
   static training = {
+    approveSupervisor: (id) => `${ApiRoutes.TrainingRequests}/${id}/supervisor/approval`,
+    rejectSupervisor: (id) => `${ApiRoutes.TrainingRequests}/${id}/supervisor/rejection`,
+    approveHr: (id) => `${ApiRoutes.TrainingRequests}/${id}/hr/approval`,
+    rejectHr: (id) => `${ApiRoutes.TrainingRequests}/${id}/hr/rejection`,
+    approveFinal: (id) => `${ApiRoutes.TrainingRequests}/${id}/final/approval`,
+    rejectFinal: (id) => `${ApiRoutes.TrainingRequests}/${id}/final/rejection`,
     employeeRequests: '/v1/employees/training-requests',
   };
 

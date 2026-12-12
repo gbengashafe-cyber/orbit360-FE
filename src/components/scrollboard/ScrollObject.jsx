@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Scroll } from '@/api/entities';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -17,12 +17,14 @@ const renderShape = (object, theme) => {
             return <rect x={strokeWidth/2} y={strokeWidth/2} width={width - strokeWidth} height={height - strokeWidth} rx="3" fill={fill} stroke={color} strokeWidth={strokeWidth} />;
         case 'circle':
             return <circle cx={width/2} cy={height/2} r={Math.min(width, height)/2 - strokeWidth/2} fill={fill} stroke={color} strokeWidth={strokeWidth} />;
-        case 'triangle':
+        case 'triangle': {
             const points = `${width/2},${strokeWidth} ${strokeWidth},${height-strokeWidth} ${width-strokeWidth},${height-strokeWidth}`;
             return <polygon points={points} fill={fill} stroke={color} strokeWidth={strokeWidth} />;
-        case 'arrow':
+        }
+        case 'arrow': {
              const arrowPoints = `M${strokeWidth*2},${height/2} L${width - strokeWidth*2},${height/2} M${width - strokeWidth*3},${height/2 - height/4} L${width - strokeWidth},${height/2} L${width - strokeWidth*3},${height/2 + height/4}`;
             return <path d={arrowPoints} stroke={color} strokeWidth={strokeWidth} fill="transparent" strokeLinecap="round" />;
+        }
         default:
             return null;
     }

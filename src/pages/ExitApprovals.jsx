@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { apiClient, apiRoutes, userService } from '@/api';
 import { showToast } from '@/utils/toast';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState, PageHeader } from '@/components/system';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 
 export default function ExitApprovals() {
-  const [currentUser, setCurrentUser] = useState(null);
+  const [, setCurrentUser] = useState(null);
   const [pendingExits, setPendingExits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [canViewApprovals, setCanViewApprovals] = useState(false);
@@ -150,7 +150,7 @@ export default function ExitApprovals() {
 
   const handleOpenDetails = (exit) => {
     initializeClearanceChecks(exit);
-    setRejectionReason(exit?.hrComments || '');
+    setRejectionReason(exit?.reviewerComment || '');
     setDetailsDialog({ open: true, exit });
   };
 
@@ -194,12 +194,9 @@ export default function ExitApprovals() {
         supervisorClearance: clearanceChecks.supervisor,
         financeClearance: clearanceChecks.finance,
         hrClearance: clearanceChecks.hr,
-        reviewerComments: rejectionReason?.trim() || undefined,
       });
 
-      await apiClient.patch(apiRoutes.ReviewExit(detailsDialog.exit.id), {
-        action: 'approved',
-      });
+      await apiClient.post(apiRoutes.ApproveExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() || null });
 
       showToast.success('Exit request approved successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
@@ -218,12 +215,7 @@ export default function ExitApprovals() {
     }
 
     try {
-      await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), {
-        status: 'rejected',
-        hrApprovalStatus: 'rejected',
-        reviewerDate: new Date().toISOString(),
-        hrComments: rejectionReason.trim(),
-      });
+      await apiClient.post(apiRoutes.RejectExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() });
       showToast.success('Exit request rejected successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
       await loadData();

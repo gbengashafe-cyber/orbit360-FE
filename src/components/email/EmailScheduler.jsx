@@ -1,10 +1,10 @@
-import React from 'react';
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { ScheduledEmail } from "@/api/entities";
-import { Clock, Trash2, Calendar, Mail } from "lucide-react";
+import { Clock, Trash2, Calendar } from "lucide-react";
 import { format } from "date-fns";
 
 export default function EmailScheduler({ scheduledEmails, onRefresh }) {

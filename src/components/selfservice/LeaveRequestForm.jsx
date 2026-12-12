@@ -232,6 +232,7 @@ export default function LeaveRequestForm({ onSubmit, onCancel, employees }) {
             Cancel
           </Button>
         </DialogClose>
+        {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
         <Button type="submit" disabled={loading}>
           {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
           Submit Request

@@ -1,8 +1,8 @@
-import React from 'react';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Calendar } from 'lucide-react';
 
-export default function CheckInScheduler({ currentUser }) {
+export default function CheckInScheduler() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">

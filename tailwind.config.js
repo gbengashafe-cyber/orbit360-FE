@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-const defaultTheme = require('tailwindcss/defaultTheme');
+import defaultTheme from 'tailwindcss/defaultTheme.js';
+import tailwindcssAnimate from 'tailwindcss-animate';
 
 // Orbit 360 neutrals (DESIGN.md §2). `gray` and `slate` both point here so existing grey classes
 // across the app pick up the slightly blue-biased neutrals without editing every page.
@@ -24,7 +25,7 @@ const statusTone = (name) => ({
   line: `var(--status-${name}-line)`,
 });
 
-module.exports = {
+export default {
   darkMode: ['class'],
   content: ['./index.html', './src/**/*.{ts,tsx,js,jsx}'],
   theme: {
@@ -135,5 +136,5 @@ module.exports = {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [tailwindcssAnimate],
 };

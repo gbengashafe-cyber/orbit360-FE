@@ -61,9 +61,7 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
                         <DropdownMenuItem className="text-destructive" onClick={() => onSuspend(employee.id)}>
                           <UserMinus className="w-4 mr-2" /> Suspend
                         </DropdownMenuItem>
-                        {/* <DropdownMenuItem onClick={() => onResendInstructions(employee)}>
-                          <Mail className="w-4 h-4 mr-2" /> Resend Login Instructions
-                        </DropdownMenuItem>  */}
+
                         {employee.status?.toLowerCase() !== 'exited' && (
                           <DropdownMenuItem className="text-destructive" onClick={() => onTerminate(employee.id)}>
                             <UserX className="w-4 mr-2" /> Terminate

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import logo from '../../orbit360_logo-new.png';
 
 export const LoginPage = () => {
@@ -27,6 +27,7 @@ export const LoginPage = () => {
 
       const response = await APIWithoutAuth.post(ApiRoutes.Login, { email, password });
 
+      LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
       LocalStorageUtil.save(response.data.data.expiresAt * 1000, localStorageKeys.ACCESS_TOKEN_EXPIRES_AT);
       LocalStorageUtil.save(response.data.data.accessToken, localStorageKeys.ACCESS_TOKEN);
 
@@ -100,6 +101,9 @@ export const LoginPage = () => {
               <Button type="submit" disabled={loading} className="h-11 w-full font-semibold">
                 {loading ? 'Logging In...' : 'Log In'}
               </Button>
+              <Link className="text-sm text-blue-700 underline" to="/request-password-setup">
+                Forgot password?
+              </Link>
             </div>
             {error ? (
               <div className="my-4">

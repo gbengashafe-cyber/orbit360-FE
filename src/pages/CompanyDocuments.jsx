@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { apiClient, apiRoutes } from '@/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Folder, File, ArrowLeft, Home, FileText, Loader2, Download } from 'lucide-react';
+import { Folder, ArrowLeft, Home, Loader2, Download } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
@@ -38,15 +38,11 @@ export default function CompanyDocuments() {
     }
   };
 
-  const currentFolderName = currentFolder 
-    ? folders.find(f => f.id === currentFolder)?.name 
-    : 'Root';
-  const parentFolderId = currentFolder 
-    ? folders.find(f => f.id === currentFolder)?.parent_folder_id 
-    : null;
+  const currentFolderName = currentFolder ? folders.find((f) => f.id === currentFolder)?.name : 'Root';
+  const parentFolderId = currentFolder ? folders.find((f) => f.id === currentFolder)?.parent_folder_id : null;
 
-  const displayedFolders = folders.filter(f => f.parent_folder_id === currentFolder);
-  const displayedDocuments = documents.filter(d => d.folder_id === currentFolder);
+  const displayedFolders = folders.filter((f) => f.parent_folder_id === currentFolder);
+  const displayedDocuments = documents.filter((d) => d.folder_id === currentFolder);
 
   const handleDownload = (doc) => {
     if (doc.file_url.startsWith('data:')) {
@@ -106,19 +102,11 @@ export default function CompanyDocuments() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               {currentFolder && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={() => setCurrentFolder(parentFolderId)}
-                >
+                <Button variant="ghost" size="icon" onClick={() => setCurrentFolder(parentFolderId)}>
                   <ArrowLeft className="w-4 h-4" />
                 </Button>
               )}
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                onClick={() => setCurrentFolder(null)}
-              >
+              <Button variant="ghost" size="icon" onClick={() => setCurrentFolder(null)}>
                 <Home className="w-4 h-4" />
               </Button>
               <CardTitle>Current Folder: {currentFolderName}</CardTitle>
@@ -141,9 +129,9 @@ export default function CompanyDocuments() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Folders */}
-            {displayedFolders.map(folder => (
-              <Card 
-                key={folder.id} 
+            {displayedFolders.map((folder) => (
+              <Card
+                key={folder.id}
                 className="hover:shadow-md transition-shadow cursor-pointer"
                 onClick={() => setCurrentFolder(folder.id)}
               >
@@ -158,31 +146,19 @@ export default function CompanyDocuments() {
             ))}
 
             {/* Documents */}
-            {displayedDocuments.map(doc => (
+            {displayedDocuments.map((doc) => (
               <Card key={doc.id} className="hover:shadow-md transition-shadow">
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3 mb-3">
-                    <span className="text-2xl flex-shrink-0">
-                      {getDocumentIcon(doc.document_type)}
-                    </span>
+                    <span className="text-2xl flex-shrink-0">{getDocumentIcon(doc.document_type)}</span>
                     <div className="flex-1 min-w-0">
-                      <p 
-                        className="font-medium text-gray-900 truncate" 
-                        title={doc.name}
-                      >
+                      <p className="font-medium text-gray-900 truncate" title={doc.name}>
                         {doc.name}
                       </p>
-                      <Badge className={`${getDocumentBadgeColor(doc.document_type)} text-xs mt-1`}>
-                        {doc.document_type}
-                      </Badge>
+                      <Badge className={`${getDocumentBadgeColor(doc.document_type)} text-xs mt-1`}>{doc.document_type}</Badge>
                     </div>
                   </div>
-                  <Button
-                    onClick={() => handleDownload(doc)}
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                  >
+                  <Button onClick={() => handleDownload(doc)} variant="outline" size="sm" className="w-full">
                     <Download className="w-4 h-4 mr-2" />
                     Download
                   </Button>

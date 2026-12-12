@@ -25,23 +25,12 @@ export const trainingService = {
     return await apiClient.get(apiRoutes.GetTrainingRequest(requestId));
   },
 
-  supervisorApprove: (requestId, approved, supervisorNote = '') => {
-    return apiClient.put(apiRoutes.SupervisorApproveTrainingRequest(requestId), {
-      approved,
-      supervisorNote,
-    });
-  },
-
-  hrReview: (requestId, payload) => {
-    return apiClient.put(apiRoutes.HRReviewTrainingRequest(requestId), payload);
-  },
-
-  finalApprove: (requestId, approved, finalNote = '') => {
-    return apiClient.put(apiRoutes.FinalApproveTrainingRequest(requestId), {
-      approved,
-      finalNote,
-    });
-  },
+  approveSupervisor: (id, comment) => apiClient.post(ApiRoutes.training.approveSupervisor(id), { comment: comment || null }),
+  rejectSupervisor: (id, comment) => apiClient.post(ApiRoutes.training.rejectSupervisor(id), { comment }),
+  approveFinal: (id, comment) => apiClient.post(ApiRoutes.training.approveFinal(id), { comment: comment || null }),
+  rejectFinal: (id, comment) => apiClient.post(ApiRoutes.training.rejectFinal(id), { comment }),
+  approveHr: (id, comment) => apiClient.post(ApiRoutes.training.approveHr(id), { comment: comment || null }),
+  rejectHr: (id, comment) => apiClient.post(ApiRoutes.training.rejectHr(id), { comment }),
 
   deleteRequest: async (requestId) => {
     try {

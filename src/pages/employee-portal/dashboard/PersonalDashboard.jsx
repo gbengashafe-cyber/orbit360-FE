@@ -11,7 +11,7 @@ import { userFullName, userInitials } from '@/utils/user-initials';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-const actions = [['Request leave', '/leave-management'], ['Request loan', '/employee-cooperative'], ['Request training', '/request-training'], ['View payslips', '/my-payslips'], ['View documents', '/companydocuments'], ['Submit a complaint', '/staff-complaints']];
+const actions = [['Request leave', '/leave-management'], ['Request loan', '/employee-cooperative'], ['Request training', '/request-training'], ['View payslips', '/my-payslips'], ['View documents', '/company-documents'], ['Submit a complaint', '/staff-complaints']];
 
 export function PersonalDashboard() {
   const { currentUser } = useGlobalContext();

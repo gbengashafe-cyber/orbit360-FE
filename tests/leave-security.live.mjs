@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
 const origin = 'http://localhost:5173';
@@ -64,10 +65,10 @@ async function one(sql, values = []) {
 
 async function person(email) {
   const row = await one(
-    `SELECT u.id userId,u.email,u.role,u.status,e.id employeeId,e.supervisor_id supervisorId,jr.title jobRole
+    `SELECT u.id userId,u.email,u.profile_type profileType,u.permission_set permissionSet,u.status,e.id employeeId,e.supervisor_id supervisorId,jr.title jobRole
        FROM users u
-       JOIN employees e ON e.email=u.email
-       LEFT JOIN job_roles jr ON jr.id=u.job_role_id
+       JOIN employees e ON e.id=u.employee_id
+       LEFT JOIN job_roles jr ON jr.id=e.job_role_id
       WHERE u.email=?`,
     [email],
   );
@@ -88,13 +89,19 @@ async function createLeave(employeeId, status, suffix, startDate, endDate) {
 }
 
 async function login(email) {
-  await page.context().clearCookies();
-  await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
+  if (!page.url().startsWith(origin)) await page.goto(`${origin}/login?isolated=${Date.now()}`, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
   });
-  await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
+  await page.context().clearCookies();
+  try {
+    await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
+  } catch (error) {
+    if (!String(error?.message).includes('ERR_ABORTED')) throw error;
+    await pause(250);
+    await page.goto(`${origin}/login?fixture=${encodeURIComponent(email)}`, { waitUntil: 'domcontentloaded' });
+  }
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(env.TEST_PASSWORD);
   await page.getByRole('button', { name: 'Log In', exact: true }).click();
@@ -119,14 +126,15 @@ async function callDelete(id, authenticated = true) {
 async function callDecision(id, action) {
   return page.evaluate(
     async ({ id, action }) => {
-      const response = await fetch(`http://localhost:3000/api/v1/leaves/${id}/status`, {
-        method: 'PATCH',
+      const endpoint = action === 'approved' ? 'approval' : 'rejection';
+      const response = await fetch(`http://localhost:3000/api/v1/leaves/${id}/${endpoint}`, {
+        method: 'POST',
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('orbit360-access-token')}`,
         },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ comment: `Leave security live test ${action}` }),
       });
       return { status: response.status, body: await response.text() };
     },
@@ -152,7 +160,7 @@ try {
   const hrOfficer = await person('sm.fixture.hr.officer@example.invalid');
   const victimPendingId = await createLeave(
     victim.employeeId,
-    'pending',
+    'PENDING_APPROVAL',
     'protected employee request',
     '2027-02-22',
     '2027-02-23',
@@ -166,14 +174,14 @@ try {
   );
   const ownerPendingId = await createLeave(
     owner.employeeId,
-    'pending',
+    'PENDING_APPROVAL',
     'eligible owner request',
     '2027-02-15',
     '2027-02-16',
   );
   const supervisorFlowId = await createLeave(
     victim.employeeId,
-    'pending',
+    'PENDING_APPROVAL',
     'legitimate supervisor workflow',
     '2027-02-25',
     '2027-02-26',
@@ -187,12 +195,12 @@ try {
   });
   const unauthenticated = await callDelete(victimPendingId, false);
   assert.equal(unauthenticated.status, 401, unauthenticated.body);
-  await assertExists(victimPendingId, 'pending');
+  await assertExists(victimPendingId, 'PENDING_APPROVAL');
 
   await login(owner.email);
   const crossEmployee = await callDelete(victimPendingId);
   assert.equal(crossEmployee.status, 403, crossEmployee.body);
-  await assertExists(victimPendingId, 'pending');
+  await assertExists(victimPendingId, 'PENDING_APPROVAL');
 
   const ineligible = await callDelete(ownerApprovedId);
   assert.equal(ineligible.status, 400, ineligible.body);
@@ -201,7 +209,7 @@ try {
   await login(supervisor.email);
   const supervisorAttempt = await callDelete(victimPendingId);
   assert.equal(supervisorAttempt.status, 403, supervisorAttempt.body);
-  await assertExists(victimPendingId, 'pending');
+  await assertExists(victimPendingId, 'PENDING_APPROVAL');
   const supervisorDecision = await callDecision(supervisorFlowId, 'rejected');
   assert.equal(supervisorDecision.status, 200, supervisorDecision.body);
   await assertExists(supervisorFlowId, 'rejected');
@@ -209,7 +217,7 @@ try {
   await login(hrOfficer.email);
   const hrAttempt = await callDelete(victimPendingId);
   assert.equal(hrAttempt.status, 403, hrAttempt.body);
-  await assertExists(victimPendingId, 'pending');
+  await assertExists(victimPendingId, 'PENDING_APPROVAL');
 
   await login(owner.email);
   await page.goto(`${origin}/leave-management`);
@@ -243,7 +251,7 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: 'Leave management' }).waitFor({ timeout: 20_000 });
   assert.equal(await one('SELECT id FROM leaves WHERE id=?', [ownerPendingId]), null);
-  await assertExists(victimPendingId, 'pending');
+  await assertExists(victimPendingId, 'PENDING_APPROVAL');
   await assertExists(ownerApprovedId, 'approved');
   assert.deepEqual(unexpectedServerResponses, []);
 

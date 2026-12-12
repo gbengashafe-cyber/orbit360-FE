@@ -590,12 +590,22 @@ export default function Payroll() {
                       <TableCell>{new Date(report.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
-                          <a href={report.fileUrl} target="_blank" rel="noopener noreferrer" download>
-                            <Button size="sm" variant="outline">
-                              <Download className="w-4 h-4 mr-1" />
-                              Download
-                            </Button>
-                          </a>
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            try {
+                              const blob = await payrollService.downloadUploadedPayroll(report.id);
+                              const url = URL.createObjectURL(blob);
+                              const link = document.createElement('a');
+                              link.href = url;
+                              link.download = report.fileName;
+                              link.click();
+                              URL.revokeObjectURL(url);
+                            } catch (error) {
+                              toast.error(error?.message || 'Unable to download payroll report');
+                            }
+                          }}>
+                            <Download className="w-4 h-4 mr-1" />
+                            Download
+                          </Button>
                           <Button
                             size="sm"
                             variant="destructive"

@@ -58,11 +58,11 @@ export const loanService = {
     return apiClient.delete(ApiRoutes.DeleteLoan(id));
   },
 
-  async approveLoan(id, data) {
-    return apiClient.patch(ApiRoutes.loans.approve(id), data);
+  async approveLoan(id, comment) {
+    return apiClient.post(ApiRoutes.loans.approve(id), { comment: comment || null });
   },
 
-  async rejectLoan(id, data) {
-    return apiClient.patch(ApiRoutes.loans.reject(id), data);
+  async rejectLoan(id, comment) {
+    return apiClient.post(ApiRoutes.loans.reject(id), { comment });
   },
 };

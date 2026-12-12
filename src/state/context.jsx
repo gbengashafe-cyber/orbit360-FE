@@ -1,119 +1,85 @@
 import { userService } from '@/api';
 import { logger } from '@/utils';
 import { localStorageKeys, LocalStorageUtil } from '@/utils/local-storage.util';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
 
-const GlobalContext = createContext({});
+const GlobalContext = createContext({
+  currentUser: null,
+  isMD: false,
+  isAdmin: false,
+  isLoadingUser: false,
+  refreshUser: async () => {},
+  clearUser: () => {},
+});
 
 export const useGlobalContext = () => useContext(GlobalContext);
 
-const SAVED_DATA_EXPIRY_IN_SECONDS = 60 * 5;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const MD_ROLE_TITLE = 'MANAGING DIRECTOR';
 
-const loadDataFromLocalStorage = (key) => {
-  let savedDataStr = LocalStorageUtil.get(key);
+const loadCachedUser = () => {
+  try {
+    const raw = LocalStorageUtil.get(localStorageKeys.CURRENT_USER);
+    if (!raw) return null;
 
-  if (!savedDataStr) return {};
-
-  const savedData = JSON.parse(savedDataStr);
-  const lastFetched = new Date(savedData.lastFetched).getTime();
-  const now = new Date().getTime();
-
-  const isExpired = (now - lastFetched) / 1000 > SAVED_DATA_EXPIRY_IN_SECONDS;
-
-  if (isExpired) {
-    return {};
+    const saved = JSON.parse(raw);
+    const age = Date.now() - new Date(saved.lastFetched).getTime();
+    return age > CACHE_TTL_MS ? null : saved;
+  } catch (error) {
+    logger.error({ caller: 'Reading cached user', payload: error });
+    return null;
   }
-
-  return savedData;
 };
 
 export const GlobalContextProvider = ({ children }) => {
-  const [isMD, setIsMD] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isLoadingUser, setIsLoadingUser] = useState(() => {
-    const cached = loadDataFromLocalStorage(localStorageKeys.CURRENT_USER);
-    return !cached?.lastFetched;
-  });
-  const [currentUser, setCurrentUser] = useState(() => {
-    return loadDataFromLocalStorage(localStorageKeys.CURRENT_USER);
-  });
-
-  const hasLoadedRef = useRef(false);
   const location = useLocation();
+  const isLoginRoute = location.pathname.startsWith('/login');
 
+  const [currentUser, setCurrentUser] = useState(loadCachedUser);
+  const [isLoadingUser, setIsLoadingUser] = useState(() => !loadCachedUser());
+
+  const fetchUser = useCallback(async () => {
+    setIsLoadingUser(true);
+    try {
+      const { data } = await userService.getCurrentUser();
+      const user = { ...data, lastFetched: Date.now() };
+      LocalStorageUtil.save(user, localStorageKeys.CURRENT_USER);
+      setCurrentUser(user);
+      return user;
+    } catch (error) {
+      logger.error({ caller: 'Loading current user', payload: error });
+      toast.error('Error loading current user', {
+        description: error.message ?? 'Failed to load user profile.',
+      });
+    } finally {
+      setIsLoadingUser(false);
+    }
+  }, []);
+
+  const clearUser = useCallback(() => {
+    LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
+    setCurrentUser(null);
+  }, []);
+
+  // Fetch once when we have no user and aren't on the login page.
   useEffect(() => {
-    if (currentUser?.employeeData?.jobRole?.name) {
-      setIsMD(currentUser.employeeData.jobRole?.name?.toUpperCase() === 'MANAGING DIRECTOR');
-    }
-    if (currentUser?.role) {
-      setIsAdmin(currentUser.role.toUpperCase() === 'ADMIN');
-    }
-  }, [currentUser?.employeeData?.jobRole?.name, currentUser?.role]);
-
-  useEffect(() => {
-    if (location.pathname.startsWith('/login')) {
-      return;
-    }
-
-    if (hasLoadedRef.current || currentUser?.lastFetched) {
+    if (isLoginRoute) return;
+    if (currentUser) {
       setIsLoadingUser(false);
       return;
     }
+    fetchUser();
+  }, [isLoginRoute, currentUser, fetchUser]);
 
-    let isCancelled = false;
+  const isAdmin = Boolean(currentUser?.isAdmin);
+  const isMD = currentUser?.employeeData?.jobRole?.title?.toUpperCase() === MD_ROLE_TITLE;
 
-    const loadCurrentUser = async () => {
-      try {
-        setIsLoadingUser(true);
-        const userResponse = await userService.getCurrentUser();
-        if (isCancelled) return;
-
-        storeCurrentUser(userResponse?.data);
-
-        setIsMD(userResponse?.data?.employeeData?.jobRole?.title?.toUpperCase() === 'MANAGING DIRECTOR');
-        const isAdmin = userResponse?.data?.role?.toUpperCase() === 'ADMIN';
-
-        setIsAdmin(isAdmin);
-
-        hasLoadedRef.current = true;
-      } catch (error) {
-        if (isCancelled) return;
-        logger.error({ caller: 'Loading current user', payload: error });
-        toast.error('Error loading current user', {
-          description: error.message ?? 'Failed to load user profile.',
-        });
-      } finally {
-        if (!isCancelled) {
-          setIsLoadingUser(false);
-        }
-      }
-    };
-
-    loadCurrentUser();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [location.pathname]);
-
-  const storeCurrentUser = (user) => {
-    const userWithTimestamp = {
-      ...user,
-      lastFetched: new Date(),
-    };
-
-    LocalStorageUtil.save(userWithTimestamp, localStorageKeys.CURRENT_USER);
-    setCurrentUser(userWithTimestamp);
-  };
-
-  const value = {
-    currentUser,
-    isMD,
-    isAdmin,
-    isLoadingUser,
-  };
+  const value = useMemo(
+    () => ({ currentUser, isMD, isAdmin, isLoadingUser, refreshUser: fetchUser, clearUser }),
+    [currentUser, isMD, isAdmin, isLoadingUser, fetchUser, clearUser],
+  );
 
   return <GlobalContext.Provider value={value}>{children}</GlobalContext.Provider>;
 };

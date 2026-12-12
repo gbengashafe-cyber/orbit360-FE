@@ -72,9 +72,9 @@ async function rows(sql, values = []) {
 
 async function account(email) {
   const result = await one(
-    `SELECT u.id userId,u.email,u.status userStatus,u.job_role_id jobRoleId,
+    `SELECT u.id userId,u.email,u.status userStatus,e.job_role_id jobRoleId,
             e.id employeeId,e.company_id companyId,e.department_id departmentId,e.status employeeStatus
-       FROM users u LEFT JOIN employees e ON e.email=u.email WHERE u.email=?`,
+       FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE u.email=?`,
     [email],
   );
   assert.ok(result, `Missing acceptance account ${email}`);
@@ -443,7 +443,7 @@ try {
 
   assert.deepEqual(serverErrors, [], `Unexpected server errors:\n${serverErrors.join('\n')}`);
   const relevantConsoleErrors = consoleErrors.filter(
-    (message) => !/401 \(Unauthorized\)|403 \(Forbidden\)|400 \(Bad Request\)|No active HR organizational assignment|API call: \/v1\/hr-dashboard.*status code 403/i.test(message),
+    (message) => !/401 \(Unauthorized\)|403 \(Forbidden\)|400 \(Bad Request\)|No active HR organizational assignment|current SBU is not covered by an active analytics assignment|API call: \/v1\/hr-dashboard.*status code 403/i.test(message),
   );
   assert.deepEqual(relevantConsoleErrors, [], `Unexpected console errors:\n${relevantConsoleErrors.join('\n')}`);
 

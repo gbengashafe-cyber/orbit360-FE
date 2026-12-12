@@ -1,6 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
-import { userService, employeeService } from '@/api';
+import { useState, useEffect } from 'react';
+import { userService } from '@/api';
 import { showToast } from '@/utils/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -98,18 +98,17 @@ export default function ApprovalQueue() {
         setIsApproving(true);
         try {
             const endpoint = currentUser?.role === 'supervisor' || currentUser?.role === 'admin' || currentUser?.role === 'admin_officer'
-                ? `/api/v1/training-requests/${requestId}/supervisor-approval`
-                : `/api/v1/training-requests/${requestId}/hr-approval`;
+                ? `/api/v1/training-requests/${requestId}/supervisor/${approved ? 'approval' : 'rejection'}`
+                : `/api/v1/training-requests/${requestId}/hr/${approved ? 'approval' : 'rejection'}`;
 
             const response = await fetch(endpoint, {
-                method: 'PUT',
+                method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${localStorage.getItem('orbit360-access-token')}`
                 },
                 body: JSON.stringify({
-                    approved,
-                    rejectionReason: approved ? null : rejectionReason
+                    comment: approved ? null : rejectionReason
                 })
             });
 

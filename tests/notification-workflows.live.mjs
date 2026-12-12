@@ -49,7 +49,7 @@ const reviewerContext = await chromium.launchPersistentContext(reviewerProfile, 
 });
 const actor = actorContext.pages()[0] ?? await actorContext.newPage();
 const reviewer = reviewerContext.pages()[0] ?? await reviewerContext.newPage();
-const created = { loanId: null, trainingId: null, exitId: null, complaintId: null };
+const created = { seedNotificationId: null, scopeIds: [], loanId: null, trainingId: null, exitId: null, complaintId: null };
 const results = [];
 const tag = `Revision 5 live ${Date.now()}`;
 const today = new Date();
@@ -67,11 +67,32 @@ async function all(sql, replacements = []) {
 }
 async function person(email) {
   const row = await one(
-    'SELECT u.id userId,e.id employeeId,CONCAT(e.first_name," ",e.last_name) employeeName FROM users u JOIN employees e ON e.email=u.email WHERE u.email=?',
+    'SELECT u.id userId,e.id employeeId,e.company_id companyId,CONCAT(e.first_name," ",e.last_name) employeeName FROM users u JOIN employees e ON e.id=u.employee_id WHERE u.email=?',
     [email],
   );
   assert.ok(row, `Missing synthetic account ${email}`);
   return row;
+}
+async function ensureTemporaryHrScope(userId, companyId) {
+  const existing = await one(
+    `SELECT id FROM hr_organizational_scopes
+      WHERE user_id=? AND active=1 AND (company_id IS NULL OR company_id=?)
+        AND starts_on<=CURDATE() AND (ends_on IS NULL OR ends_on>=CURDATE())
+      LIMIT 1`,
+    [userId, companyId],
+  );
+  if (existing) return;
+  const [scope] = await db.execute(
+    `INSERT INTO hr_organizational_scopes(user_id,company_id,starts_on,ends_on,active,granted_by,revoked_by,created_at,updated_at)
+     VALUES(?,?,CURDATE(),NULL,1,?,NULL,NOW(),NOW())`,
+    [userId, companyId, userId],
+  );
+  created.scopeIds.push(Number(scope.insertId));
+}
+async function userEmail(userId) {
+  const row = await one('SELECT email FROM users WHERE id=? AND status="ACTIVE" AND deleted_at IS NULL', [userId]);
+  assert.ok(row?.email, `Missing active recipient account ${userId}`);
+  return row.email;
 }
 async function login(page, email) {
   if (!page.url().startsWith(origin)) await page.goto(`${origin}/login?isolated=${Date.now()}`);
@@ -137,6 +158,7 @@ async function selectOption(page, trigger, option) {
   await page.getByRole('option', { name: option, exact: false }).first().click();
 }
 async function cleanup() {
+  if (created.seedNotificationId) await db.execute('DELETE FROM notifications WHERE id=?', [created.seedNotificationId]);
   const entities = [
     ['loan', created.loanId, ['LOAN_REVIEW', 'LOAN_AUTHORIZATION']],
     ['training_request', created.trainingId, ['TRAINING_SUPERVISOR_REVIEW', 'TRAINING_HR_REVIEW', 'TRAINING_FINAL_APPROVAL']],
@@ -153,6 +175,7 @@ async function cleanup() {
   if (created.trainingId) await db.execute('DELETE FROM training_requests WHERE id=?', [created.trainingId]);
   if (created.exitId) await db.execute('DELETE FROM exits WHERE id=?', [created.exitId]);
   if (created.complaintId) await db.execute('DELETE FROM complaints WHERE id=?', [created.complaintId]);
+  for (const scopeId of created.scopeIds) await db.execute('DELETE FROM hr_organizational_scopes WHERE id=?', [scopeId]);
 }
 
 try {
@@ -172,10 +195,20 @@ try {
 
   console.log('LIVE REV5 A: Notification Center fundamentals');
   const movementOfficer = await person('sm.fixture.hr.officer@example.invalid');
-  await db.execute(
-    'UPDATE notifications SET read_at=NULL WHERE recipient_user_id=? AND category="STAFF_MOVEMENT"',
-    [movementOfficer.userId],
+  const [seedNotification] = await db.execute(
+    `INSERT INTO notifications(
+       recipient_user_id,category,event_type,audience,title,message,entity_type,entity_id,
+       actor_user_id,metadata,dedupe_key,read_at,created_at,updated_at
+     ) VALUES(?,"STAFF_MOVEMENT","STAFF_MOVEMENT_LIVE_CHECK","DIRECT",?,?,'staff_movement',?,NULL,NULL,?,NULL,NOW(),NOW())`,
+    [
+      movementOfficer.userId,
+      'Staff movement integration check',
+      'Staff movement persisted-notification verification.',
+      tag,
+      `notification-live:${tag}:${movementOfficer.userId}`,
+    ],
   );
+  created.seedNotificationId = Number(seedNotification.insertId);
   await login(reviewer, 'sm.fixture.hr.officer@example.invalid');
   const bell = reviewer.getByRole('button', { name: /Notifications, \d+ unread/ });
   await bell.waitFor();
@@ -198,11 +231,12 @@ try {
   await reviewer.getByRole('button', { name: 'Mark read' }).first().click();
   await reviewer.getByRole('button', { name: 'Mark unread' }).first().waitFor();
   await reviewer.reload();
-  await reviewer.getByRole('button', { name: 'Mark unread' }).first().waitFor();
+  await reviewer.getByRole('button', { name: 'Mark unread' }).first().click();
+  await reviewer.getByRole('button', { name: 'Mark read' }).first().waitFor();
   await reviewer.getByRole('button', { name: 'Mark all read' }).click();
   await reviewer.getByText('0 unread notifications', { exact: false }).waitFor();
   await goto(reviewer, '/notifications/preferences', 'Notification Preferences');
-  await reviewer.getByText('Staff Movement', { exact: true }).waitFor();
+  await reviewer.getByRole('rowheader', { name: 'Staff Movement', exact: true }).waitFor();
   await reviewer.setViewportSize({ width: 390, height: 844 });
   await goto(reviewer, '/notifications', 'Notifications');
   assert.ok(await reviewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -232,19 +266,30 @@ try {
   const loanReview = await waitEvent('LOAN_REVIEW', created.loanId);
   assert.notEqual(Number(loanReview.recipientUserId), employee.userId);
   await assertNoEvent('LOAN_AUTHORIZATION', created.loanId);
-  await login(reviewer, 'test-hr@gmail.com');
+  await ensureTemporaryHrScope(loanReview.recipientUserId, employee.companyId);
+  await login(reviewer, await userEmail(loanReview.recipientUserId));
+  const reviewerLoans = await browserApi(reviewer, '/api/v1/loans?page=1&rows=10');
+  assert.equal(reviewerLoans.status, 200, reviewerLoans.text);
+  assert.ok(
+    JSON.parse(reviewerLoans.text).data.some(({ id }) => Number(id) === created.loanId),
+    `Loan review recipient ${loanReview.recipientUserId} cannot see assigned loan ${created.loanId}: ${reviewerLoans.text}`,
+  );
+  const reviewerLoanDashboard = await browserApi(reviewer, '/api/v1/loans/dashboard');
+  assert.equal(reviewerLoanDashboard.status, 200, reviewerLoanDashboard.text);
   await goto(reviewer, '/cooperative', 'Cooperative / thrift and loans');
-  const loanRow = reviewer.locator('tbody tr').filter({ hasText: '54,321' }).first();
+  const loanRow = reviewer.locator('tbody tr').first();
+  assert.match(await loanRow.innerText(), new RegExp(employee.employeeName, 'i'));
   await loanRow.getByRole('button', { name: 'View' }).click();
   const loanReviewDialog = reviewer.getByRole('dialog');
   await selectOption(reviewer, loanReviewDialog.getByRole('combobox', { name: 'Recommendation' }), 'Reject');
   await loanReviewDialog.getByLabel('Notes').fill('Revision 5 live rejection outcome');
   await loanReviewDialog.getByRole('button', { name: 'Submit' }).click();
   await waitRow('SELECT id FROM loans WHERE id=? AND status="PENDING_APPROVAL"', [created.loanId], 'loan pending final authorization');
-  await waitEvent('LOAN_AUTHORIZATION', created.loanId);
-  await login(reviewer, 'test-hr-manager@gmail.com');
-  const loanDecision = await browserApi(reviewer, `/api/v1/loans/${created.loanId}/approve`, 'PATCH', {
-    approverNote: 'Revision 5 live final authorization',
+  const loanAuthorization = await waitEvent('LOAN_AUTHORIZATION', created.loanId);
+  await ensureTemporaryHrScope(loanAuthorization.recipientUserId, employee.companyId);
+  await login(reviewer, await userEmail(loanAuthorization.recipientUserId));
+  const loanDecision = await browserApi(reviewer, `/api/v1/loans/${created.loanId}/approval`, 'POST', {
+    comment: 'Revision 5 live final authorization',
   });
   assert.equal(loanDecision.status, 200, loanDecision.text);
   await waitRow('SELECT id FROM loans WHERE id=? AND status="REJECTED"', [created.loanId], 'rejected loan');

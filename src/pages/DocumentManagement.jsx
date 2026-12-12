@@ -1,12 +1,11 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { showToast } from '@/utils/toast';
 import { userService } from '@/api';
 import { apiClient, apiRoutes } from '@/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Dialog,
@@ -15,7 +14,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Folder, File, Plus, Upload, Loader2, FolderPlus, ArrowLeft, Home, FileText, MoreHorizontal, Globe, Lock, Trash2, Edit } from 'lucide-react';
+import { Folder, File, Upload, Loader2, FolderPlus, ArrowLeft, Home, FileText, MoreHorizontal, Globe, Lock, Trash2 } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -37,12 +36,6 @@ const defaultFolders = [
     "Templates"
 ];
 
-const documentTemplates = [
-    { name: "Employment Offer Letter Template", type: "contract", folderName: "Templates", content: "This is a dummy employment offer letter template content.", access_level: "public" },
-    { name: "Performance Review Form Template", type: "performance_review", folderName: "Templates", content: "This is a dummy performance review form template content.", access_level: "public" },
-    { name: "Employee Handbook Template", type: "policy", folderName: "Templates", content: "This is a dummy employee handbook template content.", access_level: "public" },
-];
-
 export default function DocumentManagement() {
     const [folders, setFolders] = useState([]);
     const [documents, setDocuments] = useState([]);
@@ -62,6 +55,20 @@ export default function DocumentManagement() {
     const [rejectionReason, setRejectionReason] = useState('');
     const [isDeletingRequest, setIsDeletingRequest] = useState(false);
     const [isProcessingApprovalAction, setIsProcessingApprovalAction] = useState(false);
+
+    const downloadLocalDocument = async (doc) => {
+        try {
+            const blob = await apiClient.get(`${apiRoutes.HRDocuments}/documents/${encodeURIComponent(doc.id)}/content`, { responseType: 'blob' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = doc.file_url.split('/').pop() || doc.name;
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            showToast.error(error?.message || 'Unable to download document');
+        }
+    };
 
     const initializeDefaultStructure = useCallback(async () => {
         try {
@@ -424,7 +431,7 @@ export default function DocumentManagement() {
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
                     <p className="text-gray-700">
-                        Are you sure you want to delete <span className="font-semibold">"{deleteConfirmDialog.itemName}"</span>? 
+                        Are you sure you want to delete <span className="font-semibold">&quot;{deleteConfirmDialog.itemName}&quot;</span>?
                         <br />
                         <span className="text-sm text-gray-600">An HR manager will review and approve this deletion request.</span>
                     </p>
@@ -456,7 +463,7 @@ export default function DocumentManagement() {
         return (
             <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
                 <Alert variant="destructive">
-                    <AlertDescription>{error || "Access Denied: You do not have permission to view documents."}</AlertDescription>
+                    <AlertDescription>Access Denied: You do not have permission to view documents.</AlertDescription>
                 </Alert>
             </div>
         );
@@ -654,7 +661,7 @@ export default function DocumentManagement() {
                                              </DropdownMenu>
                                          </div>
                                          )}
-                                         <a href={!isPending ? doc.file_url : '#'} target={!isPending ? '_blank' : undefined} rel="noopener noreferrer" className={`flex flex-col items-center justify-center w-full mt-4 ${isPending ? 'cursor-not-allowed' : 'cursor-pointer'}`} onClick={(e) => isPending && e.preventDefault()}>
+                                         <a href={!isPending ? doc.file_url : '#'} target={!isPending ? '_blank' : undefined} rel="noopener noreferrer" className={`flex flex-col items-center justify-center w-full mt-4 ${isPending ? 'cursor-not-allowed' : 'cursor-pointer'}`} onClick={(e) => { if (isPending) e.preventDefault(); else if (doc.file_url?.startsWith('/documents/')) { e.preventDefault(); downloadLocalDocument(doc); } }}>
                                              {doc.name.toLowerCase().includes("template") || (doc.folder_id && folders.find(f => f.id === doc.folder_id)?.name === "Templates") ? (
                                                  <FileText className="w-12 h-12 text-purple-500 mb-2" />
                                              ) : (

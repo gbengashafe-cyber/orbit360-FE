@@ -1,7 +1,7 @@
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Feedback, Employee, User } from '@/api/entities';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { MessageSquare, Plus, Star, ThumbsUp, AlertCircle, UserIcon } from 'lucide-react';
+import { MessageSquare, Plus, Star, ThumbsUp, AlertCircle } from 'lucide-react';
 
 export default function FeedbackCenter({ currentUser }) {
   const [feedbacks, setFeedbacks] = useState({
@@ -24,7 +24,7 @@ export default function FeedbackCenter({ currentUser }) {
     given: []
   });
   const [employees, setEmployees] = useState([]);
-  const [currentEmployee, setCurrentEmployee] = useState(null);
+  const [, setCurrentEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [activeTab, setActiveTab] = useState("received");
