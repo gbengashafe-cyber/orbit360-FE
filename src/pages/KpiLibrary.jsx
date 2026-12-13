@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -12,6 +12,7 @@ import {
   formatDate,
 } from '@/components/system';
 import { performanceMockService as service } from '@/performance/mock-service';
+import { appraisalService } from '@/api/appraisal.service';
 import { people, approved } from '@/performance/objectives';
 import {
   blankKpi,
@@ -52,6 +53,14 @@ const columns = [
   'status',
 ];
 const statuses = ['ACTIVE', 'DRAFT', 'PENDING_APPROVAL', 'RETURNED', 'INACTIVE', 'ARCHIVED', 'SUPERSEDED', 'SCHEDULED'];
+const normalizeKpiPayload = (draft, revision) => {
+  const payload = { ...draft, expectedRecordVersion: revision };
+  Object.keys(options).forEach((key) => {
+    if (payload[key] === 'Select an option' || payload[key] === '') payload[key] = null;
+  });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.effectiveDate || '')) payload.effectiveDate = null;
+  return payload;
+};
 function Sample({ definition }) {
   const [sample, setSample] = useState('');
   const result = score(definition, sample);
@@ -83,7 +92,10 @@ function Filter({ label, items, value, onChange }) {
   );
 }
 export default function KpiLibrary({ user }) {
-  const [records, refresh] = useState(() => service.snapshot());
+  const context = service.snapshot();
+  const [records, refresh] = useState(() => ({ ...context, kpis: [], kpiPublications: [] }));
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [draft, setDraft] = useState(null),
     [mode, setMode] = useState('list'),
     [errors, setErrors] = useState({}),
@@ -95,6 +107,26 @@ export default function KpiLibrary({ user }) {
     [category, setCategory] = useState(''),
     [page, setPage] = useState(1),
     [sort, setSort] = useState({ key: 'name', desc: false });
+  async function load() {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const response = await appraisalService.listKpiLibrary();
+      const data = response.data || [];
+      refresh((previous) => ({
+        ...previous,
+        kpis: data,
+        kpiPublications: data.filter((item) => ['ACTIVE', 'SCHEDULED', 'INACTIVE', 'SUPERSEDED'].includes(item.status)),
+      }));
+    } catch (error) {
+      setLoadError(error?.message || 'Could not load the KPI Library.');
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
   const objectives = [...records.objectives, ...records.departmentalObjectives].filter(approved);
   const objectiveNames = Object.fromEntries(
     [...records.objectives, ...records.departmentalObjectives].map((o) => [o.id, o.title]),
@@ -106,12 +138,34 @@ export default function KpiLibrary({ user }) {
     message('');
     setComment('');
   }
-  function run(action) {
+  async function run(action) {
     try {
-      const next = service.changeKpi(user, action, draft, comment);
-      refresh(service.snapshot());
+      let response;
+      if (action === 'version') response = await appraisalService.createKpiLibraryVersion(draft.id);
+      else if (action === 'approve')
+        response = await appraisalService.publishKpiLibraryVersion(draft.id, draft.versionId, draft.revision);
+      else if (action === 'return')
+        response = await appraisalService.returnKpiLibraryVersion(draft.id, draft.versionId, draft.revision, comment);
+      else if (action === 'deactivate')
+        response = await appraisalService.deactivateKpiLibraryVersion(draft.id, draft.versionId, draft.revision);
+      else if (action === 'archive')
+        response = await appraisalService.archiveKpiLibraryVersion(draft.id, draft.versionId, draft.revision);
+      else {
+        const payload = normalizeKpiPayload(draft, draft.revision);
+        response = draft.id
+          ? await appraisalService.updateKpiLibraryVersion(draft.id, draft.versionId, payload)
+          : await appraisalService.createKpiLibraryDraft(payload);
+        if (action === 'submit')
+          response = await appraisalService.submitKpiLibraryVersion(
+            response.data.id,
+            response.data.versionId,
+            response.data.revision,
+          );
+      }
+      const next = response.data;
+      await load();
       open(next, action === 'version' ? 'edit' : 'detail');
-      message('Saved ' + next.name + ' · version ' + next.version);
+      message(`${action === 'approve' ? 'Published' : 'Saved'} ${next.name} · version ${next.version}`);
     } catch (e) {
       setErrors(e.errors || {});
       message(e.message);
@@ -235,86 +289,104 @@ export default function KpiLibrary({ user }) {
           {notice}
         </p>
       )}
+      {loadError && (
+        <p role="alert" className="rounded-md border border-status-danger bg-status-danger-bg p-3">
+          {loadError}
+        </p>
+      )}
       {list ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {Object.entries(cards).map(([label, value]) => (
-              <StatCard key={label} label={label} value={value} />
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              aria-label="Search KPIs"
-              placeholder="Search code, name or role"
-              className="sm:max-w-xs"
-              value={query}
-              onChange={(e) => {
-                search(e.target.value);
-                setPage(1);
-              }}
-            />
-            {[
-              [dept, setDept, departments, 'All departments'],
-              [category, setCategory, options.category, 'All categories'],
-              [status, setStatus, statuses, 'All statuses'],
-            ].map(([v, set, items, label]) => (
-              <Filter
-                key={label}
-                label={label}
-                items={items}
-                value={v}
-                onChange={(x) => {
-                  set(x);
-                  setPage(1);
-                }}
-              />
-            ))}
-          </div>
-          <DataPanel
-            title="KPI definitions"
-            count={rows.length}
-            isEmpty={!rows.length}
-            empty={{ title: 'No matching definitions', description: 'Try a different search or filter.' }}
-            footer={<TablePagination page={shownPage} pageSize={pageSize} total={rows.length} onPageChange={setPage} />}
-          >
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">KPI definitions by version</caption>
-              <thead>
-                <tr>
-                  {columns.map((k) => (
-                    <th key={k} aria-sort={sort.key === k ? (sort.desc ? 'descending' : 'ascending') : undefined} className="p-2">
-                      <button
-                        onClick={() => {
-                          setSort({ key: k, desc: k === sort.key && !sort.desc });
-                          setPage(1);
-                        }}
-                      >
-                        {fields[k] || k}
-                        {sort.key === k ? (sort.desc ? ' ↓' : ' ↑') : ''}
-                      </button>
-                    </th>
-                  ))}
-                  <th className="p-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice((shownPage - 1) * pageSize, shownPage * pageSize).map((d) => (
-                  <tr className="border-t" key={d.id + d.version}>
-                    {columns.map((k) => (
-                      <td className="p-2" key={k}>
-                        {k === 'status' ? <StatusBadge status={d.status} /> : display(k, d[k])}
-                      </td>
-                    ))}
-                    <td>
-                      <Button variant="outline" onClick={() => open(d, 'detail')}>
-                        View
-                      </Button>
-                    </td>
-                  </tr>
+          {loading ? (
+            <DataPanel title="KPI definitions" isEmpty={false}>
+              <p className="p-4 text-sm text-muted-foreground">Loading KPI definitions…</p>
+            </DataPanel>
+          ) : null}
+          {!loading && (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                {Object.entries(cards).map(([label, value]) => (
+                  <StatCard key={label} label={label} value={value} />
                 ))}
-              </tbody>
-            </table>
-          </DataPanel>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  aria-label="Search KPIs"
+                  placeholder="Search code, name or role"
+                  className="sm:max-w-xs"
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    setPage(1);
+                  }}
+                />
+                {[
+                  [dept, setDept, departments, 'All departments'],
+                  [category, setCategory, options.category, 'All categories'],
+                  [status, setStatus, statuses, 'All statuses'],
+                ].map(([v, set, items, label]) => (
+                  <Filter
+                    key={label}
+                    label={label}
+                    items={items}
+                    value={v}
+                    onChange={(x) => {
+                      set(x);
+                      setPage(1);
+                    }}
+                  />
+                ))}
+              </div>
+              <DataPanel
+                title="KPI definitions"
+                count={rows.length}
+                isEmpty={!rows.length}
+                empty={{ title: 'No matching definitions', description: 'Try a different search or filter.' }}
+                footer={<TablePagination page={shownPage} pageSize={pageSize} total={rows.length} onPageChange={setPage} />}
+              >
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">KPI definitions by version</caption>
+                  <thead>
+                    <tr>
+                      {columns.map((k) => (
+                        <th
+                          key={k}
+                          aria-sort={sort.key === k ? (sort.desc ? 'descending' : 'ascending') : undefined}
+                          className="p-2"
+                        >
+                          <button
+                            onClick={() => {
+                              setSort({ key: k, desc: k === sort.key && !sort.desc });
+                              setPage(1);
+                            }}
+                          >
+                            {fields[k] || k}
+                            {sort.key === k ? (sort.desc ? ' ↓' : ' ↑') : ''}
+                          </button>
+                        </th>
+                      ))}
+                      <th className="p-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice((shownPage - 1) * pageSize, shownPage * pageSize).map((d) => (
+                      <tr className="border-t" key={d.id + d.version}>
+                        {columns.map((k) => (
+                          <td className="p-2" key={k}>
+                            {k === 'status' ? <StatusBadge status={d.status} /> : display(k, d[k])}
+                          </td>
+                        ))}
+                        <td>
+                          <Button variant="outline" onClick={() => open(d, 'detail')}>
+                            View
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DataPanel>
+            </>
+          )}
         </>
       ) : (
         <>

@@ -121,4 +121,48 @@ export const appraisalService = {
     });
     return apiClient.get(`/v1/performance/kpis?${params.toString()}`);
   },
+
+  async listKpiLibrary(filters = {}) {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') params.append(key, value);
+    });
+    return apiClient.get(`/v1/performance/kpis?${params.toString()}`);
+  },
+
+  async getKpiLibraryDefinition(id) {
+    return apiClient.get(`/v1/performance/kpis/${id}`);
+  },
+
+  async createKpiLibraryDraft(data) {
+    return apiClient.post('/v1/performance/kpis', data);
+  },
+
+  async updateKpiLibraryVersion(id, versionId, data) {
+    return apiClient.put(`/v1/performance/kpis/${id}/versions/${versionId}`, data);
+  },
+
+  async submitKpiLibraryVersion(id, versionId, expectedRecordVersion) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions/${versionId}/submit`, { expectedRecordVersion });
+  },
+
+  async returnKpiLibraryVersion(id, versionId, expectedRecordVersion, comment) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions/${versionId}/return`, { expectedRecordVersion, comment });
+  },
+
+  async publishKpiLibraryVersion(id, versionId, expectedRecordVersion) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions/${versionId}/publish`, { expectedRecordVersion });
+  },
+
+  async deactivateKpiLibraryVersion(id, versionId, expectedRecordVersion) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions/${versionId}/deactivate`, { expectedRecordVersion });
+  },
+
+  async archiveKpiLibraryVersion(id, versionId, expectedRecordVersion) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions/${versionId}/archive`, { expectedRecordVersion });
+  },
+
+  async createKpiLibraryVersion(id) {
+    return apiClient.post(`/v1/performance/kpis/${id}/versions`, {});
+  },
 };
