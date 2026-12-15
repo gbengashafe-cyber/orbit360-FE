@@ -17,6 +17,16 @@ export const MODULE_SCHEMAS = {
   departments: departmentSchema,
   companies: companySchema,
   payrolls: payrollBatchSchema,
+  'payroll overrides': {
+    module: 'payroll overrides',
+    sections: [{ title: 'Payroll override', fields: [
+      { label: 'Batch Reference', path: 'batch.batchId', type: 'string' },
+      { label: 'Company', path: 'batch.company.name', type: 'string' },
+      { label: 'Pay Period', path: 'batch.payPeriod', type: 'string' },
+      { label: 'Record Count', path: 'batch.recordCount', type: 'number' },
+      { label: 'Status', path: 'status', type: 'badge' },
+    ] }],
+  },
   loans: loanSchema,
   employees: EmployeeSchema,
   leaves: leaveSchema,

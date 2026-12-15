@@ -13,6 +13,7 @@ const queues = {
   COMPLAINT_REVIEW: ['/complaint-management', 'MANAGE_COMPLAINTS'],
   COMPLAINT_AUTHORIZATION: ['/complaint-management', 'APPROVE_COMPLAINTS'],
   PAYROLL_AUTHORIZATION: ['/authorization-center', 'APPROVE_PAYROLLS'],
+  PAYROLL_OVERRIDE_AUTHORIZATION: ['/authorization-center', 'APPROVE_PAYROLL_OVERRIDE'],
   DOCUMENTS_AUTHORIZATION: ['/DocumentManagement', 'APPROVE_DOCUMENT_DELETION'],
   ONBOARDING_REVIEW: ['/Onboarding', 'MANAGE_ONBOARDING'],
 };

@@ -170,6 +170,9 @@ export class ApiRoutes {
     regenerate: '/v1/payrolls?overwrite=true',
     approveBatch: (id) => `/v1/payrolls/${id}/approval`,
     rejectBatch: (id) => `/v1/payrolls/${id}/rejection`,
+    requestOverride: (id) => `/v1/payrolls/${id}/override-request`,
+    approveOverride: (id) => `/v1/payrolls/${id}/override-approval`,
+    rejectOverride: (id) => `/v1/payrolls/${id}/override-rejection`,
     getCompanyBatchByPeriod: (companyId, period) => `/v1/payrolls/companies/${companyId}/batches/periods/${period}`,
     getCompanyPayrollsByPeriod: (companyId, payPeriod) => `/v1/payrolls/companies/${companyId}/periods/${payPeriod}`,
   };

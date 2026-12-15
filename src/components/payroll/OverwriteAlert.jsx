@@ -15,12 +15,12 @@ export function PayrollOverwriteAlert({ isOpen, setIsOpen, currentPeriod, overwr
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
           <AlertDialogTitle>Payroll Exists</AlertDialogTitle>
-          <AlertDialogDescription>{`Payroll for ${new Date(currentPeriod).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })} already exists. Do you want to regenerate it?`}</AlertDialogDescription>
+          <AlertDialogDescription>{`Payroll for ${new Date(currentPeriod).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })} is approved. Request approval to replace it?`}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={overwrite}>
-            Yes, Overwrite
+          <AlertDialogAction onClick={overwrite}>
+            Request override
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

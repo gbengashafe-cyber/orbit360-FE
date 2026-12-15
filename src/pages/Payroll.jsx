@@ -184,19 +184,15 @@ export default function Payroll() {
     [activeEmployeesCount, periodPayrollMeta],
   );
 
-  const generateMonthlyPayrollWithOverwrite = async (selectedPeriod) => {
+  const requestPayrollOverride = async (selectedPeriod) => {
     setGeneratingPayroll(true);
     try {
-      await payrollService.regeneratePayroll(selectedPeriod);
-
-      toast.success('Payroll Generated', {
-        description: `Payroll for ${new Date(selectedPeriod).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })} generated successfully.`,
-      });
-
-      await loadEmployeeStat();
-      await loadPeriodPayroll();
+      const batch = await payrollService.getPayrollBatchByPeriod({ companyId, payPeriod: selectedPeriod });
+      if (!batch.data?.id) throw new Error('Payroll batch not found');
+      await payrollService.requestOverride(batch.data.id);
+      toast.success('Override requested', { description: 'The payroll override is awaiting approval.' });
     } catch (error) {
-      toast.error('Error generating payroll', {
+      toast.error('Error requesting payroll override', {
         description: `Please try again.  ${error.message ? 'Error: ' + error.message : ''}`,
       });
     } finally {
@@ -633,7 +629,7 @@ export default function Payroll() {
         <PayrollOverwriteAlert
           isOpen={showPayrollOverwriteAlert}
           setIsOpen={setShowPayrollOverwriteAlert}
-          overwrite={() => generateMonthlyPayrollWithOverwrite(currentPeriod)}
+          overwrite={() => requestPayrollOverride(currentPeriod)}
           currentPeriod={currentPeriod}
         />
       </div>

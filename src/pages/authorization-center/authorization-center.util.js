@@ -85,6 +85,11 @@ export const getTransactionProps = (transaction, moduleName) => {
       type = 'Monthly Salaries';
       description = `Batch: ${transaction.payPeriod} | Count: ${transaction.recordCount}`;
       break;
+    case 'payroll overrides':
+      type = 'Payroll override';
+      description = `Batch: ${transaction.batch?.payPeriod ?? '_'}`;
+      initiator = `${transaction.initiator?.firstName ?? ''} ${transaction.initiator?.lastName ?? ''}`.trim();
+      break;
     case 'employees':
       description = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
       break;

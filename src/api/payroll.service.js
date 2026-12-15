@@ -35,6 +35,9 @@ export const payrollService = {
   rejectPayrollBatch: async (id, comment) => {
     return apiClient.post(ApiRoutes.payroll.rejectBatch(id), { comment });
   },
+  requestOverride: (id) => apiClient.patch(ApiRoutes.payroll.requestOverride(id)),
+  approveOverride: (id, comment) => apiClient.patch(ApiRoutes.payroll.approveOverride(id), { comment: comment || null }),
+  rejectOverride: (id, comment) => apiClient.patch(ApiRoutes.payroll.rejectOverride(id), { comment }),
 
   async updatePayroll(id, data) {
     return apiClient.put(ApiRoutes.payroll.update(id), data);

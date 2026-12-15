@@ -43,6 +43,10 @@ const actions = {
     approve: (id, note) => payrollService.approvePayrollBatch(id, note),
     reject: (id, note) => payrollService.rejectPayrollBatch(id, note),
   },
+  'payroll overrides': {
+    approve: (id, note) => payrollService.approveOverride(id, note),
+    reject: (id, note) => payrollService.rejectOverride(id, note),
+  },
   employees: {
     approve: (id, note) => employeeService.approveMaintenance(id, note),
     reject: (id, note) => employeeService.rejectMaintenance(id, note),

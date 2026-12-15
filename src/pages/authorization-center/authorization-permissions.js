@@ -4,6 +4,7 @@ const APPROVAL_PERMISSIONS = {
   complaints: 'APPROVE_COMPLAINTS',
   loans: 'APPROVE_LOANS',
   payrolls: 'APPROVE_PAYROLLS',
+  'payroll overrides': 'APPROVE_PAYROLL_OVERRIDE',
   employees: 'APPROVE_EMPLOYEES',
   'job postings': 'APPROVE_JOB_POSTINGS',
   exits: 'APPROVE_EXITS',
@@ -20,6 +21,7 @@ export function canAuthorizeRequest(moduleName, item, user) {
   }
 
   if (moduleName === 'leaves') return Boolean(user.isSupervisor);
+  if (moduleName === 'payroll overrides' && Number(item.requestedBy) === Number(user.id)) return false;
   if (moduleName === 'training requests' && item.status === TRAINING_STATUS.PENDING_SUPERVISOR) return Boolean(user.isSupervisor);
 
   const requiredPermission =
