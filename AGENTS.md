@@ -10,7 +10,7 @@ These requirements are mandatory for all frontend development:
 - Reuse the existing design tokens, shared components and formatting utilities. Do not introduce hardcoded colours, inconsistent spacing, unnecessary gradients or independent styling systems.
 - Follow established patterns for page headers, tables, tabs, buttons, forms, dialogs, status indicators and feedback. Preserve role-based navigation and responsive behaviour.
 - When a new reusable UI pattern is required, extend the shared design system rather than building an isolated implementation, and document the pattern in `DESIGN.md`.
-- Before developing every new feature or significant UX improvement, create a Markdown implementation plan. Include design system compliance in the verification criteria for every frontend feature.
+- Reuse approved specifications and plans. Create a Markdown implementation plan for genuinely new or unresolved feature or UX scope, and include design system compliance in verification.
 
 Rules that are most often broken:
 
@@ -27,8 +27,7 @@ When you touch an existing screen, bring it in line with DESIGN.md in the same c
 
 ## Project basics
 
-- Before feature development, read the canonical cross-repository backlog at `../Orbit360-BE/docs/PROJECT-TODO.md` and the relevant feature specification. If a specification is missing, record the gap and resolve unclear product decisions before implementing.
-- Create a Markdown implementation plan before building a new feature. Update the canonical backlog after completing or partially completing a task, recording blockers and unresolved product decisions. Never mark a feature complete without appropriate verification and recorded results. Do not create a duplicate project backlog.
+- Track work, blockers and unresolved decisions in the local issue tracker described in `docs/agents/issue-tracker.md`. Record verification before marking work complete.
 
 - React 18 + Vite, JSX, Tailwind CSS, shadcn/ui components in `src/components/ui/`, icons from `lucide-react`.
 - API calls go through `src/api/*.service.js` and `apiClient`.
