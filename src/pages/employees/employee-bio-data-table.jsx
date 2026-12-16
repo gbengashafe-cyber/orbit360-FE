@@ -43,7 +43,7 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
                       <Edit className="w-4 h-4" /> Edit
                     </Button>
 
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="w-8 h-8">
                           <MoreHorizontal className="w-4 h-4" />

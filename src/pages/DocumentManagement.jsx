@@ -601,7 +601,7 @@ export default function DocumentManagement() {
                                          )}
                                          {canManage && !isDefaultFolder && !isPending && (
                                          <div className="absolute top-1 right-1 z-10">
-                                             <DropdownMenu>
+                                             <DropdownMenu modal={false}>
                                                  <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                                                      <Button variant="ghost" size="icon" className="w-7 h-7">
                                                          <MoreHorizontal className="w-4 h-4" />
@@ -637,7 +637,7 @@ export default function DocumentManagement() {
                                          )}
                                          {canManage && !isOnboardingDoc && !isPending && (
                                          <div className="absolute top-1 right-1 z-20">
-                                             <DropdownMenu>
+                                             <DropdownMenu modal={false}>
                                                  <DropdownMenuTrigger asChild>
                                                      <Button variant="ghost" size="icon" className="w-7 h-7">
                                                          <MoreHorizontal className="w-4 h-4" />
