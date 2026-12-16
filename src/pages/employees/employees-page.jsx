@@ -13,12 +13,14 @@ import { FilterIcon, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { EmployeeForm } from './employee-form';
+import { SuspensionDialog } from './suspension-dialog';
 
 export function Employees() {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [suspensionEmployee, setSuspensionEmployee] = useState(null);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [rows, setRows] = useState(25);
@@ -143,17 +145,6 @@ export function Employees() {
       }
     }
   };
-  const handleSuspend = async (employeeId) => {
-    if (window.confirm('Are you sure you want to suspend this employee?')) {
-      try {
-        const response = await employeeService.submitModificationRequest(employeeId, { status: 'SUSPENDED' });
-        refresh();
-        toast.success('Success', { description: response.message ?? 'Employee modification submitted successfully.' });
-      } catch (error) {
-        setError(`Failed to submit modification request: ${error.message}`);
-      }
-    }
-  };
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
@@ -234,7 +225,7 @@ export function Employees() {
                     employees={employees}
                     onEdit={handleEdit}
                     onTerminate={handleTerminate}
-                    onSuspend={handleSuspend}
+                    onSuspensionTerms={setSuspensionEmployee}
                     onReinstate={handleReinstate}
                     currentTab={currentTab}
                   />
@@ -269,6 +260,7 @@ export function Employees() {
           allCompanies={allCompanies}
         />
       ) : null}
+      {suspensionEmployee && <SuspensionDialog employee={suspensionEmployee} onClose={() => { setSuspensionEmployee(null); refresh(); }} />}
     </div>
   );
 }

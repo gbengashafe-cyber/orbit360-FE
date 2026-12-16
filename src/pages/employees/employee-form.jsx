@@ -359,7 +359,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                         <SelectItem value="pending_approval">Pending Approval</SelectItem>
                       ) : null}
                       <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="suspended">Suspended</SelectItem>
+                      <SelectItem value="suspended" disabled>Suspended</SelectItem>
                       <SelectItem value="terminated">Terminated</SelectItem>
                       <SelectItem value="on_leave">On Leave</SelectItem>
                     </SelectContent>

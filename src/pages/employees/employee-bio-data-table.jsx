@@ -2,9 +2,9 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, StatusBadge, formatDate } from '@/components/system';
-import { Edit, MoreHorizontal, ReplyIcon, UserMinus, UserX } from 'lucide-react';
+import { Edit, MoreHorizontal, ReplyIcon, UserX } from 'lucide-react';
 
-export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspend }) => {
+export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspensionTerms }) => {
   return (
     <div className="overflow-x-auto px-5">
       <Table>
@@ -50,6 +50,9 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => onSuspensionTerms(employee)}>
+                          Suspension terms
+                        </DropdownMenuItem>
                         {/* <DropdownMenuItem onClick={() => onEdit(employee)}>
                           <Edit className="w-4 h-4 mr-2" /> Edit Employee Details
                         </DropdownMenuItem> */}
@@ -58,10 +61,6 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
                             <ReplyIcon className="w-4 mr-2" /> Reinstate
                           </DropdownMenuItem>
                         ) : null}
-                        <DropdownMenuItem className="text-destructive" onClick={() => onSuspend(employee.id)}>
-                          <UserMinus className="w-4 mr-2" /> Suspend
-                        </DropdownMenuItem>
-
                         {employee.status?.toLowerCase() !== 'exited' && (
                           <DropdownMenuItem className="text-destructive" onClick={() => onTerminate(employee.id)}>
                             <UserX className="w-4 mr-2" /> Terminate

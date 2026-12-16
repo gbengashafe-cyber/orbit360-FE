@@ -1,3 +1,24 @@
+export const EmployeeSuspensionSchema = {
+  module: 'employees',
+  sections: [{
+    title: 'Suspension request',
+    fields: [
+      { label: 'Employee', path: 'employee', formatter: (employee) => employee ? `${employee.firstName} ${employee.lastName}` : '—', type: 'string' },
+      { label: 'Request type', path: 'suspensionRequest.requestType', type: 'string' },
+      { label: 'Company', path: 'employeeDraft.company.name', type: 'string' },
+      { label: 'Paid payroll periods in range', path: 'suspensionRequest.paidPeriods', formatter: (periods) => periods?.length ? `${periods.join(', ')} (paid payroll remains unchanged)` : 'None', type: 'string' },
+    ],
+  }, {
+    title: 'Suspension terms',
+    layout: 'comparison',
+    fields: [
+      { label: 'Start date', currentPath: 'suspensionRequest.suspension.startDate', requestedPath: 'suspensionRequest.startDate' },
+      { label: 'End date', currentPath: 'suspensionRequest.suspension.endDate', requestedPath: 'suspensionRequest.endDate' },
+      { label: 'Pay percentage', currentPath: 'suspensionRequest.suspension.payPercentage', requestedPath: 'suspensionRequest.payPercentage', formatter: (value) => value == null ? '—' : `${value}%` },
+    ],
+  }],
+};
+
 export const EmployeeSchema = {
   module: 'employees',
   sections: [

@@ -79,6 +79,10 @@ export const employeeService = {
     return apiClient.get(ApiRoutes.GetEmployeeById(id));
   },
 
+  async getSuspensions(id) {
+    return apiClient.get(`${ApiRoutes.employee.modificationRequest(id)}/suspensions`);
+  },
+
   async createEmployee(data) {
     return apiClient.post(ApiRoutes.CreateEmployee, data);
   },
