@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { apiRoutes } from './apiRoutes';
 
-export const API = axios.create({
+export const api = axios.create({
   baseURL: apiRoutes.BASE_URL,
   headers: {
     'Content-Type': 'application/json',
@@ -14,7 +14,7 @@ export const API = axios.create({
 });
 
 // Add request interceptor to include auth token
-API.interceptors.request.use(
+api.interceptors.request.use(
   (config) => {
     const token = LocalStorageUtil.get(localStorageKeys.ACCESS_TOKEN);
     if (token) {
@@ -42,14 +42,14 @@ const processQueue = (error, token = null) => {
     } else {
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
-      resolve(API(config));
+      resolve(api(config));
     }
   });
 
   failedQueue = [];
 };
 
-API.interceptors.response.use(
+api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalConfig = error.config;
@@ -83,7 +83,7 @@ API.interceptors.response.use(
       originalConfig.headers = originalConfig.headers || {};
       originalConfig.headers.Authorization = `Bearer ${newAccessToken}`;
 
-      return API(originalConfig);
+      return api(originalConfig);
     } catch (refreshError) {
       logger.error({ caller: originalConfig, error: refreshError });
       processQueue(error);
@@ -126,19 +126,19 @@ export const apiClient = {
     let response;
     switch (method) {
       case 'GET':
-        response = await API.get(endpoint, config);
+        response = await api.get(endpoint, config);
         break;
       case 'POST':
-        response = await API.post(endpoint, data, config);
+        response = await api.post(endpoint, data, config);
         break;
       case 'PUT':
-        response = await API.put(endpoint, data, config);
+        response = await api.put(endpoint, data, config);
         break;
       case 'PATCH':
-        response = await API.patch(endpoint, data, config);
+        response = await api.patch(endpoint, data, config);
         break;
       case 'DELETE':
-        response = await API.delete(endpoint, config);
+        response = await api.delete(endpoint, config);
         break;
       default:
         throw new Error(`Unsupported HTTP method: ${method}`);
