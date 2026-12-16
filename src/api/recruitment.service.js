@@ -8,7 +8,7 @@ export const recruitmentService = {
   },
 
   async getJobPostingById(id) {
-    return apiClient.get(ApiRoutes.GetJobPostingById(id));
+    return apiClient.get(ApiRoutes.getJobPostingById(id));
   },
 
   async createJobPosting(data) {
@@ -19,7 +19,7 @@ export const recruitmentService = {
   },
 
   async updateJobPosting(id, data) {
-    return apiClient.put(ApiRoutes.UpdateJobPosting(id), data);
+    return apiClient.put(ApiRoutes.updateJobPosting(id), data);
   },
 
   async approveJobPosting(id, comment) {
@@ -31,11 +31,11 @@ export const recruitmentService = {
   },
 
   async closeJobPosting(id) {
-    return apiClient.post(ApiRoutes.CloseJobPosting(id));
+    return apiClient.post(ApiRoutes.closeJobPosting(id));
   },
 
   async deleteJobPosting(id) {
-    return apiClient.delete(ApiRoutes.DeleteJobPosting(id));
+    return apiClient.delete(ApiRoutes.deleteJobPosting(id));
   },
 
   // Job Applications
@@ -44,15 +44,15 @@ export const recruitmentService = {
   },
 
   async getJobApplicationById(id) {
-    return apiClient.get(ApiRoutes.GetJobApplicationById(id));
+    return apiClient.get(ApiRoutes.getJobApplicationById(id));
   },
 
   async getApplicationsByJobPosting(jobPostingId, page = 1, rows = 10) {
-    return apiClient.get(`${ApiRoutes.GetApplicationsByJobPosting(jobPostingId)}?page=${page}&rows=${rows}`);
+    return apiClient.get(`${ApiRoutes.getApplicationsByJobPosting(jobPostingId)}?page=${page}&rows=${rows}`);
   },
 
   async getApplicationPipeline(jobPostingId) {
-    return apiClient.get(ApiRoutes.GetApplicationPipeline(jobPostingId));
+    return apiClient.get(ApiRoutes.getApplicationPipeline(jobPostingId));
   },
 
   async createJobApplication(data) {
@@ -60,30 +60,30 @@ export const recruitmentService = {
   },
 
   async updateApplicationStatus(id, status) {
-    return apiClient.put(ApiRoutes.UpdateApplicationStatus(id), { status });
+    return apiClient.put(ApiRoutes.updateApplicationStatus(id), { status });
   },
 
   async scheduleInterview(id, interviewDate, interviewNotes) {
-    return apiClient.post(ApiRoutes.ScheduleInterview(id), {
+    return apiClient.post(ApiRoutes.scheduleInterview(id), {
       interview_date: interviewDate,
       interview_notes: interviewNotes,
     });
   },
 
   async sendOffer(id) {
-    return apiClient.post(ApiRoutes.SendOffer(id));
+    return apiClient.post(ApiRoutes.sendOffer(id));
   },
 
   async hireApplicant(id) {
-    return apiClient.post(ApiRoutes.HireApplicant(id));
+    return apiClient.post(ApiRoutes.hireApplicant(id));
   },
 
   async rejectApplicant(id) {
-    return apiClient.post(ApiRoutes.RejectApplicant(id));
+    return apiClient.post(ApiRoutes.rejectApplicant(id));
   },
 
   async deleteJobApplication(id) {
-    return apiClient.delete(ApiRoutes.DeleteJobApplication(id));
+    return apiClient.delete(ApiRoutes.deleteJobApplication(id));
   },
 
   // Applicants (Profile Management)
@@ -92,7 +92,7 @@ export const recruitmentService = {
   },
 
   async getApplicantById(id) {
-    return apiClient.get(ApiRoutes.GetApplicantById(id));
+    return apiClient.get(ApiRoutes.getApplicantById(id));
   },
 
   async getApplicantByEmail(email) {
@@ -104,11 +104,11 @@ export const recruitmentService = {
   },
 
   async updateApplicant(id, data) {
-    return apiClient.put(ApiRoutes.UpdateApplicant(id), data);
+    return apiClient.put(ApiRoutes.updateApplicant(id), data);
   },
 
   async deleteApplicant(id) {
-    return apiClient.delete(ApiRoutes.DeleteApplicant(id));
+    return apiClient.delete(ApiRoutes.deleteApplicant(id));
   },
 
   // Dashboard

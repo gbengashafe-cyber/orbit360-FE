@@ -9,7 +9,7 @@ export const onboardingService = {
 
   // Get onboarding by ID
   async getOnboardingById(id) {
-    return apiClient.get(ApiRoutes.GetOnboardingById(id));
+    return apiClient.get(ApiRoutes.getOnboardingById(id));
   },
 
   // Create onboarding document
@@ -19,16 +19,16 @@ export const onboardingService = {
 
   // Update onboarding
   async updateOnboarding(id, data) {
-    return apiClient.put(ApiRoutes.UpdateOnboarding(id), data);
+    return apiClient.put(ApiRoutes.updateOnboarding(id), data);
   },
 
   // Delete onboarding
   async deleteOnboarding(id) {
-    return apiClient.delete(ApiRoutes.DeleteOnboarding(id));
+    return apiClient.delete(ApiRoutes.deleteOnboarding(id));
   },
 
   // Get onboardings by employee
   async getOnboardingsByEmployee(employeeId, page = 1, rows = 10) {
-    return apiClient.get(`${ApiRoutes.GetOnboardingsByEmployee(employeeId)}?page=${page}&rows=${rows}`);
+    return apiClient.get(`${ApiRoutes.getOnboardingsByEmployee(employeeId)}?page=${page}&rows=${rows}`);
   },
 };

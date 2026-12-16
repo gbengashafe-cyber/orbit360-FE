@@ -1,21 +1,16 @@
-import { useState, useEffect } from 'react';
 import { apiClient, apiRoutes, userService } from '@/api';
-import { showToast } from '@/utils/toast';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { EmptyState, PageHeader } from '@/components/system';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Loader2, CheckCircle, AlertCircle, Eye } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { showToast } from '@/utils/toast';
+import { AlertCircle, CheckCircle, Eye, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export default function ExitApprovals() {
   const [, setCurrentUser] = useState(null);
@@ -24,14 +19,14 @@ export default function ExitApprovals() {
   const [canViewApprovals, setCanViewApprovals] = useState(false);
   const [detailsDialog, setDetailsDialog] = useState({
     open: false,
-    exit: null
+    exit: null,
   });
   const [rejectionReason, setRejectionReason] = useState('');
   const [clearanceChecks, setClearanceChecks] = useState({
     itAdmin: false,
     supervisor: false,
     finance: false,
-    hr: false
+    hr: false,
   });
 
   useEffect(() => {
@@ -58,59 +53,54 @@ export default function ExitApprovals() {
       const permissions = Array.isArray(user?.permissions)
         ? user.permissions.map((permission) => permission?.toString().toLowerCase())
         : [];
-      const jobTitle = (
-        user?.JobRole?.title
-        || user?.['JobRole.title']
-        || user?.jobRole?.title
-        || user?.jobRoleTitle
-        || ''
-      )
+      const jobTitle = (user?.JobRole?.title || user?.['JobRole.title'] || user?.jobRole?.title || user?.jobRoleTitle || '')
         .toString()
         .toLowerCase();
       const userRole = (user?.role || '').toString().toLowerCase();
 
-      const hasExitPermission = permissions.includes('approve_exits')
-        || permissions.includes('approve_exit')
-        || permissions.includes('approve_exit_requests')
-        || permissions.includes('manage_exits')
-        || permissions.includes('manage_exit')
-        || permissions.includes('manage_employee_exit')
-        || permissions.includes('approve_all_requests');
+      const hasExitPermission =
+        permissions.includes('approve_exits') ||
+        permissions.includes('approve_exit') ||
+        permissions.includes('approve_exit_requests') ||
+        permissions.includes('manage_exits') ||
+        permissions.includes('manage_exit') ||
+        permissions.includes('manage_employee_exit') ||
+        permissions.includes('approve_all_requests');
 
       const departmentName = (
-        user?.departmentName
-        || user?.department?.name
-        || user?.department
-        || user?.Employee?.departmentName
-        || ''
+        user?.departmentName ||
+        user?.department?.name ||
+        user?.department ||
+        user?.Employee?.departmentName ||
+        ''
       )
         .toString()
         .toLowerCase();
 
-      const isHrDepartment = departmentName.includes('hr')
-        || departmentName.includes('human resource')
-        || departmentName.includes('human resources');
-      const isHrLike = jobTitle.includes('hr')
-        || jobTitle.includes('human resource')
-        || jobTitle.includes('human resources')
-        || jobTitle.includes('compensation')
-        || jobTitle.includes('benefit')
-        || jobTitle.includes('people operations')
-        || jobTitle.includes('people ops')
-        || isHrDepartment;
+      const isHrDepartment =
+        departmentName.includes('hr') || departmentName.includes('human resource') || departmentName.includes('human resources');
+      const isHrLike =
+        jobTitle.includes('hr') ||
+        jobTitle.includes('human resource') ||
+        jobTitle.includes('human resources') ||
+        jobTitle.includes('compensation') ||
+        jobTitle.includes('benefit') ||
+        jobTitle.includes('people operations') ||
+        jobTitle.includes('people ops') ||
+        isHrDepartment;
       const isOperationsRole = jobTitle.includes('operation') || userRole.includes('operation');
-      const isHrOperations = jobTitle.includes('hr operation')
-        || jobTitle.includes('hr operations')
-        || userRole.includes('hr_operation')
-        || userRole.includes('hr_operations')
-        || (isHrDepartment && isOperationsRole);
-      const isHrManager = (jobTitle.includes('hr') || jobTitle.includes('human resource') || isHrDepartment)
-        && (
-          jobTitle.includes('manager')
-          || jobTitle.includes('head')
-          || jobTitle.includes('chief')
-          || userRole.includes('hr_manager')
-        );
+      const isHrOperations =
+        jobTitle.includes('hr operation') ||
+        jobTitle.includes('hr operations') ||
+        userRole.includes('hr_operation') ||
+        userRole.includes('hr_operations') ||
+        (isHrDepartment && isOperationsRole);
+      const isHrManager =
+        (jobTitle.includes('hr') || jobTitle.includes('human resource') || isHrDepartment) &&
+        (jobTitle.includes('manager') ||
+          jobTitle.includes('head') ||
+          jobTitle.includes('chief') ||
+          userRole.includes('hr_manager'));
       const isAdminLike = ['admin', 'admin_officer', 'super_admin'].includes(userRole);
       const hasAccess = !isHrManager && (hasExitPermission || isHrLike || isHrOperations || isAdminLike);
 
@@ -126,7 +116,7 @@ export default function ExitApprovals() {
       const pending = Array.isArray(allExits)
         ? allExits.filter((exit) => isPendingForHrOperations(exit) && !isFinalized(exit?.status))
         : [];
-      
+
       console.log('Pending exits:', pending);
       setPendingExits(pending);
     } catch (error) {
@@ -144,7 +134,7 @@ export default function ExitApprovals() {
       itAdmin: toBooleanStatus(exit?.itClearanceStatus) || toBooleanStatus(exit?.itAdminClearance),
       supervisor: toBooleanStatus(exit?.supervisorApprovalStatus) || toBooleanStatus(exit?.supervisorClearance),
       finance: toBooleanStatus(exit?.financeClearance),
-      hr: toBooleanStatus(exit?.hrClearance)
+      hr: toBooleanStatus(exit?.hrClearance),
     });
   };
 
@@ -163,15 +153,15 @@ export default function ExitApprovals() {
       financeClearance: clearanceChecks.finance,
       hrClearance: clearanceChecks.hr,
       itClearanceStatus: clearanceChecks.itAdmin ? 'cleared' : 'pending',
-      supervisorApprovalStatus: clearanceChecks.supervisor ? 'approved' : 'pending'
+      supervisorApprovalStatus: clearanceChecks.supervisor ? 'approved' : 'pending',
     };
 
     try {
-      await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), payload);
+      await apiClient.put(apiRoutes.updateExit(detailsDialog.exit.id), payload);
       showToast.success('Clearance updated successfully', 'Success');
       setDetailsDialog({
         open: true,
-        exit: { ...detailsDialog.exit, ...payload }
+        exit: { ...detailsDialog.exit, ...payload },
       });
       await loadData();
     } catch (error) {
@@ -189,14 +179,14 @@ export default function ExitApprovals() {
         return;
       }
 
-      await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), {
+      await apiClient.put(apiRoutes.updateExit(detailsDialog.exit.id), {
         itAdminClearance: clearanceChecks.itAdmin,
         supervisorClearance: clearanceChecks.supervisor,
         financeClearance: clearanceChecks.finance,
         hrClearance: clearanceChecks.hr,
       });
 
-      await apiClient.post(apiRoutes.ApproveExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() || null });
+      await apiClient.post(apiRoutes.approveExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() || null });
 
       showToast.success('Exit request approved successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
@@ -215,7 +205,7 @@ export default function ExitApprovals() {
     }
 
     try {
-      await apiClient.post(apiRoutes.RejectExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() });
+      await apiClient.post(apiRoutes.rejectExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() });
       showToast.success('Exit request rejected successfully', 'Success');
       setDetailsDialog({ open: false, exit: null });
       await loadData();
@@ -252,7 +242,9 @@ export default function ExitApprovals() {
 
         {pendingExits.length === 0 ? (
           <Card>
-            <CardContent><EmptyState title="No pending approvals" description="There are no exit requests awaiting your approval." /></CardContent>
+            <CardContent>
+              <EmptyState title="No pending approvals" description="There are no exit requests awaiting your approval." />
+            </CardContent>
           </Card>
         ) : (
           <div className="space-y-4">
@@ -265,40 +257,57 @@ export default function ExitApprovals() {
                         {exit.employeeName || `Employee #${exit.employeeId}`}
                       </h3>
                       <p className="text-sm text-gray-600 mt-1">
-                        <span className="font-medium">Department:</span> {exit.employeeDepartment || 'N/A'} | <span className="font-medium">Position:</span> {exit.position || 'N/A'}
+                        <span className="font-medium">Department:</span> {exit.employeeDepartment || 'N/A'} |{' '}
+                        <span className="font-medium">Position:</span> {exit.position || 'N/A'}
                       </p>
                       <p className="text-sm text-gray-600">
-                        <span className="font-medium">Last Working Date:</span> {exit.lastWorkingDate ? new Date(exit.lastWorkingDate).toLocaleDateString() : 'Invalid Date'}
+                        <span className="font-medium">Last Working Date:</span>{' '}
+                        {exit.lastWorkingDate ? new Date(exit.lastWorkingDate).toLocaleDateString() : 'Invalid Date'}
                       </p>
                       <p className="text-sm text-gray-600">
                         <span className="font-medium">Submitted:</span> {new Date(exit.createdAt).toLocaleDateString()}
                       </p>
-                      
+
                       {/* Approval Status Timeline */}
                       <div className="mt-3 space-y-2">
                         <p className="text-xs font-semibold text-gray-700 uppercase">Approval Status</p>
                         <div className="space-y-1 text-xs">
                           <div className="flex items-center gap-2">
-                            {exit.supervisorApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>Supervisor: <span className="font-medium capitalize">{exit.supervisorApprovalStatus || 'pending'}</span></span>
+                            {exit.supervisorApprovalStatus === 'approved' ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-gray-400" />
+                            )}
+                            <span>
+                              Supervisor:{' '}
+                              <span className="font-medium capitalize">{exit.supervisorApprovalStatus || 'pending'}</span>
+                            </span>
                           </div>
                           <div className="flex items-center gap-2">
-                            {exit.hrApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>HR Officer: <span className="font-medium capitalize">{exit.hrApprovalStatus || 'pending'}</span></span>
+                            {exit.hrApprovalStatus === 'approved' ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-gray-400" />
+                            )}
+                            <span>
+                              HR Officer: <span className="font-medium capitalize">{exit.hrApprovalStatus || 'pending'}</span>
+                            </span>
                           </div>
                           <div className="flex items-center gap-2">
-                            {exit.finalApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>HR Manager: <span className="font-medium capitalize">{exit.finalApprovalStatus || 'pending'}</span></span>
+                            {exit.finalApprovalStatus === 'approved' ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-gray-400" />
+                            )}
+                            <span>
+                              HR Manager: <span className="font-medium capitalize">{exit.finalApprovalStatus || 'pending'}</span>
+                            </span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <Button
-                      variant="outline"
-                      className="w-full lg:w-auto"
-                      onClick={() => handleOpenDetails(exit)}
-                    >
+                    <Button variant="outline" className="w-full lg:w-auto" onClick={() => handleOpenDetails(exit)}>
                       <Eye className="w-4 h-4 mr-2" /> View Details
                     </Button>
                   </div>
@@ -309,21 +318,24 @@ export default function ExitApprovals() {
         )}
 
         {/* Exit Details Dialog */}
-        <Dialog open={detailsDialog.open} onOpenChange={(open) => {
-          if (!open) setDetailsDialog({ open: false, exit: null });
-        }}>
+        <Dialog
+          open={detailsDialog.open}
+          onOpenChange={(open) => {
+            if (!open) setDetailsDialog({ open: false, exit: null });
+          }}
+        >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Exit Request Details - {detailsDialog.exit?.employeeName}</DialogTitle>
             </DialogHeader>
             {detailsDialog.exit && (
               <Tabs defaultValue="personal" className="w-full">
-                 <TabsList className="grid w-full grid-cols-3">
-                   <TabsTrigger value="personal">Personal Info</TabsTrigger>
-                   <TabsTrigger value="clearance">Clearance</TabsTrigger>
-                   <TabsTrigger value="feedback">Feedback</TabsTrigger>
-                 </TabsList>
-                
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="personal">Personal Info</TabsTrigger>
+                  <TabsTrigger value="clearance">Clearance</TabsTrigger>
+                  <TabsTrigger value="feedback">Feedback</TabsTrigger>
+                </TabsList>
+
                 <TabsContent value="personal" className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -356,11 +368,13 @@ export default function ExitApprovals() {
                     </div>
                   </div>
                 </TabsContent>
-                
+
                 <TabsContent value="clearance" className="space-y-4">
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Assets to Return</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.assetsToReturn || 'None listed'}</p>
+                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                      {detailsDialog.exit.assetsToReturn || 'None listed'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Clearance Checklist</p>
@@ -368,9 +382,7 @@ export default function ExitApprovals() {
                       <label className="flex items-start gap-3">
                         <Checkbox
                           checked={clearanceChecks.itAdmin}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, itAdmin: Boolean(checked) }))
-                          }
+                          onCheckedChange={(checked) => setClearanceChecks((prev) => ({ ...prev, itAdmin: Boolean(checked) }))}
                         />
                         <span className="text-sm text-gray-700">
                           <span className="font-medium">IT/Admin</span>: Returns hardware, software, and access cards.
@@ -379,9 +391,7 @@ export default function ExitApprovals() {
                       <label className="flex items-start gap-3">
                         <Checkbox
                           checked={clearanceChecks.supervisor}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, supervisor: Boolean(checked) }))
-                          }
+                          onCheckedChange={(checked) => setClearanceChecks((prev) => ({ ...prev, supervisor: Boolean(checked) }))}
                         />
                         <span className="text-sm text-gray-700">
                           <span className="font-medium">Supervisor</span>: Confirms project handover and work completion.
@@ -390,9 +400,7 @@ export default function ExitApprovals() {
                       <label className="flex items-start gap-3">
                         <Checkbox
                           checked={clearanceChecks.finance}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, finance: Boolean(checked) }))
-                          }
+                          onCheckedChange={(checked) => setClearanceChecks((prev) => ({ ...prev, finance: Boolean(checked) }))}
                         />
                         <span className="text-sm text-gray-700">
                           <span className="font-medium">Finance</span>: Clears final salary, reimbursements, and dues.
@@ -401,17 +409,22 @@ export default function ExitApprovals() {
                       <label className="flex items-start gap-3">
                         <Checkbox
                           checked={clearanceChecks.hr}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, hr: Boolean(checked) }))
-                          }
+                          onCheckedChange={(checked) => setClearanceChecks((prev) => ({ ...prev, hr: Boolean(checked) }))}
                         />
                         <span className="text-sm text-gray-700">
-                          <span className="font-medium">HR</span>: Processes final documents, exit interviews, and relieving letters.
+                          <span className="font-medium">HR</span>: Processes final documents, exit interviews, and relieving
+                          letters.
                         </span>
                       </label>
                     </div>
                     <p className="text-xs text-gray-500 mt-2">
-                      Progress: {[clearanceChecks.itAdmin, clearanceChecks.supervisor, clearanceChecks.finance, clearanceChecks.hr].filter(Boolean).length}/4 cleared
+                      Progress:{' '}
+                      {
+                        [clearanceChecks.itAdmin, clearanceChecks.supervisor, clearanceChecks.finance, clearanceChecks.hr].filter(
+                          Boolean,
+                        ).length
+                      }
+                      /4 cleared
                     </p>
                   </div>
                   <div>
@@ -420,7 +433,9 @@ export default function ExitApprovals() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Handover Details</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.handoverDetails || 'No handover details provided'}</p>
+                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                      {detailsDialog.exit.handoverDetails || 'No handover details provided'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Handover Recipient</p>
@@ -429,10 +444,12 @@ export default function ExitApprovals() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Outstanding Tasks</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.outstandingTasks || 'None'}</p>
+                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                      {detailsDialog.exit.outstandingTasks || 'None'}
+                    </p>
                   </div>
                 </TabsContent>
-                
+
                 <TabsContent value="feedback" className="space-y-4">
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Experience Rating</p>
@@ -440,11 +457,15 @@ export default function ExitApprovals() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Positive Experience</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.positiveExperience || 'Not provided'}</p>
+                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                      {detailsDialog.exit.positiveExperience || 'Not provided'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Areas for Improvement</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.areasForImprovementOrg || 'Not provided'}</p>
+                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">
+                      {detailsDialog.exit.areasForImprovementOrg || 'Not provided'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 mb-2">Would Recommend Organization</p>
@@ -467,36 +488,22 @@ export default function ExitApprovals() {
             {/* Action Buttons in Modal */}
             {detailsDialog.exit && (
               <div className="flex gap-3 mt-6 pt-4 border-t">
-                <Button
-                  variant="outline"
-                  onClick={() => setDetailsDialog({ open: false, exit: null })}
-                >
+                <Button variant="outline" onClick={() => setDetailsDialog({ open: false, exit: null })}>
                   Close
                 </Button>
                 <div className="ml-auto flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={handleUpdateClearance}
-                  >
+                  <Button variant="outline" onClick={handleUpdateClearance}>
                     Update Clearance
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleRejectFromDetails}
-                  >
+                  <Button variant="outline" onClick={handleRejectFromDetails}>
                     Reject
                   </Button>
-                  <Button
-                    onClick={handleApproveFromDetails}
-                  >
-                    Submit
-                  </Button>
+                  <Button onClick={handleApproveFromDetails}>Submit</Button>
                 </div>
               </div>
             )}
           </DialogContent>
         </Dialog>
-
       </div>
     </div>
   );

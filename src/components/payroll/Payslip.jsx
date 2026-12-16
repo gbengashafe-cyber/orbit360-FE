@@ -72,7 +72,7 @@ const Payslip = ({ payrollRecord, employee }) => {
             <div className="flex justify-between">
               <span>Other Allowances:</span> <span>{EmployeeUtil.formatCurrency(payrollRecord.otherAllowance)}</span>
             </div>
-            {/*{taxBreakdown.thirteenth_month_payment > 0 && (
+            {/* {taxBreakdown.thirteenth_month_payment > 0 && (
               <div className="flex justify-between text-green-700 font-semibold">
                 <span>13th Month Bonus (Dec):</span> <span>{EmployeeUtil.formatCurrency(taxBreakdown.thirteenth_month_payment)}</span>
               </div>

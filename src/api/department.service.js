@@ -27,7 +27,7 @@ export const departmentService = {
   },
 
   async getDepartmentEmployees({ id, page = 1, rows = 10, options }, { signal }) {
-    let endpoint = `${ApiRoutes.GetDepartmentEmployees(id)}?page=${page}&rows=${rows}`;
+    let endpoint = `${ApiRoutes.getDepartmentEmployees(id)}?page=${page}&rows=${rows}`;
 
     if (options) {
       const queryParams = makeQueryParams(options);
@@ -47,7 +47,7 @@ export const departmentService = {
   },
 
   async getDepartmentById(id) {
-    return apiClient.get(ApiRoutes.GetDepartmentById(id));
+    return apiClient.get(ApiRoutes.getDepartmentById(id));
   },
 
   async createDepartment(data) {
@@ -55,10 +55,10 @@ export const departmentService = {
   },
 
   async updateDepartment(id, data) {
-    return apiClient.put(ApiRoutes.UpdateDepartment(id), data);
+    return apiClient.put(ApiRoutes.updateDepartment(id), data);
   },
 
   async deleteDepartment(id) {
-    return apiClient.delete(ApiRoutes.DeleteDepartment(id));
+    return apiClient.delete(ApiRoutes.deleteDepartment(id));
   },
 };

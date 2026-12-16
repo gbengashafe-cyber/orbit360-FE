@@ -22,7 +22,7 @@ export const jobRoleService = {
   },
 
   async getJobRoleById(id) {
-    return apiClient.get(ApiRoutes.GetJobRoleById(id));
+    return apiClient.get(ApiRoutes.getJobRoleById(id));
   },
 
   async submitChange(id, data) {

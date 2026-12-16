@@ -9,7 +9,7 @@ export const loanService = {
     return apiClient.post(ApiRoutes.loans.decideEvent(id, requestId, action), { comment: comment || null });
   },
   async getLoans(page = 1, rows = 10) {
-    return apiClient.get(`${ApiRoutes.GetLoans}?page=${page}&rows=${rows}`);
+    return apiClient.get(`${ApiRoutes.getLoans}?page=${page}&rows=${rows}`);
   },
 
   async getLoanTypes() {
@@ -32,7 +32,7 @@ export const loanService = {
   },
 
   async cancelLoanRequest(loanId) {
-    let endpoint = ApiRoutes.loans.cancelRequest(loanId);
+    const endpoint = ApiRoutes.loans.cancelRequest(loanId);
 
     return apiClient.patch(endpoint);
   },
@@ -53,7 +53,7 @@ export const loanService = {
   },
 
   async getLoanById(id) {
-    return apiClient.get(ApiRoutes.GetLoans(id));
+    return apiClient.get(ApiRoutes.getLoans(id));
   },
 
   async createLoan(data) {
@@ -61,7 +61,7 @@ export const loanService = {
   },
 
   async deleteLoan(id) {
-    return apiClient.delete(ApiRoutes.DeleteLoan(id));
+    return apiClient.delete(ApiRoutes.deleteLoan(id));
   },
 
   async approveLoan(id, comment) {

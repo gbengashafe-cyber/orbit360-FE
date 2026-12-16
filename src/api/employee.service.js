@@ -61,7 +61,7 @@ export const employeeService = {
   },
 
   async getUserEmployeeData() {
-    let endpoint = ApiRoutes.employee.userEmployeeRecord;
+    const endpoint = ApiRoutes.employee.userEmployeeRecord;
 
     return apiClient.get(endpoint);
   },
@@ -76,7 +76,7 @@ export const employeeService = {
   },
 
   async getEmployeeById(id) {
-    return apiClient.get(ApiRoutes.GetEmployeeById(id));
+    return apiClient.get(ApiRoutes.getEmployeeById(id));
   },
 
   async getSuspensions(id) {
@@ -88,7 +88,7 @@ export const employeeService = {
   },
 
   async updateEmployee(id, data) {
-    return apiClient.put(ApiRoutes.UpdateEmployee(id), data);
+    return apiClient.put(ApiRoutes.updateEmployee(id), data);
   },
 
   async submitModificationRequest(id, data) {
@@ -96,6 +96,6 @@ export const employeeService = {
   },
 
   async deleteEmployee(id) {
-    return apiClient.delete(ApiRoutes.DeleteEmployee(id));
+    return apiClient.delete(ApiRoutes.deleteEmployee(id));
   },
 };

@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Calculator, DollarSign, Receipt } from "lucide-react";
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Calculator, DollarSign, Receipt } from 'lucide-react';
 
 // Nigerian PAYE Tax Brackets (2024)
 const TAX_BRACKETS = [
@@ -13,7 +13,7 @@ const TAX_BRACKETS = [
   { min: 600000, max: 1100000, rate: 15 },
   { min: 1100000, max: 1600000, rate: 19 },
   { min: 1600000, max: 3200000, rate: 21 },
-  { min: 3200000, max: Infinity, rate: 24 }
+  { min: 3200000, max: Infinity, rate: 24 },
 ];
 
 export default function PayrollCalculator({ employee, onCalculate }) {
@@ -25,7 +25,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
     leave_allowance: (employee?.annual_leave_allowance || 0) / 12,
     other_allowances: (employee?.annual_other_allowances || 0) / 12,
     pension_rate: employee?.pension_rate || 8,
-    tax_relief: employee?.annual_tax_relief || 200000
+    tax_relief: employee?.annual_tax_relief || 200000,
   });
 
   const [calculation, setCalculation] = useState(null);
@@ -33,20 +33,20 @@ export default function PayrollCalculator({ employee, onCalculate }) {
   const calculatePAYE = (annualIncome, taxRelief = 200000) => {
     const taxableIncome = Math.max(0, annualIncome - taxRelief);
     let tax = 0;
-    let breakdown = [];
+    const breakdown = [];
 
     for (const bracket of TAX_BRACKETS) {
       if (taxableIncome > bracket.min) {
         const taxableAtThisBracket = Math.min(taxableIncome - bracket.min, bracket.max - bracket.min);
         const taxAtThisBracket = (taxableAtThisBracket * bracket.rate) / 100;
         tax += taxAtThisBracket;
-        
+
         if (taxableAtThisBracket > 0) {
           breakdown.push({
             range: `₦${bracket.min.toLocaleString()} - ${bracket.max === Infinity ? '∞' : '₦' + bracket.max.toLocaleString()}`,
             rate: `${bracket.rate}%`,
             taxableAmount: taxableAtThisBracket,
-            tax: taxAtThisBracket
+            tax: taxAtThisBracket,
           });
         }
       }
@@ -66,17 +66,17 @@ export default function PayrollCalculator({ employee, onCalculate }) {
 
     // Calculate gross salary (monthly)
     const monthlyGross = basicSalary + housingAllowance + transportAllowance + leaveAllowance + otherAllowances;
-    
+
     // Calculate annual gross for tax calculation
     const annualGross = monthlyGross * 12;
-    
+
     // Calculate pension deduction (monthly)
     const pensionDeduction = (basicSalary * pensionRate) / 100;
-    
+
     // Calculate PAYE tax (annual then monthly)
     const { tax: annualTax, breakdown: taxBreakdown } = calculatePAYE(annualGross, taxRelief);
     const monthlyTax = annualTax / 12;
-    
+
     // Calculate total deductions and net salary
     const totalDeductions = pensionDeduction + monthlyTax;
     const netSalary = monthlyGross - totalDeductions;
@@ -89,17 +89,17 @@ export default function PayrollCalculator({ employee, onCalculate }) {
         transport: transportAllowance,
         leave: leaveAllowance,
         other: otherAllowances,
-        total: housingAllowance + transportAllowance + leaveAllowance + otherAllowances
+        total: housingAllowance + transportAllowance + leaveAllowance + otherAllowances,
       },
       deductions: {
         pension: pensionDeduction,
         tax: monthlyTax,
-        total: totalDeductions
+        total: totalDeductions,
       },
       netSalary,
       taxBreakdown,
       annualGross,
-      annualTax
+      annualTax,
     };
 
     setCalculation(result);
@@ -107,9 +107,9 @@ export default function PayrollCalculator({ employee, onCalculate }) {
   };
 
   const handleInputChange = (field, value) => {
-    setSalaryData(prev => ({
+    setSalaryData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
@@ -131,7 +131,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="basic_salary"
                 type="number"
                 value={salaryData.basic_salary}
-                onChange={(e) => handleInputChange("basic_salary", e.target.value)}
+                onChange={(e) => handleInputChange('basic_salary', e.target.value)}
                 placeholder="Monthly basic salary"
               />
             </div>
@@ -141,7 +141,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="housing_allowance"
                 type="number"
                 value={salaryData.housing_allowance}
-                onChange={(e) => handleInputChange("housing_allowance", e.target.value)}
+                onChange={(e) => handleInputChange('housing_allowance', e.target.value)}
                 placeholder="Monthly housing allowance"
               />
             </div>
@@ -154,7 +154,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="transport_allowance"
                 type="number"
                 value={salaryData.transport_allowance}
-                onChange={(e) => handleInputChange("transport_allowance", e.target.value)}
+                onChange={(e) => handleInputChange('transport_allowance', e.target.value)}
                 placeholder="Monthly transport"
               />
             </div>
@@ -164,7 +164,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="leave_allowance"
                 type="number"
                 value={salaryData.leave_allowance}
-                onChange={(e) => handleInputChange("leave_allowance", e.target.value)}
+                onChange={(e) => handleInputChange('leave_allowance', e.target.value)}
                 placeholder="Monthly leave allowance"
               />
             </div>
@@ -174,7 +174,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="other_allowances"
                 type="number"
                 value={salaryData.other_allowances}
-                onChange={(e) => handleInputChange("other_allowances", e.target.value)}
+                onChange={(e) => handleInputChange('other_allowances', e.target.value)}
                 placeholder="Other allowances"
               />
             </div>
@@ -187,7 +187,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="pension_rate"
                 type="number"
                 value={salaryData.pension_rate}
-                onChange={(e) => handleInputChange("pension_rate", e.target.value)}
+                onChange={(e) => handleInputChange('pension_rate', e.target.value)}
                 placeholder="8"
               />
             </div>
@@ -197,13 +197,16 @@ export default function PayrollCalculator({ employee, onCalculate }) {
                 id="tax_relief"
                 type="number"
                 value={salaryData.tax_relief}
-                onChange={(e) => handleInputChange("tax_relief", e.target.value)}
+                onChange={(e) => handleInputChange('tax_relief', e.target.value)}
                 placeholder="200000"
               />
             </div>
           </div>
 
-          <Button onClick={calculatePayroll} className="w-full bg-gradient-to-r from-blue-700 to-blue-800 hover:from-blue-800 hover:to-blue-900 text-white">
+          <Button
+            onClick={calculatePayroll}
+            className="w-full bg-gradient-to-r from-blue-700 to-blue-800 hover:from-blue-800 hover:to-blue-900 text-white"
+          >
             <Calculator className="w-4 h-4 mr-2" />
             Calculate Monthly Payroll
           </Button>
@@ -271,9 +274,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
               <div className="border-t pt-4">
                 <div className="flex justify-between font-bold text-xl">
                   <span>Net Salary:</span>
-                  <Badge className="bg-blue-100 text-blue-700 text-lg px-4 py-2">
-                    ₦{calculation.netSalary.toLocaleString()}
-                  </Badge>
+                  <Badge className="bg-blue-100 text-blue-700 text-lg px-4 py-2">₦{calculation.netSalary.toLocaleString()}</Badge>
                 </div>
               </div>
             </CardContent>

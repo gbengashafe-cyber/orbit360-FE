@@ -11,7 +11,7 @@ export const payrollService = {
   },
 
   async getPayrollByEmployee({ id, page = 1, rows = 10 }) {
-    return apiClient.get(`${ApiRoutes.GetPayrollsByEmployee(id)}?page=${page}&rows=${rows}`);
+    return apiClient.get(`${ApiRoutes.getPayrollsByEmployee(id)}?page=${page}&rows=${rows}`);
   },
 
   async getPayrollByPeriod({ companyId, payPeriod, page = 1, rows = 20 }) {
@@ -44,7 +44,7 @@ export const payrollService = {
   },
 
   async updatePayrollStatus(id, data) {
-    return apiClient.put(ApiRoutes.UpdatePayrollStatus(id), data);
+    return apiClient.put(ApiRoutes.updatePayrollStatus(id), data);
   },
 
   async deletePayroll(id) {
@@ -68,6 +68,6 @@ export const payrollService = {
   },
 
   async deleteUploadedPayroll(id) {
-    return apiClient.delete(ApiRoutes.DeleteUploadedPayrollReport(id));
+    return apiClient.delete(ApiRoutes.deleteUploadedPayrollReport(id));
   },
 };

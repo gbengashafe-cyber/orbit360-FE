@@ -8,7 +8,7 @@ export const appraisalService = {
   },
 
   async getAppraisalById(id) {
-    return apiClient.get(ApiRoutes.GetPerformanceAppraisalById(id));
+    return apiClient.get(ApiRoutes.getPerformanceAppraisalById(id));
   },
 
   async createAppraisal(data) {
@@ -16,19 +16,19 @@ export const appraisalService = {
   },
 
   async updateAppraisal(id, data) {
-    return apiClient.put(ApiRoutes.UpdatePerformanceAppraisal(id), data);
+    return apiClient.put(ApiRoutes.updatePerformanceAppraisal(id), data);
   },
 
   async deleteAppraisal(id) {
-    return apiClient.delete(ApiRoutes.DeletePerformanceAppraisal(id));
+    return apiClient.delete(ApiRoutes.deletePerformanceAppraisal(id));
   },
 
   async submitAppraisal(id, data) {
-    return apiClient.post(ApiRoutes.SubmitPerformanceAppraisal(id), data);
+    return apiClient.post(ApiRoutes.submitPerformanceAppraisal(id), data);
   },
 
   async reviewAppraisal(id, data) {
-    return apiClient.post(ApiRoutes.ReviewPerformanceAppraisal(id), data);
+    return apiClient.post(ApiRoutes.reviewPerformanceAppraisal(id), data);
   },
 
   // Appraisal Cycles
@@ -37,7 +37,7 @@ export const appraisalService = {
   },
 
   async getAppraisalCycleById(id) {
-    return apiClient.get(ApiRoutes.GetPerformanceCycleById(id));
+    return apiClient.get(ApiRoutes.getPerformanceCycleById(id));
   },
 
   async createAppraisalCycle(data) {
@@ -45,15 +45,15 @@ export const appraisalService = {
   },
 
   async updateAppraisalCycle(id, data) {
-    return apiClient.put(ApiRoutes.UpdatePerformanceCycle(id), data);
+    return apiClient.put(ApiRoutes.updatePerformanceCycle(id), data);
   },
 
   async activateAppraisalCycle(id) {
-    return apiClient.post(ApiRoutes.ActivatePerformanceCycle(id));
+    return apiClient.post(ApiRoutes.activatePerformanceCycle(id));
   },
 
   async closeAppraisalCycle(id) {
-    return apiClient.post(ApiRoutes.ClosePerformanceCycle(id));
+    return apiClient.post(ApiRoutes.closePerformanceCycle(id));
   },
 
   // KPIs

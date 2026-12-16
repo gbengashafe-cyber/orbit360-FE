@@ -32,20 +32,20 @@ function Pagination({ page, pages, onChange }) {
 export default function Companies() {
   const { currentUser, isLoadingUser } = useGlobalContext();
   const allowed = currentUser?.profileType === 'ADMIN' && currentUser?.permissionSet === 'USER_ADMIN';
-  const [companies, setCompanies] = useState([]),
-    [requests, setRequests] = useState([]);
-  const [page, setPage] = useState(1),
-    [pages, setPages] = useState(1),
-    [requestPage, setRequestPage] = useState(1),
-    [requestPages, setRequestPages] = useState(1);
-  const [editing, setEditing] = useState(null),
-    [name, setName] = useState(''),
-    [description, setDescription] = useState(''),
-    [isActive, setIsActive] = useState(true);
-  const [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(false),
-    [error, setError] = useState(''),
-    [message, setMessage] = useState('');
+  const [companies, setCompanies] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [requestPage, setRequestPage] = useState(1);
+  const [requestPages, setRequestPages] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [isActive, setIsActive] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
     setError('');

@@ -24,7 +24,7 @@ export const exitService = {
    * @returns {Promise} Employee's exit requests
    */
   async getExitsByEmployee(employeeId, page = 1, rows = 10) {
-    return apiClient.get(`${ApiRoutes.GetExitsByEmployee(employeeId)}?page=${page}&rows=${rows}`);
+    return apiClient.get(`${ApiRoutes.getExitsByEmployee(employeeId)}?page=${page}&rows=${rows}`);
   },
 
   /**
@@ -33,7 +33,7 @@ export const exitService = {
    * @returns {Promise} Exit request details
    */
   async getExitById(id) {
-    return apiClient.get(ApiRoutes.GetExitById(id));
+    return apiClient.get(ApiRoutes.getExitById(id));
   },
 
   /**
@@ -75,7 +75,7 @@ export const exitService = {
    * @returns {Promise} Updated exit request
    */
   async updateExit(id, data) {
-    return apiClient.put(ApiRoutes.UpdateExit(id), data);
+    return apiClient.put(ApiRoutes.updateExit(id), data);
   },
 
   /**
@@ -84,7 +84,7 @@ export const exitService = {
    * @returns {Promise} Deletion response
    */
   async deleteExit(id) {
-    return apiClient.delete(ApiRoutes.DeleteExit(id));
+    return apiClient.delete(ApiRoutes.deleteExit(id));
   },
 
   /**
@@ -94,11 +94,11 @@ export const exitService = {
    * @returns {Promise} Updated exit request
    */
   async approveExit(id, comment) {
-    return apiClient.post(ApiRoutes.ApproveExit(id), { comment: comment || null });
+    return apiClient.post(ApiRoutes.approveExit(id), { comment: comment || null });
   },
 
   async rejectExit(id, comment) {
-    return apiClient.post(ApiRoutes.RejectExit(id), { comment });
+    return apiClient.post(ApiRoutes.rejectExit(id), { comment });
   },
 
   /**

@@ -1,24 +1,24 @@
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
-import { Send, Clock, Calendar as CalendarIcon, LayoutTemplate, Sparkles, X, UserPlus } from "lucide-react";
-import { InvokeLLM } from "@/api/integrations";
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
+import { format } from 'date-fns';
+import { Send, Clock, Calendar as CalendarIcon, LayoutTemplate, Sparkles, X, UserPlus } from 'lucide-react';
+import { InvokeLLM as invokeLLM } from '@/api/integrations';
 
 export default function EmailComposer({ contacts, templates, onSend, onSchedule }) {
   const [emailData, setEmailData] = useState({
     recipients: [], // Changed to array for multiple recipients
-    subject: "",
-    content: "",
-    template_id: ""
+    subject: '',
+    content: '',
+    template_id: '',
   });
   const [selectedContacts, setSelectedContacts] = useState([]);
   const [scheduledDate, setScheduledDate] = useState(null);
@@ -27,50 +27,50 @@ export default function EmailComposer({ contacts, templates, onSend, onSchedule 
   const [showBulkSelect, setShowBulkSelect] = useState(false);
 
   const handleInputChange = (field, value) => {
-    setEmailData(prev => ({
+    setEmailData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
   const handleTemplateSelect = (templateId) => {
-    const template = templates.find(t => t.id === templateId);
+    const template = templates.find((t) => t.id === templateId);
     if (template) {
-      setEmailData(prev => ({
+      setEmailData((prev) => ({
         ...prev,
         subject: template.subject,
         content: template.content,
-        template_id: templateId
+        template_id: templateId,
       }));
     }
   };
 
   const handleContactSelect = (contactId) => {
-    const contact = contacts.find(c => c.id === contactId);
-    if (contact && !selectedContacts.find(c => c.id === contactId)) {
+    const contact = contacts.find((c) => c.id === contactId);
+    if (contact && !selectedContacts.find((c) => c.id === contactId)) {
       const newContact = {
         id: contact.id,
         email: contact.email,
         name: `${contact.first_name} ${contact.last_name}`,
         first_name: contact.first_name,
-        last_name: contact.last_name
+        last_name: contact.last_name,
       };
-      setSelectedContacts(prev => [...prev, newContact]);
-      setEmailData(prev => ({
+      setSelectedContacts((prev) => [...prev, newContact]);
+      setEmailData((prev) => ({
         ...prev,
-        recipients: [...prev.recipients, contact.email]
+        recipients: [...prev.recipients, contact.email],
       }));
     }
   };
 
   const handleBulkContactToggle = (contact) => {
-    const isSelected = selectedContacts.find(c => c.id === contact.id);
-    
+    const isSelected = selectedContacts.find((c) => c.id === contact.id);
+
     if (isSelected) {
-      setSelectedContacts(prev => prev.filter(c => c.id !== contact.id));
-      setEmailData(prev => ({
+      setSelectedContacts((prev) => prev.filter((c) => c.id !== contact.id));
+      setEmailData((prev) => ({
         ...prev,
-        recipients: prev.recipients.filter(email => email !== contact.email)
+        recipients: prev.recipients.filter((email) => email !== contact.email),
       }));
     } else {
       const newContact = {
@@ -78,66 +78,68 @@ export default function EmailComposer({ contacts, templates, onSend, onSchedule 
         email: contact.email,
         name: `${contact.first_name} ${contact.last_name}`,
         first_name: contact.first_name,
-        last_name: contact.last_name
+        last_name: contact.last_name,
       };
-      setSelectedContacts(prev => [...prev, newContact]);
-      setEmailData(prev => ({
+      setSelectedContacts((prev) => [...prev, newContact]);
+      setEmailData((prev) => ({
         ...prev,
-        recipients: [...prev.recipients, contact.email]
+        recipients: [...prev.recipients, contact.email],
       }));
     }
   };
 
   const removeContact = (contactId) => {
-    const contact = selectedContacts.find(c => c.id === contactId);
-    setSelectedContacts(prev => prev.filter(c => c.id !== contactId));
-    setEmailData(prev => ({
+    const contact = selectedContacts.find((c) => c.id === contactId);
+    setSelectedContacts((prev) => prev.filter((c) => c.id !== contactId));
+    setEmailData((prev) => ({
       ...prev,
-      recipients: prev.recipients.filter(email => email !== contact?.email)
+      recipients: prev.recipients.filter((email) => email !== contact?.email),
     }));
   };
 
   const handleManualEmailAdd = (email) => {
     if (email && !emailData.recipients.includes(email)) {
       // Try to find contact info for this email
-      const contact = contacts.find(c => c.email === email);
-      const newContact = contact ? {
-        id: contact.id,
-        email: contact.email,
-        name: `${contact.first_name} ${contact.last_name}`,
-        first_name: contact.first_name,
-        last_name: contact.last_name
-      } : {
-        id: `manual-${Date.now()}`,
-        email: email,
-        name: email.split('@')[0], // Use part before @ as name
-        first_name: email.split('@')[0],
-        last_name: ""
-      };
+      const contact = contacts.find((c) => c.email === email);
+      const newContact = contact
+        ? {
+            id: contact.id,
+            email: contact.email,
+            name: `${contact.first_name} ${contact.last_name}`,
+            first_name: contact.first_name,
+            last_name: contact.last_name,
+          }
+        : {
+            id: `manual-${Date.now()}`,
+            email: email,
+            name: email.split('@')[0], // Use part before @ as name
+            first_name: email.split('@')[0],
+            last_name: '',
+          };
 
-      setSelectedContacts(prev => [...prev, newContact]);
-      setEmailData(prev => ({
+      setSelectedContacts((prev) => [...prev, newContact]);
+      setEmailData((prev) => ({
         ...prev,
-        recipients: [...prev.recipients, email]
+        recipients: [...prev.recipients, email],
       }));
     }
   };
-  
+
   const handleGenerateContent = async () => {
     if (!emailData.subject) {
-      alert("Please enter a subject first to generate relevant email content.");
+      alert('Please enter a subject first to generate relevant email content.');
       return;
     }
     setGeneratingContent(true);
     try {
       // Determine how to address recipients
-      let greeting = "there";
+      let greeting = 'there';
       if (selectedContacts.length === 1) {
         greeting = selectedContacts[0].first_name;
       } else if (selectedContacts.length > 1) {
-        greeting = "team"; // Generic greeting for multiple recipients
+        greeting = 'team'; // Generic greeting for multiple recipients
       }
-      
+
       const prompt = `Write a warm, professional, and beautifully formatted email for the subject: "${emailData.subject}". 
 
 RECIPIENT CONTEXT:
@@ -159,7 +161,7 @@ IMPORTANT FORMATTING REQUIREMENTS:
 
 The email should feel warm, welcoming, and professional - like it's coming from a trusted colleague or business partner.`;
 
-      const response = await InvokeLLM({ prompt });
+      const response = await invokeLLM({ prompt });
       if (response) {
         // Clean up any unwanted characters that might slip through
         const cleanedContent = response
@@ -171,12 +173,12 @@ The email should feel warm, welcoming, and professional - like it's coming from 
           .replace(/_{2,}/g, '') // Remove underscores
           .replace(/\n{3,}/g, '\n\n') // Limit to double line breaks max
           .trim();
-        
-        handleInputChange("content", cleanedContent);
+
+        handleInputChange('content', cleanedContent);
       }
     } catch (error) {
-      console.error("Error generating email content:", error);
-      alert("Failed to generate content. Please try again.");
+      console.error('Error generating email content:', error);
+      alert('Failed to generate content. Please try again.');
     } finally {
       setGeneratingContent(false);
     }
@@ -184,7 +186,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
 
   const handleSend = async () => {
     if (selectedContacts.length === 0) {
-      alert("Please select at least one recipient.");
+      alert('Please select at least one recipient.');
       return;
     }
 
@@ -193,7 +195,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
       for (const contact of selectedContacts) {
         // Personalize content for each recipient
         let personalizedContent = emailData.content;
-        
+
         // Replace generic greetings with personalized ones
         personalizedContent = personalizedContent
           .replace(/Hi there,/g, `Hi ${contact.first_name},`)
@@ -205,7 +207,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
           recipient: contact.email,
           subject: emailData.subject,
           content: personalizedContent,
-          contact_id: contact.id
+          contact_id: contact.id,
         };
 
         if (isScheduling && scheduledDate) {
@@ -213,7 +215,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
             ...emailToSend,
             scheduled_date: scheduledDate.toISOString(),
             recipient_email: contact.email,
-            recipient_name: contact.name
+            recipient_name: contact.name,
           });
         } else {
           await onSend(emailToSend);
@@ -223,9 +225,9 @@ The email should feel warm, welcoming, and professional - like it's coming from 
       // Reset form
       setEmailData({
         recipients: [],
-        subject: "",
-        content: "",
-        template_id: ""
+        subject: '',
+        content: '',
+        template_id: '',
       });
       setSelectedContacts([]);
       setScheduledDate(null);
@@ -234,8 +236,8 @@ The email should feel warm, welcoming, and professional - like it's coming from 
 
       alert(`Email ${isScheduling ? 'scheduled' : 'sent'} successfully to ${selectedContacts.length} recipient(s)!`);
     } catch (error) {
-      console.error("Error sending emails:", error);
-      alert("Failed to send emails. Please try again.");
+      console.error('Error sending emails:', error);
+      alert('Failed to send emails. Please try again.');
     }
   };
 
@@ -268,12 +270,12 @@ The email should feel warm, welcoming, and professional - like it's coming from 
                 </SelectTrigger>
                 <SelectContent>
                   {contacts
-                    .filter(contact => !selectedContacts.find(c => c.id === contact.id))
+                    .filter((contact) => !selectedContacts.find((c) => c.id === contact.id))
                     .map((contact) => (
-                    <SelectItem key={contact.id} value={contact.id}>
-                      {contact.first_name} {contact.last_name} ({contact.email})
-                    </SelectItem>
-                  ))}
+                      <SelectItem key={contact.id} value={contact.id}>
+                        {contact.first_name} {contact.last_name} ({contact.email})
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -301,10 +303,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
                 {selectedContacts.map((contact) => (
                   <Badge key={contact.id} variant="secondary" className="flex items-center gap-2 px-3 py-1">
                     <span>{contact.name}</span>
-                    <button
-                      onClick={() => removeContact(contact.id)}
-                      className="text-gray-500 hover:text-red-600"
-                    >
+                    <button onClick={() => removeContact(contact.id)} className="text-gray-500 hover:text-red-600">
                       <X className="w-3 h-3" />
                     </button>
                   </Badge>
@@ -324,7 +323,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
                   <div key={contact.id} className="flex items-center space-x-3 p-2 hover:bg-gray-50 rounded">
                     <Checkbox
                       id={`contact-${contact.id}`}
-                      checked={!!selectedContacts.find(c => c.id === contact.id)}
+                      checked={!!selectedContacts.find((c) => c.id === contact.id)}
                       onCheckedChange={() => handleBulkContactToggle(contact)}
                     />
                     <div className="flex-1">
@@ -365,7 +364,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
             <Input
               id="subject"
               value={emailData.subject}
-              onChange={(e) => handleInputChange("subject", e.target.value)}
+              onChange={(e) => handleInputChange('subject', e.target.value)}
               placeholder="Email subject"
               required
             />
@@ -382,32 +381,28 @@ The email should feel warm, welcoming, and professional - like it's coming from 
                 className="text-xs bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200 hover:from-purple-100 hover:to-blue-100"
               >
                 <Sparkles className="w-3 h-3 mr-2 text-purple-600" />
-                {generatingContent ? "Generating..." : "Generate with AI"}
+                {generatingContent ? 'Generating...' : 'Generate with AI'}
               </Button>
             </div>
             <Textarea
               id="content"
               value={emailData.content}
-              onChange={(e) => handleInputChange("content", e.target.value)}
+              onChange={(e) => handleInputChange('content', e.target.value)}
               placeholder="Write your email message here... or generate personalized content with AI"
               rows={12}
               required
               className="font-sans leading-relaxed"
             />
             <p className="text-xs text-gray-500">
-              AI will generate warm, personalized content with proper names and beautiful formatting. Each recipient will get a personalized version.
+              AI will generate warm, personalized content with proper names and beautiful formatting. Each recipient will get a
+              personalized version.
             </p>
           </div>
 
           {/* Scheduling Options */}
           <div className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg">
             <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="schedule"
-                checked={isScheduling}
-                onChange={(e) => setIsScheduling(e.target.checked)}
-              />
+              <input type="checkbox" id="schedule" checked={isScheduling} onChange={(e) => setIsScheduling(e.target.checked)} />
               <Label htmlFor="schedule" className="flex items-center gap-2">
                 <Clock className="w-4 h-4" />
                 Schedule for later
@@ -436,7 +431,7 @@ The email should feel warm, welcoming, and professional - like it's coming from 
 
           {/* Send Button */}
           <div className="flex justify-end">
-            <Button 
+            <Button
               onClick={handleSend}
               className="bg-gradient-to-r from-blue-700 to-blue-800 hover:from-blue-800 hover:to-blue-900 text-white"
               disabled={selectedContacts.length === 0 || !emailData.subject || !emailData.content}

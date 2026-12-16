@@ -39,7 +39,7 @@ export default function TaxCalculator() {
 
     // Progressive Tax Calculation - Nigeria Tax Act 2025
     let totalTax = 0;
-    let taxBreakdown = [];
+    const taxBreakdown = [];
     let remainingIncome = taxableIncome;
 
     for (const bracket of TAX_BRACKETS) {

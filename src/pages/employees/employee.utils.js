@@ -51,7 +51,7 @@ export class EmployeeUtil {
 
     // Step 2: Apply Progressive Tax Rates per Nigeria Tax Act 2025
     let annualTax = 0;
-    let taxBreakdown = [];
+    const taxBreakdown = [];
     let remainingIncome = taxableIncome;
 
     // Band 1: First ₦800,000 @ 0% (Tax-Free Threshold)

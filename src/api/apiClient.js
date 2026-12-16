@@ -172,7 +172,6 @@ export const makeQueryParams = (options = {}) => {
   const params = new URLSearchParams();
 
   Object.entries(options)
-    // eslint-disable-next-line no-unused-vars
     .filter(([_, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => params.append(key, value));
 

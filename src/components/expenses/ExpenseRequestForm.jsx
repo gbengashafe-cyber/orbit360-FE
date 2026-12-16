@@ -1,6 +1,5 @@
-
 import { useState } from 'react';
-import { UploadFile } from '@/api/integrations';
+import { UploadFile as uploadFile } from '@/api/integrations';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,23 +17,23 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
     purpose: '',
     department_code: '',
     project_code: '',
-    approval_manager: '' // New field for selecting approval manager
+    approval_manager: '', // New field for selecting approval manager
   });
-  
+
   const [attachments, setAttachments] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState({});
 
   const validateForm = () => {
     const newErrors = {};
-    
+
     if (!formData.title.trim()) newErrors.title = 'Title is required';
     if (!formData.category_id) newErrors.category_id = 'Category is required';
     if (!formData.amount || parseFloat(formData.amount) <= 0) newErrors.amount = 'Valid amount is required';
     if (!formData.date_incurred) newErrors.date_incurred = 'Date incurred is required';
     if (!formData.purpose.trim()) newErrors.purpose = 'Purpose is required';
     if (!formData.approval_manager) newErrors.approval_manager = 'Approval manager is required';
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -46,16 +45,16 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
     setUploading(true);
     try {
       const uploadPromises = files.map(async (file) => {
-        const { file_url } = await UploadFile({ file });
+        const { file_url: fileUrl } = await uploadFile({ file });
         return {
           file_name: file.name,
-          file_url,
-          file_size: file.size
+          file_url: fileUrl,
+          file_size: file.size,
         };
       });
 
       const uploadedFiles = await Promise.all(uploadPromises);
-      setAttachments(prev => [...prev, ...uploadedFiles]);
+      setAttachments((prev) => [...prev, ...uploadedFiles]);
     } catch (error) {
       console.error('Error uploading files:', error);
       alert('Failed to upload files. Please try again.');
@@ -65,18 +64,18 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
   };
 
   const removeAttachment = (index) => {
-    setAttachments(prev => prev.filter((_, i) => i !== index));
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!validateForm()) return;
 
     const submissionData = {
       ...formData,
       amount: parseFloat(formData.amount),
-      attachments
+      attachments,
     };
 
     onSubmit(submissionData);
@@ -105,19 +104,19 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
                 id="title"
                 placeholder="Brief description of the expense"
                 value={formData.title}
-                onChange={(e) => setFormData({...formData, title: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               />
               {errors.title && <p className="text-sm text-red-600">{errors.title}</p>}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="category">Expense Category *</Label>
-              <Select value={formData.category_id} onValueChange={(value) => setFormData({...formData, category_id: value})}>
+              <Select value={formData.category_id} onValueChange={(value) => setFormData({ ...formData, category_id: value })}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select expense category" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map(category => (
+                  {categories.map((category) => (
                     <SelectItem key={category.id} value={category.id}>
                       {category.name}
                     </SelectItem>
@@ -137,7 +136,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
                 step="0.01"
                 placeholder="0.00"
                 value={formData.amount}
-                onChange={(e) => setFormData({...formData, amount: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
               />
               {errors.amount && <p className="text-sm text-red-600">{errors.amount}</p>}
             </div>
@@ -148,7 +147,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
                 id="date_incurred"
                 type="date"
                 value={formData.date_incurred}
-                onChange={(e) => setFormData({...formData, date_incurred: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, date_incurred: e.target.value })}
               />
               {errors.date_incurred && <p className="text-sm text-red-600">{errors.date_incurred}</p>}
             </div>
@@ -162,7 +161,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
                 id="department_code"
                 placeholder="e.g., DEPT-001"
                 value={formData.department_code}
-                onChange={(e) => setFormData({...formData, department_code: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, department_code: e.target.value })}
               />
             </div>
 
@@ -172,7 +171,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
                 id="project_code"
                 placeholder="e.g., PROJ-2024-001"
                 value={formData.project_code}
-                onChange={(e) => setFormData({...formData, project_code: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, project_code: e.target.value })}
               />
             </div>
           </div>
@@ -180,7 +179,10 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
           {/* Approval Manager Selection */}
           <div className="space-y-2">
             <Label htmlFor="approval_manager">Select Approval Manager *</Label>
-            <Select value={formData.approval_manager} onValueChange={(value) => setFormData({...formData, approval_manager: value})}>
+            <Select
+              value={formData.approval_manager}
+              onValueChange={(value) => setFormData({ ...formData, approval_manager: value })}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Choose who should approve this request" />
               </SelectTrigger>
@@ -191,9 +193,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
               </SelectContent>
             </Select>
             {errors.approval_manager && <p className="text-sm text-red-600">{errors.approval_manager}</p>}
-            <p className="text-xs text-gray-500">
-              Choose the appropriate manager based on the expense amount and type
-            </p>
+            <p className="text-xs text-gray-500">Choose the appropriate manager based on the expense amount and type</p>
           </div>
 
           {/* Purpose */}
@@ -203,7 +203,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
               id="purpose"
               placeholder="Detailed explanation of why this expense is necessary..."
               value={formData.purpose}
-              onChange={(e) => setFormData({...formData, purpose: e.target.value})}
+              onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
               rows={4}
             />
             {errors.purpose && <p className="text-sm text-red-600">{errors.purpose}</p>}
@@ -215,9 +215,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
             <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
               <Upload className="w-8 h-8 mx-auto text-gray-400 mb-2" />
               <div className="space-y-2">
-                <p className="text-sm text-gray-600">
-                  Upload receipts, invoices, or other supporting documents
-                </p>
+                <p className="text-sm text-gray-600">Upload receipts, invoices, or other supporting documents</p>
                 <Input
                   type="file"
                   multiple
@@ -270,11 +268,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
-            <Button 
-              type="submit" 
-              disabled={loading || uploading}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
+            <Button type="submit" disabled={loading || uploading} className="bg-blue-600 hover:bg-blue-700">
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

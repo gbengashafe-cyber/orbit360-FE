@@ -11,7 +11,7 @@ export const userService = {
   },
 
   async getUserById(id) {
-    return apiClient.get(ApiRoutes.GetUserById(id));
+    return apiClient.get(ApiRoutes.getUserById(id));
   },
 
   async createUser(data) {
@@ -19,7 +19,7 @@ export const userService = {
   },
 
   async updateUser(id, data) {
-    return apiClient.put(ApiRoutes.UpdateUser(id), data);
+    return apiClient.put(ApiRoutes.updateUser(id), data);
   },
 
   async getChangeRequests(page = 1, rows = 10) {
@@ -42,7 +42,7 @@ export const userService = {
   },
 
   async deleteUser(id) {
-    return apiClient.delete(ApiRoutes.DeleteUser(id));
+    return apiClient.delete(ApiRoutes.deleteUser(id));
   },
 
   async login(email, password) {
@@ -52,5 +52,4 @@ export const userService = {
   async logout() {
     return apiClient.post(ApiRoutes.Logout);
   },
-
 };

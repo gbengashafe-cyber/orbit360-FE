@@ -215,7 +215,7 @@ export default function LeaveManagementPage() {
     }
   };
 
-  let tabs = [{ id: 'my_leave', label: 'My Leave' }];
+  const tabs = [{ id: 'my_leave', label: 'My Leave' }];
   if (isApprover) {
     tabs.push({ id: 'approvals', label: 'Leave Approvals' });
   }

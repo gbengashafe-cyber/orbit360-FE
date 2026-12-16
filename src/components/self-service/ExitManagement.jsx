@@ -1,8 +1,8 @@
 import { apiClient, apiRoutes } from '@/api';
+import { PageHeader } from '@/components/system';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/system';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -97,7 +97,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
 
   const loadData = async () => {
     try {
-      const res = await apiClient.get(apiRoutes.GetExitsByEmployee(employee.id));
+      const res = await apiClient.get(apiRoutes.getExitsByEmployee(employee.id));
       const data = res.data || res;
       setResignationRequests(Array.isArray(data) ? data : []);
     } catch (error) {
@@ -118,7 +118,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
 
     setIsDeleting(true);
     try {
-      await apiClient.delete(apiRoutes.DeleteExit(pendingDeleteId));
+      await apiClient.delete(apiRoutes.deleteExit(pendingDeleteId));
       showToast.success('Exit request deleted successfully');
       setShowDeleteModal(false);
       setPendingDeleteId(null);
@@ -264,7 +264,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     } else if (value === 'yes') {
       // Allow "Completed" status directly and update
       try {
-        await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
+        await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
           handoverStatus: value,
         });
         showToast.success('Handover status updated successfully');
@@ -280,7 +280,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     if (!pendingHandoverStatus || !activeRequest) return;
 
     try {
-      await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
+      await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
         handoverStatus: pendingHandoverStatus,
       });
       showToast.success('Handover status updated. Please see your supervisor for completion.');
@@ -298,7 +298,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     if (!activeRequest?.id) return;
 
     try {
-      await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
+      await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
         [field]: checked,
       });
       showToast.success('Clearance updated successfully');
@@ -359,9 +359,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
         {!activeRequest && (
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
-              <Button>
-                Initiate Exit Process
-              </Button>
+              <Button>Initiate Exit Process</Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
@@ -673,7 +671,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
                         value={activeRequest.assetReturnStatus || 'pending_return'}
                         onValueChange={async (value) => {
                           try {
-                            await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
+                            await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
                               assetReturnStatus: value,
                             });
                             showToast.success('Asset return status updated successfully');

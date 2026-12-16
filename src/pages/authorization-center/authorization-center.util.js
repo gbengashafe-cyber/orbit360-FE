@@ -56,10 +56,10 @@ export const getStatusColor = (status) => {
 };
 
 export const getTransactionProps = (transaction, moduleName) => {
-  let type = '_',
-    description = '_',
-    initiator = '_',
-    createdAt = transaction.createdAt ? format(new Date(transaction.createdAt), 'dd-MMM-yyyy') : '_';
+  let type = '_';
+  let description = '_';
+  let initiator = '_';
+  let createdAt = transaction.createdAt ? format(new Date(transaction.createdAt), 'dd-MMM-yyyy') : '_';
 
   switch (moduleName) {
     case 'companies':

@@ -19,18 +19,18 @@ export class ApiRoutes {
 
   // Users
   static GetUsers = '/v1/users';
-  static GetUserById = (id) => `/v1/users/${id}`;
-  static UpdateUser = (id) => `/v1/users/${id}`;
-  static DeleteUser = (id) => `/v1/users/${id}`;
+  static getUserById = (id) => `/v1/users/${id}`;
+  static updateUser = (id) => `/v1/users/${id}`;
+  static deleteUser = (id) => `/v1/users/${id}`;
 
   static user = { createUser: '/v1/users' };
 
   // Employees
   static GetEmployees = '/v1/employees';
-  static GetEmployeeById = (id) => `/v1/employees/${id}`;
+  static getEmployeeById = (id) => `/v1/employees/${id}`;
   static CreateEmployee = '/v1/employees';
-  static UpdateEmployee = (id) => `/v1/employees/${id}`;
-  static DeleteEmployee = (id) => `/v1/employees/${id}`;
+  static updateEmployee = (id) => `/v1/employees/${id}`;
+  static deleteEmployee = (id) => `/v1/employees/${id}`;
 
   static employee = {
     userEmployeeRecord: '/v1/employees/me',
@@ -44,11 +44,11 @@ export class ApiRoutes {
 
   // Departments
   static GetDepartments = '/v1/departments';
-  static GetDepartmentById = (id) => `/v1/departments/${id}`;
-  static GetDepartmentEmployees = (id) => `/v1/departments/${id}/employees`;
+  static getDepartmentById = (id) => `/v1/departments/${id}`;
+  static getDepartmentEmployees = (id) => `/v1/departments/${id}/employees`;
   static CreateDepartment = '/v1/departments';
-  static UpdateDepartment = (id) => `/v1/departments/${id}`;
-  static DeleteDepartment = (id) => `/v1/departments/${id}`;
+  static updateDepartment = (id) => `/v1/departments/${id}`;
+  static deleteDepartment = (id) => `/v1/departments/${id}`;
 
   static department = {
     jobRoles: (departmentId) => `/v1/departments/${departmentId}/job-roles`,
@@ -56,18 +56,18 @@ export class ApiRoutes {
 
   // Job Roles/Positions
   static GetJobRoles = '/v1/job-roles';
-  static GetJobRoleById = (id) => `/v1/job-roles/${id}`;
+  static getJobRoleById = (id) => `/v1/job-roles/${id}`;
   static CreateJobRole = '/v1/job-roles';
   static UpdateJobRole = (id) => `/v1/job-roles/${id}`;
   static DeleteJobRole = (id) => `/v1/job-roles/${id}`;
 
   // Recruitment - Job Postings
   static GetJobPostings = '/v1/recruitment/postings';
-  static GetJobPostingById = (id) => `/v1/recruitment/postings/${id}`;
+  static getJobPostingById = (id) => `/v1/recruitment/postings/${id}`;
   static CreateJobPosting = '/v1/recruitment/postings';
-  static UpdateJobPosting = (id) => `/v1/recruitment/postings/${id}`;
-  static DeleteJobPosting = (id) => `/v1/recruitment/postings/${id}`;
-  static CloseJobPosting = (id) => `/v1/recruitment/postings/${id}/close`;
+  static updateJobPosting = (id) => `/v1/recruitment/postings/${id}`;
+  static deleteJobPosting = (id) => `/v1/recruitment/postings/${id}`;
+  static closeJobPosting = (id) => `/v1/recruitment/postings/${id}/close`;
 
   static jobPosting = {
     approve: (id) => `/v1/recruitment/postings/${id}/approval`,
@@ -76,65 +76,65 @@ export class ApiRoutes {
 
   // Recruitment - Job Applications
   static GetJobApplications = '/v1/recruitment/applications';
-  static GetJobApplicationById = (id) => `/v1/recruitment/applications/${id}`;
+  static getJobApplicationById = (id) => `/v1/recruitment/applications/${id}`;
   static CreateJobApplication = '/v1/recruitment/applications';
-  static DeleteJobApplication = (id) => `/v1/recruitment/applications/${id}`;
-  static GetApplicationsByJobPosting = (jobPostingId) => `/v1/recruitment/applications/by-posting/${jobPostingId}`;
-  static GetApplicationPipeline = (jobPostingId) => `/v1/recruitment/applications/pipeline/${jobPostingId}`;
-  static UpdateApplicationStatus = (id) => `/v1/recruitment/applications/${id}/status`;
-  static ScheduleInterview = (id) => `/v1/recruitment/applications/${id}/schedule-interview`;
-  static SendOffer = (id) => `/v1/recruitment/applications/${id}/send-offer`;
-  static HireApplicant = (id) => `/v1/recruitment/applications/${id}/hire`;
-  static RejectApplicant = (id) => `/v1/recruitment/applications/${id}/reject`;
+  static deleteJobApplication = (id) => `/v1/recruitment/applications/${id}`;
+  static getApplicationsByJobPosting = (jobPostingId) => `/v1/recruitment/applications/by-posting/${jobPostingId}`;
+  static getApplicationPipeline = (jobPostingId) => `/v1/recruitment/applications/pipeline/${jobPostingId}`;
+  static updateApplicationStatus = (id) => `/v1/recruitment/applications/${id}/status`;
+  static scheduleInterview = (id) => `/v1/recruitment/applications/${id}/schedule-interview`;
+  static sendOffer = (id) => `/v1/recruitment/applications/${id}/send-offer`;
+  static hireApplicant = (id) => `/v1/recruitment/applications/${id}/hire`;
+  static rejectApplicant = (id) => `/v1/recruitment/applications/${id}/reject`;
 
   // Recruitment - Applicants (Profile Management)
   static GetApplicants = '/v1/recruitment/applicants';
-  static GetApplicantById = (id) => `/v1/recruitment/applicants/${id}`;
+  static getApplicantById = (id) => `/v1/recruitment/applicants/${id}`;
   static CreateApplicant = '/v1/recruitment/applicants';
-  static UpdateApplicant = (id) => `/v1/recruitment/applicants/${id}`;
-  static DeleteApplicant = (id) => `/v1/recruitment/applicants/${id}`;
+  static updateApplicant = (id) => `/v1/recruitment/applicants/${id}`;
+  static deleteApplicant = (id) => `/v1/recruitment/applicants/${id}`;
 
   // Recruitment - Dashboard
   static GetRecruitmentDashboardStats = '/v1/recruitment/dashboard/stats';
 
   // Leave Management
   static GetLeaves = '/v1/leaves';
-  static GetLeaveById = (id) => `/v1/leaves/${id}`;
-  static GetLeaveDocument = (id, documentId) => `/v1/leaves/${id}/documents/${documentId}`;
+  static getLeaveById = (id) => `/v1/leaves/${id}`;
+  static getLeaveDocument = (id, documentId) => `/v1/leaves/${id}/documents/${documentId}`;
   static CreateLeave = '/v1/leaves';
-  static UpdateLeave = (id) => `/v1/leaves/${id}`;
-  static DeleteLeave = (id) => `/v1/leaves/${id}`;
-  static GetLeavesByEmployee = (employeeId) => `/v1/leaves/employee/${employeeId}`;
+  static updateLeave = (id) => `/v1/leaves/${id}`;
+  static deleteLeave = (id) => `/v1/leaves/${id}`;
+  static getLeavesByEmployee = (employeeId) => `/v1/leaves/employee/${employeeId}`;
   static GetLeaveTypes = '/v1/leaves/types';
-  static GetLeaveBalance = (employeeId) => `/v1/leaves/balance/${employeeId}`;
+  static getLeaveBalance = (employeeId) => `/v1/leaves/balance/${employeeId}`;
   static CalculateLeaveDays = '/v1/leaves/calculate/days';
-  static ApproveLeave = (id) => `/v1/leaves/${id}/approval`;
-  static RejectLeave = (id) => `/v1/leaves/${id}/rejection`;
+  static approveLeave = (id) => `/v1/leaves/${id}/approval`;
+  static rejectLeave = (id) => `/v1/leaves/${id}/rejection`;
 
   // Exit Management
   static GetExits = '/v1/exits';
-  static GetExitById = (id) => `/v1/exits/${id}`;
+  static getExitById = (id) => `/v1/exits/${id}`;
   static CreateExit = '/v1/exits';
-  static UpdateExit = (id) => `/v1/exits/${id}`;
-  static DeleteExit = (id) => `/v1/exits/${id}`;
-  static GetExitsByEmployee = (employeeId) => `/v1/exits/employee/${employeeId}`;
-  static ApproveExitReview = (id) => `/v1/exits/${id}/review/approval`;
-  static RejectExitReview = (id) => `/v1/exits/${id}/review/rejection`;
-  static ApproveExit = (id) => `/v1/exits/${id}/approval`;
-  static RejectExit = (id) => `/v1/exits/${id}/rejection`;
+  static updateExit = (id) => `/v1/exits/${id}`;
+  static deleteExit = (id) => `/v1/exits/${id}`;
+  static getExitsByEmployee = (employeeId) => `/v1/exits/employee/${employeeId}`;
+  static approveExitReview = (id) => `/v1/exits/${id}/review/approval`;
+  static rejectExitReview = (id) => `/v1/exits/${id}/review/rejection`;
+  static approveExit = (id) => `/v1/exits/${id}/approval`;
+  static rejectExit = (id) => `/v1/exits/${id}/rejection`;
 
   // HR Documents
   static InitializeDocuments = '/v1/hr-documents/initialize';
   static GetDocuments = '/v1/hr-documents/documents';
   static GetDocumentById = (id) => `/v1/hr-documents/documents/${id}`;
   static CreateDocument = '/v1/hr-documents/documents';
-  static UpdateDocument = (id) => `/v1/hr-documents/documents/${id}`;
-  static DeleteDocument = (id) => `/v1/hr-documents/documents/${id}`;
+  static updateDocument = (id) => `/v1/hr-documents/documents/${id}`;
+  static deleteDocument = (id) => `/v1/hr-documents/documents/${id}`;
   static GetFolders = '/v1/hr-documents/folders';
   static GetFolderById = (id) => `/v1/hr-documents/folders/${id}`;
   static CreateFolder = '/v1/hr-documents/folders';
   static UpdateFolder = (id) => `/v1/hr-documents/folders/${id}`;
-  static DeleteFolder = (id) => `/v1/hr-documents/folders/${id}`;
+  static deleteFolder = (id) => `/v1/hr-documents/folders/${id}`;
 
   static HRDocuments = '/v1/hr-documents';
 
@@ -146,24 +146,24 @@ export class ApiRoutes {
 
   // Onboarding
   static GetOnboardings = '/v1/onboardings';
-  static GetOnboardingById = (id) => `/v1/onboardings/${id}`;
+  static getOnboardingById = (id) => `/v1/onboardings/${id}`;
   static CreateOnboarding = '/v1/onboardings';
-  static UpdateOnboarding = (id) => `/v1/onboardings/${id}`;
-  static DeleteOnboarding = (id) => `/v1/onboardings/${id}`;
-  static GetOnboardingsByEmployee = (employeeId) => `/v1/onboardings/employee/${employeeId}`;
+  static updateOnboarding = (id) => `/v1/onboardings/${id}`;
+  static deleteOnboarding = (id) => `/v1/onboardings/${id}`;
+  static getOnboardingsByEmployee = (employeeId) => `/v1/onboardings/employee/${employeeId}`;
 
   // Payroll
   static GetPayrolls = '/v1/payrolls';
   static GetPayrollById = (id) => `/v1/payrolls/${id}`;
   static UpdatePayroll = (id) => `/v1/payrolls/${id}`;
-  static UpdatePayrollStatus = (id) => `/v1/payrolls/${id}/status`;
+  static updatePayrollStatus = (id) => `/v1/payrolls/${id}/status`;
   static DeletePayroll = (id) => `/v1/payrolls/${id}`;
-  static GetPayrollsByEmployee = (id) => `/v1/payrolls/employees/${id}`;
+  static getPayrollsByEmployee = (id) => `/v1/payrolls/employees/${id}`;
 
   static PayPayroll = (id) => `/v1/payrolls/${id}/pay`;
   static UploadPayrollReport = `/v1/payrolls/uploads`;
   static GetUploadedPayrollReports = `/v1/payrolls/uploads`;
-  static DeleteUploadedPayrollReport = (id) => `/v1/payrolls/uploads/${id}`;
+  static deleteUploadedPayrollReport = (id) => `/v1/payrolls/uploads/${id}`;
 
   static payroll = {
     generate: '/v1/payrolls',
@@ -185,16 +185,17 @@ export class ApiRoutes {
   static DeleteDeduction = (id) => `/v1/deductions/${id}`;
 
   // Loans
-  static GetLoans = '/v1/loans';
+  static getLoans = '/v1/loans';
   static GetLoanDashboard = '/v1/loans/dashboard';
   static GetLoanById = (id) => `/v1/loans/${id}`;
   static CreateLoan = '/v1/loans';
   static UpdateLoan = (id) => `/v1/loans/${id}`;
-  static DeleteLoan = (id) => `/v1/loans/${id}`;
+  static deleteLoan = (id) => `/v1/loans/${id}`;
 
   static loans = {
     requestEvent: (id) => `/v1/loans/${id}/events`,
-    decideEvent: (id, requestId, action) => `/v1/loans/${id}/events/${requestId}/${action === 'approve' ? 'approval' : 'rejection'}`,
+    decideEvent: (id, requestId, action) =>
+      `/v1/loans/${id}/events/${requestId}/${action === 'approve' ? 'approval' : 'rejection'}`,
     createRequest: '/v1/employees/loans',
     updateRequest: (id) => `/v1/employees/loans/${id}`,
     cancelRequest: (loanId) => `/v1/employees/loans/${loanId}/cancellation`,
@@ -226,24 +227,24 @@ export class ApiRoutes {
   static DeletePerformanceGoal = (id) => `/v1/performance/goals/${id}`;
   static UpdatePerformanceGoalProgress = (id) => `/v1/performance/goals/${id}/progress`;
   static GetPerformanceCycles = '/v1/performance/cycles';
-  static GetPerformanceCycleById = (id) => `/v1/performance/cycles/${id}`;
+  static getPerformanceCycleById = (id) => `/v1/performance/cycles/${id}`;
   static CreatePerformanceCycle = '/v1/performance/cycles';
-  static UpdatePerformanceCycle = (id) => `/v1/performance/cycles/${id}`;
-  static ActivatePerformanceCycle = (id) => `/v1/performance/cycles/${id}/activate`;
-  static ClosePerformanceCycle = (id) => `/v1/performance/cycles/${id}/close`;
+  static updatePerformanceCycle = (id) => `/v1/performance/cycles/${id}`;
+  static activatePerformanceCycle = (id) => `/v1/performance/cycles/${id}/activate`;
+  static closePerformanceCycle = (id) => `/v1/performance/cycles/${id}/close`;
   static GetPerformanceAppraisals = '/v1/performance/appraisals';
-  static GetPerformanceAppraisalById = (id) => `/v1/performance/appraisals/${id}`;
+  static getPerformanceAppraisalById = (id) => `/v1/performance/appraisals/${id}`;
   static CreatePerformanceAppraisal = '/v1/performance/appraisals';
-  static UpdatePerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}`;
-  static DeletePerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}`;
-  static SubmitPerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}/submit`;
-  static ReviewPerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}/review`;
+  static updatePerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}`;
+  static deletePerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}`;
+  static submitPerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}/submit`;
+  static reviewPerformanceAppraisal = (id) => `/v1/performance/appraisals/${id}/review`;
 
   // Training Requests
   static TrainingRequests = '/v1/training-requests';
   static SubmitTrainingRequest = () => `${ApiRoutes.TrainingRequests}`;
-  static GetTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
-  static DeleteTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
+  static getTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
+  static deleteTrainingRequest = (id) => `${ApiRoutes.TrainingRequests}/${id}`;
 
   static training = {
     approveSupervisor: (id) => `${ApiRoutes.TrainingRequests}/${id}/supervisor/approval`,

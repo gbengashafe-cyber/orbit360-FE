@@ -22,7 +22,7 @@ export const trainingService = {
   },
 
   getRequestById: async (requestId) => {
-    return await apiClient.get(apiRoutes.GetTrainingRequest(requestId));
+    return await apiClient.get(apiRoutes.getTrainingRequest(requestId));
   },
 
   approveSupervisor: (id, comment) => apiClient.post(ApiRoutes.training.approveSupervisor(id), { comment: comment || null }),
@@ -34,7 +34,7 @@ export const trainingService = {
 
   deleteRequest: async (requestId) => {
     try {
-      const response = await apiClient.delete(apiRoutes.DeleteTrainingRequest(requestId));
+      const response = await apiClient.delete(apiRoutes.deleteTrainingRequest(requestId));
       return response;
     } catch (error) {
       console.error('Error deleting training request:', error);
