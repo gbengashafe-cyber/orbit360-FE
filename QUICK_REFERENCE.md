@@ -209,7 +209,7 @@ try {
 
 Common errors:
 - **400**: Validation error
-- **401**: Unauthorized (redirects to login)
+- **401**: Unauthorised (redirects to login)
 - **403**: Forbidden
 - **404**: Not found
 - **500**: Server error

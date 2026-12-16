@@ -27,6 +27,7 @@ When you touch an existing screen, bring it in line with DESIGN.md in the same c
 
 ## Project basics
 
+- Use British English in documentation; preserve exact code identifiers, API names and literal interface labels.
 - Track work, blockers and unresolved decisions in the local issue tracker described in `docs/agents/issue-tracker.md`. Record verification before marking work complete.
 
 - React 18 + Vite, JSX, Tailwind CSS, shadcn/ui components in `src/components/ui/`, icons from `lucide-react`.

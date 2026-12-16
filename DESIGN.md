@@ -221,15 +221,15 @@ Step 2 implements the shared sidebar, top bar and mobile navigation drawer. The 
 | User type | Sidebar behaviour |
 | --- | --- |
 | Regular employee | Employee Portal items appear directly, without expandable section headings. |
-| Employee supervisor | Employee Portal items appear directly, including the existing Authorization Center item when the current supervisor entitlement permits it. |
+| Employee supervisor | Employee Portal items appear directly, including the existing Authorisation Centre item when the current supervisor entitlement permits it. |
 | HR Officer | HR resources and Employee portal are expandable sections. HR resources starts expanded and Employee portal starts collapsed. |
-| HR Manager | HR resources and Employee portal are expandable sections. HR resources starts expanded and Employee portal starts collapsed. The existing Authorization Center item is shown as its own section when the current supervisor entitlement permits it. |
+| HR Manager | HR resources and Employee portal are expandable sections. HR resources starts expanded and Employee portal starts collapsed. The existing Authorisation Centre item is shown as its own section when the current supervisor entitlement permits it. |
 
 Navigation visibility continues to use the existing user context, supervisor flag and permission list. The shell does not grant routes or permissions. HR users retain their employee-side navigation, and permission-bound HR items remain hidden without their existing permission.
 
 ### Top bar and mobile drawer
 
-The shared top bar contains the navigation control and the existing Notification Center bell. It does not replace the Notification Hub sidebar entry or alter notification polling, preferences, read state, acknowledgement or duplicate-alert suppression.
+The shared top bar contains the navigation control and the existing Notification Centre bell. It does not replace the Notification Hub sidebar entry or alter notification polling, preferences, read state, acknowledgement or duplicate-alert suppression.
 
 On mobile, the sidebar is a closed-by-default drawer. The menu button opens it, the backdrop closes it, and selecting a navigation item closes it. The notification bell remains in the top bar at every breakpoint.
 
@@ -241,7 +241,7 @@ On mobile, the sidebar is a closed-by-default drawer. The menu button opens it, 
 2. App shell: sidebar, shared top bar with the notification bell, mobile menu.
 3. ✅ Initial employee and HR portal standardisation: employee dashboard, HR analytics dashboard, employee loan requests and HR cooperative loans now use the shared page-header/status/formatting patterns. Legacy Material gradients, page-local backgrounds, decorative title tiles and local loan status badges were removed from these views.
 4. ✅ Employees and leave management: employee directory, employee list statuses/dates, employee leave requests, embedded approver view and leave approvals now use the shared page header, status, empty-state, date-range and statistic-card patterns. Legacy gradients, page-local backgrounds and local leave status badge styles were removed without changing the existing workflows.
-   Additional partial coverage: the employee training request page and authorization center use shared page headers and status badges; authorization details and complaint details also use shared status badges, preserving audience-specific complaint labels.
+   Additional partial coverage: the employee training request page and authorisation centre use shared page headers and status badges; authorisation details and complaint details also use shared status badges, preserving audience-specific complaint labels.
 5. Future work: ESLint guard (flags `bg-gradient-*`, raw hex colours, `shadow-lg/xl/2xl` and Tailwind palette colours in pages) and removal of dead files (`Login copy.jsx`, `RequestTraining_NEW.jsx`, `RequestTraining_UPDATED.jsx`).
 
 When you change a screen, bring it in line with this document in the same change, without mixing in logic changes.
@@ -259,9 +259,9 @@ This checklist captures earlier implementation notes before the product designer
 - [ ] HR documents and employee document hub — pending.
 - [ ] HR and employee complaints — partial: detail status badge; page and dialogs remain.
 - [ ] Employee exits and HR exit review — pending.
-- [ ] Authorization center and details — partial: header, summary and some status badges; dialogs and remaining fields remain.
+- [ ] Authorisation centre and details — partial: header, summary and some status badges; dialogs and remaining fields remain.
 - [ ] Performance and appraisal — pending review of existing components and routing.
-- [ ] Notification center and preferences — pending.
+- [ ] Notification centre and preferences — pending.
 - [ ] Other legacy pages, forms and tables — pending.
 
 Latest hierarchy pass: HR and employee complaints, employee exit management, exit approvals, payroll, HR training review, payslips, and document hubs have updated main headings and page surfaces. Their forms, tables and dialogs remain subject to the partial/pending items above.
