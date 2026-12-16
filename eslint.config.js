@@ -4,6 +4,12 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
+import { FlatCompat } from '@eslint/eslintrc';
+
+const compat = new FlatCompat({
+  baseDirectory: import.meta.dirname,
+  recommendedConfig: js.configs.recommended,
+});
 
 export default [
   { ignores: ['dist'] },
@@ -34,5 +40,16 @@ export default [
       'react/prop-types': 'off',
     },
   },
+  ...compat.extends('google').map((config) => {
+    const rules = { ...config.rules };
+    delete rules['valid-jsdoc'];
+    delete rules['require-jsdoc'];
+
+    return {
+      ...config,
+      files: ['**/*.{js,jsx}'],
+      rules,
+    };
+  }),
   eslintConfigPrettier,
 ];
