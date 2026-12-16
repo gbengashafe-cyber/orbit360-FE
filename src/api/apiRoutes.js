@@ -193,6 +193,8 @@ export class ApiRoutes {
   static DeleteLoan = (id) => `/v1/loans/${id}`;
 
   static loans = {
+    requestEvent: (id) => `/v1/loans/${id}/events`,
+    decideEvent: (id, requestId, action) => `/v1/loans/${id}/events/${requestId}/${action === 'approve' ? 'approval' : 'rejection'}`,
     createRequest: '/v1/employees/loans',
     updateRequest: (id) => `/v1/employees/loans/${id}`,
     cancelRequest: (loanId) => `/v1/employees/loans/${loanId}/cancellation`,

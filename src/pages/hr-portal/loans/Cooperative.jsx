@@ -4,11 +4,22 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader, StatusBadge, formatDate } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Banknote, RefreshCw, TrendingUp, Users } from 'lucide-react';
+import { Banknote, MoreHorizontal, RefreshCw, TrendingUp, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { LoanForm } from './loan-form';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import { useGlobalContext } from '@/state/context';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 export default function Cooperative() {
+  const { currentUser } = useGlobalContext();
+  const canManageLoans = (currentUser?.permissions ?? []).some((permission) => String(permission).toUpperCase() === 'MANAGE_LOANS');
+  const [eventLoan, setEventLoan] = useState(null);
+  const [eventDate, setEventDate] = useState('');
+  const [submittingEvent, setSubmittingEvent] = useState(false);
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showLoanForm, setShowLoanForm] = useState(false);
@@ -50,89 +61,44 @@ export default function Cooperative() {
   }, [loadData]);
 
   const downloadRepaymentSchedule = (loan) => {
-    const employeeName = loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : 'Unknown';
-
-    // Calculate monthly interest rate
-    const monthlyInterestRate = loan.interestRate / 12 / 100;
-    const principal = loan.principalAmount;
-    const months = loan.tenureMonths;
-
-    // Generate repayment schedule
-    let remainingBalance = principal;
-    const schedule = [];
-    const startDate = new Date(loan.startDate);
-
-    for (let month = 1; month <= months; month++) {
-      const interestPayment = remainingBalance * monthlyInterestRate;
-      const principalPayment = loan.monthlyDeduction - interestPayment;
-      remainingBalance = Math.max(0, remainingBalance - principalPayment);
-
-      const paymentDate = new Date(startDate);
-      paymentDate.setMonth(startDate.getMonth() + month - 1);
-
-      schedule.push({
-        month,
-        paymentDate: paymentDate.toISOString().split('T')[0],
-        monthlyPayment: loan.monthlyDeduction.toFixed(2),
-        principalPayment: principalPayment.toFixed(2),
-        interestPayment: interestPayment.toFixed(2),
-        remainingBalance: remainingBalance.toFixed(2),
-      });
+    const monthNumber = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+    const first = Math.max(monthNumber(loan.startDate), monthNumber(loan.disbursementDate) + 1);
+    const payoffMonth = loan.payoffDate ? monthNumber(loan.payoffDate) : Infinity;
+    const rows = [['Period', 'Scheduled instalment']];
+    for (let offset = 0; offset < loan.tenureMonths; offset++) {
+      const month = first + offset;
+      if (month >= payoffMonth) break;
+      const period = `${Math.floor(month / 12)}-${String(month % 12 + 1).padStart(2, '0')}`;
+      rows.push([period, Number(loan.monthlyDeduction).toFixed(2)]);
     }
-
-    // Create CSV content
-    const headers = ['Loan Repayment Schedule', '', '', '', '', ''];
-
-    const loanDetails = [
-      `Employee: ${employeeName}`,
-      `Loan Type: ${loan.loanType.replace('_', ' ')}`,
-      `Principal Amount: ₦${principal.toLocaleString()}`,
-      `Interest Rate: ${loan.interestRate}% per annum`,
-      `Tenure: ${months} months`,
-      `Monthly Deduction: ₦${loan.monthlyDeduction.toLocaleString()}`,
-      `Total Repayment: ₦${loan.totalRepayment.toLocaleString()}`,
-      `Start Date: ${loan.startDate}`,
-      `End Date: ${loan.endDate}`,
-      `Status: ${loan.status}`,
-      '',
-      '',
-    ];
-
-    const scheduleHeaders = [
-      'Month',
-      'Payment Date',
-      'Monthly Payment (₦)',
-      'Principal Payment (₦)',
-      'Interest Payment (₦)',
-      'Remaining Balance (₦)',
-    ];
-
-    const csvContent = [
-      headers.join(','),
-      ...loanDetails.map((detail) => `"${detail}"`),
-      scheduleHeaders.join(','),
-      ...schedule.map((row) =>
-        [row.month, row.paymentDate, row.monthlyPayment, row.principalPayment, row.interestPayment, row.remainingBalance].join(
-          ',',
-        ),
-      ),
-    ].join('\n');
-
-    // Download CSV
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([rows.map((row) => row.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Loan_Repayment_Schedule_${employeeName.replace(' ', '_')}_${new Date().toISOString().split('T')[0]}.csv`;
-    document.body.appendChild(link);
+    link.download = `loan-repayment-schedule-${loan.id}.csv`;
     link.click();
-    document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
   };
 
   const handleEdit = (loan) => {
     setEditingLoan(loan);
     setShowLoanForm(true);
+  };
+
+  const submitEvent = async (event) => {
+    event.preventDefault();
+    setSubmittingEvent(true);
+    try {
+      await loanService.requestEvent(eventLoan.id, eventLoan.status === 'ACTIVE' ? 'PAYOFF' : 'DISBURSEMENT', eventDate);
+      toast.success('Loan event submitted for approval');
+      setEventLoan(null);
+      setEventDate('');
+      await loadData();
+    } catch (error) {
+      toast.error('Unable to submit loan event', { description: error.message });
+    } finally {
+      setSubmittingEvent(false);
+    }
   };
 
   const getEmployeeName = (employee) => {
@@ -146,6 +112,15 @@ export default function Cooperative() {
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
+        <Dialog open={!!eventLoan} onOpenChange={(open) => { if (!open) { setEventLoan(null); setEventDate(''); } }}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Request loan {eventLoan?.status === 'ACTIVE' ? 'payoff' : 'disbursement'}</DialogTitle><DialogDescription>Another authorised user must approve this request.</DialogDescription></DialogHeader>
+            <form onSubmit={submitEvent} className="space-y-4">
+              <div><Label htmlFor="loan-event-date">Effective date</Label><Input id="loan-event-date" type="date" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></div>
+              <Button type="submit" disabled={submittingEvent}>{submittingEvent ? 'Submitting…' : 'Submit for approval'}</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
         <PageHeader title="Cooperative / thrift and loans" description="Manage employee loans." actions={<div className="flex gap-2">
             <Button variant="outline" size="icon" onClick={loadData}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -218,14 +193,14 @@ export default function Cooperative() {
                     <TableCell>{formatDate(loan.endDate)}</TableCell>
                     <TableCell><StatusBadge status={loan.status} /></TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => handleEdit(loan)}>
-                          View
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>
-                          Schedule
-                        </Button>
-                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Loan actions"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => handleEdit(loan)}>View</DropdownMenuItem>
+                          <DropdownMenuItem disabled={!loan.disbursementDate} onSelect={() => downloadRepaymentSchedule(loan)}>Schedule</DropdownMenuItem>
+                          {canManageLoans && ['PENDING_DISBURSEMENT', 'ACTIVE'].includes(loan.status) && <DropdownMenuItem onSelect={() => setEventLoan(loan)}>{loan.status === 'ACTIVE' ? 'Request payoff' : 'Request disbursement'}</DropdownMenuItem>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}

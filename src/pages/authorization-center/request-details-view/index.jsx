@@ -5,9 +5,10 @@ import { TYPE_RENDERERS } from './shared/field-renderers';
 import { resolvePath } from './shared/resolve.path';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmployeeSuspensionSchema } from './modules/employee';
+import { loanEventSchema } from './modules/loan';
 
 export function RequestDetailsView({ item, moduleName }) {
-  const schema = moduleName === 'employees' && item?.suspensionRequest ? EmployeeSuspensionSchema : MODULE_SCHEMAS[moduleName];
+  const schema = moduleName === 'employees' && item?.suspensionRequest ? EmployeeSuspensionSchema : moduleName === 'loans' && item?.eventRequests?.length ? loanEventSchema : MODULE_SCHEMAS[moduleName];
 
   if (!schema) {
     return <p className="text-sm text-gray-500">No schema available for this module.</p>;

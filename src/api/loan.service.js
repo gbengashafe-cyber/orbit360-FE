@@ -2,6 +2,12 @@ import { apiClient, makeQueryParams } from './apiClient';
 import { ApiRoutes } from './apiRoutes';
 
 export const loanService = {
+  async requestEvent(id, eventType, effectiveDate) {
+    return apiClient.post(ApiRoutes.loans.requestEvent(id), { eventType, effectiveDate });
+  },
+  async decideEvent(id, requestId, action, comment) {
+    return apiClient.post(ApiRoutes.loans.decideEvent(id, requestId, action), { comment: comment || null });
+  },
   async getLoans(page = 1, rows = 10) {
     return apiClient.get(`${ApiRoutes.GetLoans}?page=${page}&rows=${rows}`);
   },

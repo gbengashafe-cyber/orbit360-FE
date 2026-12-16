@@ -60,3 +60,16 @@ export const loanSchema = {
     },
   ],
 };
+
+export const loanEventSchema = {
+  module: 'loans',
+  sections: [
+    loanSchema.sections[0],
+    { title: 'Loan event', fields: [
+      { label: 'Event', path: 'eventRequests.0.eventType', type: 'string' },
+      { label: 'Effective date', path: 'eventRequests.0.effectiveDate', type: 'date' },
+      { label: 'Loan amount', path: 'principalAmount', type: 'currency' },
+      { label: 'Loan type', path: 'loanType.name', type: 'string' },
+    ] },
+  ],
+};

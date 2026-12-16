@@ -58,7 +58,7 @@ export const AuthorizationViewDialog = ({ moduleName, onOpenChange, viewingItem,
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Created Date</p>
-                    <p className="text-gray-900">{new Date(viewingItem.createdAt).toLocaleString()}</p>
+                    <p className="text-gray-900">{new Date(moduleName === 'loans' && viewingItem.eventRequests?.[0] ? viewingItem.eventRequests[0].createdAt : viewingItem.createdAt).toLocaleString()}</p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Created By/Reviewed By</p>

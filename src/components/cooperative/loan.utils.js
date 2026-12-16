@@ -1,9 +1,8 @@
-import { addMonths } from 'date-fns';
 import Decimal from 'decimal.js';
 
 export class LoanUtil {
   static calculations = (loan) => {
-    const { principalAmount, interestRate, tenureMonths, startDate } = loan;
+    const { principalAmount, interestRate, tenureMonths, startDate, disbursementDate } = loan;
     const principal = new Decimal(principalAmount);
     const annualRate = new Decimal(interestRate).div(100);
     const tenure = new Decimal(tenureMonths);
@@ -13,7 +12,10 @@ export class LoanUtil {
     const totalRepayment = principal.plus(totalInterest);
 
     const monthlyDeduction = totalRepayment.div(tenure).toDecimalPlaces(2);
-    const endDate = addMonths(new Date(startDate), Number(tenureMonths));
+    const monthNumber = (date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+    const firstMonth = startDate ? Math.max(monthNumber(startDate), disbursementDate ? monthNumber(disbursementDate) + 1 : monthNumber(startDate)) : null;
+    const lastMonth = firstMonth === null ? null : firstMonth + Number(tenureMonths) - 1;
+    const endDate = lastMonth === null ? null : `${Math.floor(lastMonth / 12)}-${String(lastMonth % 12 + 1).padStart(2, '0')}-01`;
 
     return {
       monthlyDeduction: monthlyDeduction.toNumber(),

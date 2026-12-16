@@ -80,6 +80,7 @@ const resolveActions = (moduleName, item) =>
   moduleName === 'training requests' ? trainingActions[item?.status] : actions[moduleName];
 
 export async function submitAuthorization(moduleName, item, action, note) {
+  if (moduleName === 'loans' && item?.eventRequests?.length) return loanService.decideEvent(item.id, item.eventRequests[0].id, action, note);
   const handler = resolveActions(moduleName, item)?.[action];
   if (!handler) throw new Error(`Authorization is not handled for module '${moduleName}'`);
   return handler(item.id, note);
