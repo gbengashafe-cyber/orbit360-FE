@@ -193,7 +193,7 @@ export default function Cooperative() {
                     <TableCell>{formatDate(loan.endDate)}</TableCell>
                     <TableCell><StatusBadge status={loan.status} /></TableCell>
                     <TableCell>
-                      <DropdownMenu>
+                      <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Loan actions"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => handleEdit(loan)}>View</DropdownMenuItem>
