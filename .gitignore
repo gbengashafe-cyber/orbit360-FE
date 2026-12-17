@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .env
+
+# Generated browser-test output (reusable tests and Playwright dependency stay tracked)
+test-results/
+playwright-report/
+blob-report/

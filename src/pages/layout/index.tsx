@@ -40,8 +40,10 @@ const LayoutContent = ({ children }) => {
   const permissions = usePermissions(currentUser);
 
   const isSidebarCollapsed = state === 'collapsed';
-  const userIsHR = Boolean(currentUser?.isHR);
-  const canSeeAuthorizationCenter = Boolean(currentUser?.isSupervisor) || permissions.hasPrefix('APPROVE_') || isAdmin;
+  const hasMovementHrAuthority = permissions.hasAny(['REVIEW_STAFF_MOVEMENT', 'APPROVE_STAFF_MOVEMENT', 'MANAGE_STAFF_MOVEMENT_CONFIGURATION']);
+  const userIsHR = Boolean(currentUser?.isHR) || hasMovementHrAuthority;
+  const limitedMovementHr = !currentUser?.isHR && hasMovementHrAuthority;
+  const canSeeAuthorizationCenter = Boolean(currentUser?.isSupervisor) || permissions.hasPrefix('APPROVE_') || userIsHR || isAdmin;
   const canSeeAudit = permissions.has('AUDIT_LIST_LEAVES');
 
   // The nav is described once as data; the expanded and collapsed sidebars are two ways of rendering it.
@@ -49,15 +51,15 @@ const LayoutContent = ({ children }) => {
     const visible = (items) => items.filter((item) => isVisible(item, currentUser, permissions));
 
     return [
-      { id: 'authorization', items: canSeeAuthorizationCenter ? [authorizationItem] : [] },
-      { id: 'hr', title: 'HR resources', collapsible: true, items: userIsHR ? hrNav : [] },
-      { id: 'employee', title: 'Employee portal', collapsible: userIsHR, items: employeePortalNav },
+      { id: 'authorization', title: 'Authorization', collapsible: true, items: userIsHR && canSeeAuthorizationCenter ? [authorizationItem] : [] },
+      { id: 'hr', title: 'HR resources', collapsible: true, items: userIsHR ? hrNav.filter((item) => !limitedMovementHr || item.url === '/staff-movement') : [] },
+      { id: 'employee', title: 'Employee portal', collapsible: userIsHR, items: employeePortalNav.flatMap((item) => [item, ...(!userIsHR && canSeeAuthorizationCenter && item.title === 'Dashboard' ? [{ ...authorizationItem, section: 'Team management' }] : [])]).filter((item) => !userIsHR || item.url !== '/staff-movement') },
       { id: 'admin', title: 'Administration', collapsible: true, items: isAdmin ? adminNav : [] },
       { id: 'audit', title: 'Audit', collapsible: true, items: canSeeAudit ? auditNav : [] },
     ]
       .map((section) => ({ ...section, items: visible(section.items) }))
       .filter((section) => section.items.length > 0);
-  }, [currentUser, permissions, canSeeAuthorizationCenter, userIsHR, isAdmin, canSeeAudit]);
+  }, [currentUser, permissions, canSeeAuthorizationCenter, userIsHR, limitedMovementHr, isAdmin, canSeeAudit]);
 
   const [openGroups, setOpenGroups] = useState({ hr: true });
 

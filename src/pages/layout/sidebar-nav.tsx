@@ -30,12 +30,25 @@ export function NavItem({ item, pathname }) {
 }
 
 export function NavigationItems({ items, pathname }) {
+  const grouped = items.reduce((groups, item) => {
+    const key = item.section || '';
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.items.push(item);
+    else groups.push({ key, items: [item] });
+    return groups;
+  }, []);
+  const showHeadings = grouped.filter((group) => group.key).length > 1;
   return (
-    <SidebarMenu className="space-y-1">
-      {items.map((item) => (
-        <NavItem key={item.url} item={item} pathname={pathname} />
+    <div className="space-y-1">
+      {grouped.map((group) => (
+        <div key={group.key} className={showHeadings && group.key ? 'pt-3' : undefined}>
+          {showHeadings && group.key ? <p className="px-2.5 pb-1 text-caption font-medium uppercase tracking-wide text-muted-foreground">{group.key}</p> : null}
+          <SidebarMenu className="space-y-1">
+            {group.items.map((item) => <NavItem key={item.url} item={item} pathname={pathname} />)}
+          </SidebarMenu>
+        </div>
       ))}
-    </SidebarMenu>
+    </div>
   );
 }
 

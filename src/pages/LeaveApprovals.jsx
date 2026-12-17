@@ -8,7 +8,7 @@ import { EmptyState, PageHeader, StatCard, StatusBadge, formatDate, formatDateRa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Download, FileText } from 'lucide-react';
+import { Loader2, FileText } from 'lucide-react';
 import { calculateBusinessDays } from '@/utils/leaveCalculator';
 
 export default function LeaveApprovalsPage() {
@@ -25,20 +25,24 @@ export default function LeaveApprovalsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [leavesData, employeesData] = await Promise.all([
+      const [leavesData, employeesData, currentEmployeeData] = await Promise.all([
         leaveService.getLeaves(1, 100),
         employeeService.getEmployees({ page: 1, rows: 100 }),
+        employeeService.getUserEmployeeData(),
       ]);
 
       const requests = leavesData?.data || leavesData || [];
       const emps = employeesData?.data || employeesData || [];
+      const currentEmployee = currentEmployeeData?.data || currentEmployeeData;
+      const currentEmployeeId = Number(currentEmployee?.id);
+      const authorizedRequests = requests.filter((request) => {
+        const employee = request.employee || emps.find((item) => Number(item.id) === Number(request.employeeId));
+        const supervisorId = employee?.supervisorId ?? employee?.supervisor_id;
 
-      // Debug log to check the data structure
-      if (requests.length > 0) {
-        console.log('First leave request data:', requests[0]);
-      }
+        return Number(request.employeeId) !== currentEmployeeId && Number(supervisorId) === currentEmployeeId;
+      });
 
-      setLeaveRequests(requests);
+      setLeaveRequests(authorizedRequests);
       setEmployees(emps);
     } catch (error) {
       console.error('Error loading data:', error);
@@ -58,6 +62,22 @@ export default function LeaveApprovalsPage() {
       return `${emp.first_name || emp.firstName} ${emp.last_name || emp.lastName}`;
     }
     return 'Unknown Employee';
+  };
+
+  const downloadDocument = async (document) => {
+    if (!selectedLeave?.id || !document?.id) {return;}
+    try {
+      const file = await leaveService.downloadDocument(selectedLeave.id, document.id);
+      const url = URL.createObjectURL(file);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.name || 'leave-document';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading leave document:', error);
+      showToast.error('Unable to download the document', 'Error');
+    }
   };
 
   const confirmApprovalDirect = async (leave) => {
@@ -336,15 +356,15 @@ export default function LeaveApprovalsPage() {
                                     {doc.name || `Document ${idx + 1}`}
                                   </span>
                                 </div>
-                                <a
-                                  href={doc.url || '#'}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-3 py-1 bg-gray-600 text-white text-xs rounded hover:bg-gray-700 transition-colors flex-shrink-0 ml-2"
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!doc.id}
+                                  onClick={() => downloadDocument(doc)}
                                 >
-                                  <Download className="w-3 h-3" />
                                   Download
-                                </a>
+                                </Button>
                               </div>
                             ))}
                           </div>
@@ -365,15 +385,15 @@ export default function LeaveApprovalsPage() {
                                     {doc.name || `Document ${idx + 1}`}
                                   </span>
                                 </div>
-                                <a
-                                  href={doc.url || '#'}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors flex-shrink-0 ml-2"
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!doc.id}
+                                  onClick={() => downloadDocument(doc)}
                                 >
-                                  <Download className="w-3 h-3" />
                                   Download
-                                </a>
+                                </Button>
                               </div>
                             ))}
                           </div>

@@ -20,14 +20,13 @@ export const TrainingRequestForm = ({ showForm, onOpenChange }) => {
     trainingDescription: '',
     businessJustification: '',
     skillsToGain: '',
-    preferredDeliveryMethod: '',
+    deliveryMethod: '',
     preferredTimeframe: '',
     estimatedDuration: '',
     estimatedCost: '',
-    externalProvider: '',
-    priority: 'medium',
-    requestScope: 'self',
-    teamCount: '',
+    trainingProvider: '',
+    priority: 'MEDIUM',
+    requestScope: 'SELF',
   });
 
   const handleSubmit = async (e) => {
@@ -116,7 +115,7 @@ export const TrainingRequestForm = ({ showForm, onOpenChange }) => {
             </Select>
           </div>
 
-          {formData.requestScope === 'team' && (
+          {formData.requestScope === 'TEAM' && (
             <div className="space-y-2">
               <Label htmlFor="numberOfTeamMembers">Number of Team Members *</Label>
               <Input

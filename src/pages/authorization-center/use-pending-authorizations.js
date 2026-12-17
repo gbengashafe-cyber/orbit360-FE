@@ -42,7 +42,7 @@ export function usePendingAuthorizations() {
       })
       .catch((error) => {
         if (!active) {return;}
-        logger.error({ caller: 'List pending auth count', error });
+        logger.error({ caller: 'List pending auth count', payload: error });
         toast.error('Error', { description: error.message || 'Could not load pending authorization count' });
       })
       .finally(() => {
@@ -56,8 +56,9 @@ export function usePendingAuthorizations() {
   useEffect(() => {
     if (!requestKey) {return undefined;}
     let active = true;
+    const apiModuleName = activeModule === 'staffMovement' ? 'staff movement' : activeModule;
     authorizationService
-      .getModulePending(activeModule, { rows, page })
+      .getModulePending(apiModuleName, { rows, page })
       .then((result) => {
         if (!active) {return;}
         const pages = result.pagination?.pages ?? 1;

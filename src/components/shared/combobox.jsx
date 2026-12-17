@@ -6,6 +6,10 @@ import { Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function Combobox({
+  id,
+  disabled = false,
+  invalid,
+  localSearch = false,
   value,
   items = [],
   placeholder = 'Select...',
@@ -23,16 +27,30 @@ export default function Combobox({
 
   const selectedItem = useMemo(() => items.find((item) => getValue(item) === value), [items, value, getValue]);
 
+  const visible = localSearch
+    ? items.filter((item) => String(getLabel(item)).toLowerCase().includes(query.trim().toLowerCase()))
+    : items;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
+          disabled={disabled}
+          type="button"
           variant="outline"
           role="combobox"
+          aria-invalid={invalid}
           aria-expanded={open}
-          className="w-full justify-between font-normal border-slate-200"
+          // Matches Input and SelectTrigger (DESIGN.md §6 Forms): muted placeholder, 10px padding, brand focus ring.
+          className={cn(
+            'w-full justify-between border-input px-2.5 font-normal',
+            'focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-brand-100 focus-visible:ring-offset-0',
+            'aria-[expanded=true]:border-primary aria-[expanded=true]:ring-[3px] aria-[expanded=true]:ring-brand-100',
+            'aria-[invalid=true]:border-destructive',
+            !selectedItem && 'text-muted-foreground',
+          )}
         >
-          {selectedItem ? getLabel(selectedItem) : placeholder}
+          <span className="truncate">{selectedItem ? getLabel(selectedItem) : placeholder}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -54,13 +72,15 @@ export default function Combobox({
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 <span className="ml-2 text-sm text-muted-foreground">Searching...</span>
               </div>
-            ) : items.length === 0 && query ? (
+            ) : visible.length === 0 && query ? (
               <CommandEmpty>{emptyText}</CommandEmpty>
-            ) : items.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">Start typing to search...</div>
+            ) : visible.length === 0 ? (
+              <div className="py-6 text-center text-sm text-muted-foreground">
+                {localSearch ? emptyText : 'Start typing to search...'}
+              </div>
             ) : (
               <CommandGroup>
-                {items.map((item) => {
+                {visible.map((item) => {
                   const itemValue = getValue(item);
                   const isSelected = itemValue === value;
 
@@ -73,7 +93,8 @@ export default function Combobox({
                         setOpen(false);
                         setQuery('');
                       }}
-                      className="flex flex-col items-start py-2"
+                      // h-auto: rows with a description are two lines tall; the base item's fixed h-8 made them overlap.
+                      className="flex h-auto flex-col items-start gap-0.5 py-2"
                     >
                       <div className="flex items-center w-full">
                         <Check className={cn('mr-2 h-4 w-4', isSelected ? 'opacity-100' : 'opacity-0')} />

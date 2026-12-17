@@ -1,4 +1,5 @@
 import { isLoggedIn } from '@/utils/auth.util';
+import MovementPage from './staff-movement/MovementPage';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router';
 import AuditLeaves from './audit/audit-leaves';
@@ -114,7 +115,9 @@ function PagesContent() {
   return (
     <Layout currentPageName={currentPage}>
       <Routes>
-        {/* Unauthorized Routes */}
+        {/* Authenticated shared routes */}
+        <Route path="/staff-movement/:id?" element={<MovementPage />} />
+        {/* Public authentication routes */}
         <Route path="/login" element={isLoggedIn() ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
         <Route path="/setup-password" element={<CompletePasswordSetup />} />
         <Route path="/request-password-setup" element={<RequestPasswordSetup />} />
@@ -161,6 +164,16 @@ function PagesContent() {
         <Route path="/TaxCalculator" element={<TaxCalculator />} />
 
         <Route path="/complaint-management" element={<ComplaintManagement />} />
+
+        {/* Compatibility redirects for established pre-integration URLs. */}
+        <Route path="/UserManagement" element={<Navigate to="/user-management" replace />} />
+        <Route path="/HRDashboard" element={<Navigate to="/hr-dashboard" replace />} />
+        <Route path="/RecruitmentApprovals" element={<Navigate to="/recruitment-approvals" replace />} />
+        <Route path="/DocumentManagement" element={<Navigate to="/document-management" replace />} />
+        <Route path="/CompanyDocuments" element={<Navigate to="/company-documents" replace />} />
+        <Route path="/ExitApprovals" element={<Navigate to="/exit-approvals" replace />} />
+        <Route path="/StaffComplaints" element={<Navigate to="/staff-complaints" replace />} />
+        <Route path="/ComplaintManagement" element={<Navigate to="/complaint-management" replace />} />
 
         {DesignSystemPage ? (
           <Route

@@ -6,6 +6,7 @@ export const notificationService = {
   getFeed: (params = {}) => apiClient.get(`${ApiRoutes.notifications.feed}?${notificationQuery(params)}`),
   getUnreadCount: () => apiClient.get(ApiRoutes.notifications.unreadCount),
   markRead: (id) => apiClient.patch(ApiRoutes.notifications.markRead(id), {}),
+  markUnread: (id) => apiClient.patch(ApiRoutes.notifications.markUnread(id), {}),
   markAllRead: (category) =>
     apiClient.patch(`${ApiRoutes.notifications.markAllRead}${category ? `?category=${encodeURIComponent(category)}` : ''}`, {}),
   getPreferences: () => apiClient.get(ApiRoutes.notifications.preferences),

@@ -6,6 +6,18 @@
 export const STATUS_TONES = ['pending', 'info', 'success', 'danger', 'neutral'];
 
 const STATUS_MAP = {
+  PENDING_HR_OFFICER_AUTHORIZATION: { tone: 'pending', label: 'Awaiting HR Officer authorization' },
+  PENDING_HR_MANAGER_AUTHORIZATION: { tone: 'pending', label: 'Awaiting HR Manager authorization' },
+  PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: { tone: 'pending', label: 'Awaiting receiving supervisor' },
+  AWAITING_RESUMPTION: { tone: 'info', label: 'Awaiting resumption' },
+  RETURNED: { tone: 'info', label: 'Returned for correction' },
+  PENDING_HR_VALIDATION: { tone: 'pending', label: 'Awaiting HR validation' },
+  PENDING_CURRENT_HOD: { tone: 'pending', label: 'Awaiting current HOD' },
+  PENDING_RECEIVING_HOD: { tone: 'pending', label: 'Awaiting receiving HOD' },
+  PENDING_FINAL_HR_REVIEW: { tone: 'pending', label: 'Awaiting HR recommendation' },
+  PENDING_FINAL_APPROVAL: { tone: 'pending', label: 'Awaiting final approval' },
+  PENDING_ADDITIONAL_APPROVAL: { tone: 'pending', label: 'Awaiting additional approval' },
+  CLARIFICATION: { tone: 'info', label: 'Clarification requested' },
   // Waiting for someone
   PENDING: { tone: 'pending', label: 'Pending' },
   PENDING_REVIEW: { tone: 'pending', label: 'Pending review' },

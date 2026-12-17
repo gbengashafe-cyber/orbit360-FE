@@ -85,7 +85,7 @@ api.interceptors.response.use(
 
       return api(originalConfig);
     } catch (refreshError) {
-      logger.error({ caller: originalConfig, error: refreshError });
+      logger.error({ caller: 'Refresh access token', payload: refreshError });
       processQueue(error);
       LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN);
       LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
