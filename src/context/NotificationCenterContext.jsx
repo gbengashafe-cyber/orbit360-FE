@@ -15,7 +15,7 @@ export function NotificationCenterProvider({ children }) {
   const userKey = currentUser?.id ?? currentUser?.email;
 
   const refreshUnread = useCallback(async () => {
-    if (!userKey) return;
+    if (!userKey) {return;}
     const response = await notificationService.getUnreadCount();
     setUnread(response?.data ?? { total: 0, byCategory: {} });
   }, [userKey]);
@@ -32,14 +32,14 @@ export function NotificationCenterProvider({ children }) {
     const deliveredIds = seenIds.current;
     const suppressedKeys = suppressedAlertKeys.current;
     const poll = async () => {
-      if (!active || document.visibilityState !== 'visible' || inFlight) return;
+      if (!active || document.visibilityState !== 'visible' || inFlight) {return;}
       inFlight = true;
       try {
         const response = await notificationService.getRealtime();
-        if (!active) return;
+        if (!active) {return;}
         const alerts = response?.data ?? [];
         for (const alert of alerts) {
-          if (!shouldPresentRealtimeAlert(deliveredIds, suppressedKeys, alert)) continue;
+          if (!shouldPresentRealtimeAlert(deliveredIds, suppressedKeys, alert)) {continue;}
           // Real-time banners use the info tone (DESIGN.md §6 Toasts).
           toast.info(alert.title, { description: alert.message });
           refreshUnread().catch(() => {});
@@ -83,6 +83,6 @@ export function NotificationCenterProvider({ children }) {
 
 export const useNotificationCenter = () => {
   const context = useCenter();
-  if (!context) throw new Error('useNotificationCenter must be used within NotificationCenterProvider');
+  if (!context) {throw new Error('useNotificationCenter must be used within NotificationCenterProvider');}
   return context;
 };

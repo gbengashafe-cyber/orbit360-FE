@@ -46,7 +46,7 @@ function Section({ title, children }) {
  * audience="hr": reviewer view (submitter, unless anonymous, plus approval history).
  */
 export function ComplaintDetails({ complaint, audience = 'hr' }) {
-  if (!complaint) return null;
+  if (!complaint) {return null;}
 
   const isHr = audience === 'hr';
   const rejectionReason =

@@ -261,7 +261,7 @@ export default function ApprovalQueue() {
             {/* Approval Modal */}
             <Dialog open={approvalModal.open} onOpenChange={(open) => {
                 setApprovalModal({ ...approvalModal, open });
-                if (!open) setRejectionReason('');
+                if (!open) {setRejectionReason('');}
             }}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>

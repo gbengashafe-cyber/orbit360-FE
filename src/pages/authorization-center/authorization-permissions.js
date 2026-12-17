@@ -12,7 +12,7 @@ const APPROVAL_PERMISSIONS = {
 const TRAINING_FINAL_PERMISSION = 'APPROVE_TRAINING_REQUESTS';
 
 export function canAuthorizeRequest(moduleName, item, user) {
-  if (!item || !user) return false;
+  if (!item || !user) {return false;}
 
   if (ADMIN_MODULES.has(moduleName)) {
     const isUserAdmin = user.profileType === 'ADMIN' && user.permissionSet === 'USER_ADMIN';
@@ -20,9 +20,9 @@ export function canAuthorizeRequest(moduleName, item, user) {
     return isUserAdmin && !makerIsChecker;
   }
 
-  if (moduleName === 'leaves') return Boolean(user.isSupervisor);
-  if (moduleName === 'payroll overrides' && Number(item.requestedBy) === Number(user.id)) return false;
-  if (moduleName === 'training requests' && item.status === TRAINING_STATUS.PENDING_SUPERVISOR) return Boolean(user.isSupervisor);
+  if (moduleName === 'leaves') {return Boolean(user.isSupervisor);}
+  if (moduleName === 'payroll overrides' && Number(item.requestedBy) === Number(user.id)) {return false;}
+  if (moduleName === 'training requests' && item.status === TRAINING_STATUS.PENDING_SUPERVISOR) {return Boolean(user.isSupervisor);}
 
   const requiredPermission =
     moduleName === 'training requests' && item.status === TRAINING_STATUS.PENDING_HR

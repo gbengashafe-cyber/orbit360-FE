@@ -114,7 +114,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   };
 
   const confirmDelete = async () => {
-    if (!pendingDeleteId) return;
+    if (!pendingDeleteId) {return;}
 
     setIsDeleting(true);
     try {
@@ -123,7 +123,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
       setShowDeleteModal(false);
       setPendingDeleteId(null);
       loadData();
-      if (onUpdate) onUpdate();
+      if (onUpdate) {onUpdate();}
     } catch (error) {
       console.error('Error deleting exit request:', error);
       showToast.error('Failed to delete exit request. Please try again.');
@@ -133,7 +133,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   };
 
   const calculateNoticePeriod = (resignationDate, lastWorkingDate) => {
-    if (!resignationDate || !lastWorkingDate) return 0;
+    if (!resignationDate || !lastWorkingDate) {return 0;}
     const start = new Date(resignationDate);
     const end = new Date(lastWorkingDate);
     const diffTime = Math.abs(end - start);
@@ -191,7 +191,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   };
 
   const confirmSubmit = async () => {
-    if (!pendingSubmitData) return;
+    if (!pendingSubmitData) {return;}
 
     setIsSubmitting(true);
     try {
@@ -201,7 +201,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
       resetForm();
       loadData();
       toast.success('Resignation submitted successfully. HR will be notified.');
-      if (onUpdate) onUpdate();
+      if (onUpdate) {onUpdate();}
     } catch (error) {
       console.error('Error submitting resignation:', error);
       const errorMsg = error?.response?.data?.message || error.message || 'Failed to submit resignation';
@@ -277,7 +277,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   };
 
   const confirmHandoverStatusInProgress = async () => {
-    if (!pendingHandoverStatus || !activeRequest) return;
+    if (!pendingHandoverStatus || !activeRequest) {return;}
 
     try {
       await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
@@ -295,7 +295,7 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   };
 
   const handleDepartmentClearanceChange = async (field, checked) => {
-    if (!activeRequest?.id) return;
+    if (!activeRequest?.id) {return;}
 
     try {
       await apiClient.put(apiRoutes.updateExit(activeRequest.id), {
@@ -317,26 +317,26 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
   const isClearedStatus = (value) => normalizeStatus(value) === 'cleared';
 
   const deriveHrStatus = (request) => {
-    if (request?.hrApprovalStatus) return request.hrApprovalStatus;
-    if (isApprovedStatus(request?.status)) return 'approved';
-    if (isRejectedStatus(request?.status)) return 'rejected';
+    if (request?.hrApprovalStatus) {return request.hrApprovalStatus;}
+    if (isApprovedStatus(request?.status)) {return 'approved';}
+    if (isRejectedStatus(request?.status)) {return 'rejected';}
     return 'pending';
   };
 
   const deriveItStatus = (request) => {
-    if (request?.itClearanceStatus) return request.itClearanceStatus;
+    if (request?.itClearanceStatus) {return request.itClearanceStatus;}
     const allClearancesCompleted = Boolean(
       request?.itAdminClearance && request?.supervisorClearance && request?.financeClearance && request?.hrClearance,
     );
-    if (allClearancesCompleted || isApprovedStatus(request?.status)) return 'cleared';
-    if (isRejectedStatus(request?.status)) return 'rejected';
+    if (allClearancesCompleted || isApprovedStatus(request?.status)) {return 'cleared';}
+    if (isRejectedStatus(request?.status)) {return 'rejected';}
     return 'pending';
   };
 
   const deriveFinalStatus = (request) => {
-    if (request?.finalApprovalStatus) return request.finalApprovalStatus;
-    if (isApprovedStatus(request?.status)) return 'approved';
-    if (isRejectedStatus(request?.status)) return 'rejected';
+    if (request?.finalApprovalStatus) {return request.finalApprovalStatus;}
+    if (isApprovedStatus(request?.status)) {return 'approved';}
+    if (isRejectedStatus(request?.status)) {return 'rejected';}
     return 'pending';
   };
 

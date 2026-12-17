@@ -72,7 +72,7 @@ export function Employees() {
         setEmployees(response.data);
         setPages(response?.pagination?.pages || 1);
       } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (error.name === 'AbortError') {return;}
 
         logger.error({ caller: 'Fetching employees', payload: error });
         toast.error('Error', {

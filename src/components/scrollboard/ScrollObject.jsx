@@ -106,7 +106,7 @@ export default function ScrollObject({ object, onUpdate, onDelete, isSelected, o
         return <img src={object.content} alt="Uploaded content" className="w-full h-full object-contain" />;
       case 'draw':
         try {
-            if (!object.content) return null;
+            if (!object.content) {return null;}
             const pathData = JSON.parse(object.content);
             const pathColor = pathData.color || (theme === 'dark' ? '#FFFFFF' : '#000000');
             return (

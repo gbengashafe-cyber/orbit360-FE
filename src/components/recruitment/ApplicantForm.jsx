@@ -17,11 +17,11 @@ import {
 
 export default function ApplicantForm({ jobId, onApplicantAdded }) {
   const [formData, setFormData] = useState({
-    applicant_name: '',
-    applicant_email: '',
-    applicant_phone: '',
-    salary_expectation: '',
-    cover_letter: '',
+    applicantName: '',
+    applicantEmail: '',
+    applicantPhone: '',
+    salaryExpectation: '',
+    coverLetter: '',
   });
   const [resumeFile, setResumeFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -33,17 +33,17 @@ export default function ApplicantForm({ jobId, onApplicantAdded }) {
 
     try {
       // Validate required fields
-      if (!formData.applicant_name.trim()) {
+      if (!formData.applicantName.trim()) {
         showToast.error('Full name is required', 'Validation Error');
         setLoading(false);
         return;
       }
-      if (!formData.applicant_email.trim()) {
+      if (!formData.applicantEmail.trim()) {
         showToast.error('Email is required', 'Validation Error');
         setLoading(false);
         return;
       }
-      if (!formData.applicant_phone.trim()) {
+      if (!formData.applicantPhone.trim()) {
         showToast.error('Phone number is required', 'Validation Error');
         setLoading(false);
         return;
@@ -51,18 +51,18 @@ export default function ApplicantForm({ jobId, onApplicantAdded }) {
 
       // Prepare submission data
       const submitData = {
-        job_posting_id: parseInt(jobId),
-        applicant_name: formData.applicant_name.trim(),
-        applicant_email: formData.applicant_email.trim(),
-        applicant_phone: formData.applicant_phone.trim(),
+        jobPostingId: parseInt(jobId),
+        applicantName: formData.applicantName.trim(),
+        applicantEmail: formData.applicantEmail.trim(),
+        applicantPhone: formData.applicantPhone.trim(),
       };
 
       // Add optional fields if provided
-      if (formData.salary_expectation) {
-        submitData.salary_expectation = parseFloat(formData.salary_expectation);
+      if (formData.salaryExpectation) {
+        submitData.salaryExpectation = parseFloat(formData.salaryExpectation);
       }
-      if (formData.cover_letter) {
-        submitData.cover_letter = formData.cover_letter.trim();
+      if (formData.coverLetter) {
+        submitData.coverLetter = formData.coverLetter.trim();
       }
       // Note: resume_url is optional, only include if you have a file URL
 
@@ -72,11 +72,11 @@ export default function ApplicantForm({ jobId, onApplicantAdded }) {
       await recruitmentService.createJobApplication(submitData);
       
       setFormData({
-        applicant_name: '',
-        applicant_email: '',
-        applicant_phone: '',
-        salary_expectation: '',
-        cover_letter: '',
+        applicantName: '',
+        applicantEmail: '',
+        applicantPhone: '',
+        salaryExpectation: '',
+        coverLetter: '',
       });
       setResumeFile(null);
       
@@ -118,19 +118,19 @@ export default function ApplicantForm({ jobId, onApplicantAdded }) {
          <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div>
             <Label htmlFor="applicant_name">Full Name *</Label>
-            <Input id="applicant_name" value={formData.applicant_name} onChange={e => handleInputChange('applicant_name', e.target.value)} required />
+            <Input id="applicantName" value={formData.applicantName} onChange={e => handleInputChange('applicantName', e.target.value)} required />
           </div>
           <div>
             <Label htmlFor="applicant_email">Email *</Label>
-            <Input id="applicant_email" type="email" value={formData.applicant_email} onChange={e => handleInputChange('applicant_email', e.target.value)} required />
+            <Input id="applicantEmail" type="email" value={formData.applicantEmail} onChange={e => handleInputChange('applicantEmail', e.target.value)} required />
           </div>
           <div>
             <Label htmlFor="applicant_phone">Phone</Label>
-            <Input id="applicant_phone" value={formData.applicant_phone} onChange={e => handleInputChange('applicant_phone', e.target.value)} />
+            <Input id="applicantPhone" value={formData.applicantPhone} onChange={e => handleInputChange('applicantPhone', e.target.value)} />
           </div>
           <div>
             <Label htmlFor="salary_expectation">Salary Expectation (₦)</Label>
-            <Input id="salary_expectation" type="number" value={formData.salary_expectation} onChange={e => handleInputChange('salary_expectation', e.target.value)} />
+            <Input id="salaryExpectation" type="number" value={formData.salaryExpectation} onChange={e => handleInputChange('salaryExpectation', e.target.value)} />
           </div>
           <div>
             <Label htmlFor="resume">Resume/CV</Label>
@@ -141,7 +141,7 @@ export default function ApplicantForm({ jobId, onApplicantAdded }) {
           </div>
           {/* <div>
             <Label htmlFor="cover_letter">Cover Letter</Label>
-            <textarea id="cover_letter" rows="4" value={formData.cover_letter} onChange={e => handleInputChange('cover_letter', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-vertical" placeholder="Tell us about yourself..." />
+            <textarea id="coverLetter" rows="4" value={formData.coverLetter} onChange={e => handleInputChange('coverLetter', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-vertical" placeholder="Tell us about yourself..." />
           </div> */}
           <DialogFooter>
             <DialogClose asChild>

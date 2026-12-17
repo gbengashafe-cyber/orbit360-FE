@@ -20,7 +20,7 @@ export class EmployeeUtil {
 
   // Calculate pension deduction (8% of Basic + Housing + Transport, only if applicable)
   static calculatePensionDeduction = (employee) => {
-    if (employee.pensionApplicable === false) return 0;
+    if (employee.pensionApplicable === false) {return 0;}
     const basic = parseFloat(employee.annualBasicSalary) || 0;
     const housing = parseFloat(employee.annualHousingAllowance) || 0;
     const transport = parseFloat(employee.annualTransportAllowance) || 0;
@@ -30,7 +30,7 @@ export class EmployeeUtil {
 
   // Calculate NHF deduction (2.5% of Basic Salary only, if applicable)
   static calculateNHFDeduction = (employee) => {
-    if (!employee.nhfApplicable) return 0;
+    if (!employee.nhfApplicable) {return 0;}
     const basic = parseFloat(employee.annualBasicSalary) || 0;
     return (basic * 2.5) / 100;
   };

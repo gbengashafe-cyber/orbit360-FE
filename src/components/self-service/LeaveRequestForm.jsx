@@ -34,7 +34,7 @@ export default function LeaveRequestForm({ onSubmit, onCancel, employees }) {
 
   // Fetch leave balance when employee and leave type are selected
   const fetchLeaveBalance = async (employeeId, leaveType) => {
-    if (!employeeId || !leaveType) return;
+    if (!employeeId || !leaveType) {return;}
     
     try {
       const response = await leaveService.getLeaveBalance(employeeId);

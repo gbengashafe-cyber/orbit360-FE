@@ -18,17 +18,17 @@ export default function NotificationBell() {
   const { currentUser } = useGlobalContext();
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {return undefined;}
     let active = true;
     setState('loading');
     notificationService.getFeed({ rows: '6', sort: 'desc', status: 'all' })
       .then((response) => { if (active) { setItems(response?.data ?? []); setState('ready'); } })
-      .catch(() => { if (active) setState('error'); });
+      .catch(() => { if (active) {setState('error');} });
     return () => { active = false; };
   }, [open]);
 
   useEffect(() => {
-    const outside = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const outside = (event) => { if (!root.current?.contains(event.target)) {setOpen(false);} };
     document.addEventListener('mousedown', outside);
     return () => document.removeEventListener('mousedown', outside);
   }, []);

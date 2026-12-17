@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 
 export const formatDateSafe = (date, pattern = 'PPP') => {
-  if (!date) return 'N/A';
+  if (!date) {return 'N/A';}
   try {
     return format(new Date(date), pattern);
   } catch {

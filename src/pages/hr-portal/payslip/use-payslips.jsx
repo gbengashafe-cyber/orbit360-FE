@@ -18,7 +18,7 @@ export const usePayslips = ({ isHrView, employeeId, location }) => {
   }, [location]);
 
   const fetchPayroll = useCallback(async (id) => {
-    if (!id) return;
+    if (!id) {return;}
 
     setLoading(true);
 

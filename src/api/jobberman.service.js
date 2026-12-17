@@ -8,7 +8,7 @@ export const jobbermanService = {
 
   // Ready to use once VITE_JOBBERMAN_API_KEY is set in .env
   async postJob(job) {
-    if (!JOBBERMAN_API_KEY) throw new Error('Jobberman API key not configured.');
+    if (!JOBBERMAN_API_KEY) {throw new Error('Jobberman API key not configured.');}
     return apiClient.post(
       `${JOBBERMAN_BASE_URL}/jobs`,
       {

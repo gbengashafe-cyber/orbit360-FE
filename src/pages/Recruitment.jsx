@@ -189,7 +189,7 @@ export default function Recruitment() {
   };
 
   const handleCloseRole = async (job) => {
-    if (!window.confirm('Are you sure you want to close this role? This will prevent new applications.')) return;
+    if (!window.confirm('Are you sure you want to close this role? This will prevent new applications.')) {return;}
     try {
       await recruitmentService.closeJobPosting(job.id);
       showToast.success('Job posting closed successfully!', 'Success');
@@ -561,7 +561,7 @@ export default function Recruitment() {
         <Dialog
           open={!!selectedJob}
           onOpenChange={(isOpen) => {
-            if (!isOpen) setSelectedJob(null);
+            if (!isOpen) {setSelectedJob(null);}
           }}
         >
           <DialogContent className="max-w-screen-xl w-11/12 h-[90vh] flex flex-col">

@@ -59,7 +59,7 @@ export default function PerformanceDashboard({ currentUser }) {
   };
 
   const calculateOverallProgress = () => {
-    if (dashboardData.goals.length === 0) return 0;
+    if (dashboardData.goals.length === 0) {return 0;}
     const totalProgress = dashboardData.goals.reduce((sum, goal) => {
       if (goal.target_value && goal.current_value) {
         return sum + (goal.current_value / goal.target_value) * 100;

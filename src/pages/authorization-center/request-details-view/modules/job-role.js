@@ -1,6 +1,6 @@
 import { formatActiveStatus } from '../shared/formatters';
 const permissions = (value) => {
-  if (!value) return null;
+  if (!value) {return null;}
   let grants = value;
   if (typeof grants === 'string') {
     try {
@@ -9,7 +9,7 @@ const permissions = (value) => {
       return null;
     }
   }
-  if (!Array.isArray(grants)) return null;
+  if (!Array.isArray(grants)) {return null;}
   return (
     grants
       .map((grant) => (typeof grant === 'string' ? grant : grant.permission))

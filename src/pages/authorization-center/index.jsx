@@ -112,7 +112,7 @@ export default function AuthorizationCenter() {
             authorizing={authorizing}
             onAuthorize={handleAuthorize}
             onOpenChange={(open) => {
-              if (!open) setViewing(null);
+              if (!open) {setViewing(null);}
             }}
           />
         ) : null}

@@ -20,14 +20,14 @@ export default function AuditLeaves() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (isLoadingUser || !allowed) return;
+    if (isLoadingUser || !allowed) {return;}
     let cancelled = false;
     setLoading(true);
     setError('');
     apiClient
       .get(`/v1/leaves/audit?page=${page}&rows=${ROWS}`)
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         setRequests(result.data || []);
         setPages(result.pagination?.pages || 1);
       })
@@ -38,15 +38,15 @@ export default function AuditLeaves() {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {setLoading(false);}
       });
     return () => {
       cancelled = true;
     };
   }, [allowed, isLoadingUser, page]);
 
-  if (isLoadingUser) return <div className="p-8">Loading user profile…</div>;
-  if (!allowed) return <div className="p-8">You do not have permission to view this page.</div>;
+  if (isLoadingUser) {return <div className="p-8">Loading user profile…</div>;}
+  if (!allowed) {return <div className="p-8">You do not have permission to view this page.</div>;}
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">

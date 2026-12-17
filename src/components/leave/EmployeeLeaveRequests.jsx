@@ -22,7 +22,7 @@ export default function EmployeeLeaveRequests() {
     leaveService
       .getLeaves(page, 25)
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled) {return;}
         if (!result.data?.length && page > 1) {
           setPage(page - 1);
           return;
@@ -37,7 +37,7 @@ export default function EmployeeLeaveRequests() {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {setLoading(false);}
       });
     return () => {
       cancelled = true;
@@ -45,7 +45,7 @@ export default function EmployeeLeaveRequests() {
   }, [page, refresh]);
 
   const cancelRequest = async () => {
-    if (!cancelling) return;
+    if (!cancelling) {return;}
     setLoading(true);
     try {
       await leaveService.deleteLeave(cancelling.id);
@@ -124,7 +124,7 @@ export default function EmployeeLeaveRequests() {
       <Dialog
         open={!!cancelling}
         onOpenChange={(open) => {
-          if (!open) setCancelling(null);
+          if (!open) {setCancelling(null);}
         }}
       >
         <DialogContent>

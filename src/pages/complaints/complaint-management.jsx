@@ -77,7 +77,7 @@ export default function ComplaintManagement() {
   }, [canAuthorize, canReview]);
 
   const loadData = useCallback(async () => {
-    if (!allowed) return;
+    if (!allowed) {return;}
     setLoading(true);
     setLoadError(null);
     try {
@@ -104,7 +104,7 @@ export default function ComplaintManagement() {
 
   // Tab totals follow the search/urgency/date filters (each tab supplies its own status).
   const loadCounts = useCallback(async () => {
-    if (!allowed) return;
+    if (!allowed) {return;}
     try {
       const response = await complaintService.getComplaintCounts({
         severity: filters.severity || undefined,

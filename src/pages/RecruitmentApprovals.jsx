@@ -185,7 +185,7 @@ export default function RecruitmentApprovals() {
 
         {/* Job Details Dialog */}
         <Dialog open={detailsDialog.open} onOpenChange={(open) => {
-          if (!open) setDetailsDialog({ open: false, job: null });
+          if (!open) {setDetailsDialog({ open: false, job: null });}
         }}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
@@ -278,7 +278,7 @@ export default function RecruitmentApprovals() {
         <Dialog
           open={approvalDialog.open && approvalDialog.action === 'approve'}
           onOpenChange={(open) => {
-            if (!open) setApprovalDialog({ open: false, jobId: null, action: null, comment: '' });
+            if (!open) {setApprovalDialog({ open: false, jobId: null, action: null, comment: '' });}
           }}
         >
           <DialogContent>
@@ -311,7 +311,7 @@ export default function RecruitmentApprovals() {
         <Dialog
           open={approvalDialog.open && approvalDialog.action === 'reject'}
           onOpenChange={(open) => {
-            if (!open) setApprovalDialog({ open: false, jobId: null, action: null, comment: '' });
+            if (!open) {setApprovalDialog({ open: false, jobId: null, action: null, comment: '' });}
           }}
         >
           <DialogContent>

@@ -174,7 +174,7 @@ export default function Onboarding() {
   };
 
   const handleDelete = async () => {
-    if (!docToDelete) return;
+    if (!docToDelete) {return;}
 
     setIsUploading(true);
     try {

@@ -58,7 +58,7 @@ const PayrollGenerator = () => {
     const taxBreakdown = [];
 
     for (const bracket of TAX_BRACKETS) {
-      if (remainingIncome <= 0) break;
+      if (remainingIncome <= 0) {break;}
       const rangeSize = bracket.max - (bracket.min || 0);
       const taxableInBracket = Math.min(remainingIncome, rangeSize);
       const taxForBracket = (taxableInBracket * bracket.rate) / 100;

@@ -145,7 +145,7 @@ export default function ExitApprovals() {
   };
 
   const handleUpdateClearance = async () => {
-    if (!detailsDialog.exit?.id) return;
+    if (!detailsDialog.exit?.id) {return;}
 
     const payload = {
       itAdminClearance: clearanceChecks.itAdmin,
@@ -171,7 +171,7 @@ export default function ExitApprovals() {
   };
 
   const handleApproveFromDetails = async () => {
-    if (!detailsDialog.exit?.id) return;
+    if (!detailsDialog.exit?.id) {return;}
     try {
       const allClear = clearanceChecks.itAdmin && clearanceChecks.supervisor && clearanceChecks.finance && clearanceChecks.hr;
       if (!allClear) {
@@ -198,7 +198,7 @@ export default function ExitApprovals() {
   };
 
   const handleRejectFromDetails = async () => {
-    if (!detailsDialog.exit?.id) return;
+    if (!detailsDialog.exit?.id) {return;}
     if (!rejectionReason.trim()) {
       showToast.error('Rejection reason is required', 'Validation Error');
       return;
@@ -321,7 +321,7 @@ export default function ExitApprovals() {
         <Dialog
           open={detailsDialog.open}
           onOpenChange={(open) => {
-            if (!open) setDetailsDialog({ open: false, exit: null });
+            if (!open) {setDetailsDialog({ open: false, exit: null });}
           }}
         >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">

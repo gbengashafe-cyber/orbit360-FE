@@ -20,9 +20,9 @@ export function SuspensionDialog({ employee, onClose }) {
   useEffect(() => {
     let active = true;
     employeeService.getSuspensions(employee.id)
-      .then((response) => { if (active) setHistory(response.data); })
-      .catch((error) => { if (active) toast.error('Unable to load suspensions', { description: error.message }); })
-      .finally(() => { if (active) setLoading(false); });
+      .then((response) => { if (active) {setHistory(response.data);} })
+      .catch((error) => { if (active) {toast.error('Unable to load suspensions', { description: error.message });} })
+      .finally(() => { if (active) {setLoading(false);} });
     return () => { active = false; };
   }, [employee.id]);
 
@@ -44,7 +44,7 @@ export function SuspensionDialog({ employee, onClose }) {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open) {onClose();} }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Suspension terms</DialogTitle>

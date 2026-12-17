@@ -23,7 +23,7 @@ export default function PWAInstallPrompt() {
   }, [installPrompt]);
 
   const handleInstallClick = async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {return;}
     try {
       await installPrompt.prompt();
     } catch (error) {

@@ -12,7 +12,7 @@ export default function PublicJobView() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!id) return setLoading(false);
+    if (!id) {return setLoading(false);}
     recruitmentService
       .getJobPostingById(id)
       .then((res) => setJob(res?.data || res))
@@ -21,7 +21,7 @@ export default function PublicJobView() {
   }, [id]);
 
   useEffect(() => {
-    if (!job) return;
+    if (!job) {return;}
     document.title = `${job.title} | Orbit360`;
     const setMeta = (name, content, prop = false) => {
       const attr = prop ? 'property' : 'name';
@@ -42,18 +42,18 @@ export default function PublicJobView() {
   }, [job]);
 
   if (loading)
-    return (
+    {return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
       </div>
-    );
+    );}
 
   if (error || !job)
-    return (
+    {return (
       <div className="min-h-screen flex items-center justify-center text-gray-500">
         {error || 'Job not found.'}
       </div>
-    );
+    );}
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4">

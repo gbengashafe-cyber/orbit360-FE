@@ -11,7 +11,7 @@ const DEFAULT_TITLES = ['Success', 'Error', 'Info', 'Warning'];
 // The message becomes the toast title; a custom title (not the old generic default) becomes the title
 // and the message its one line of text.
 const show = (type) => (message, title) => {
-  if (!title || DEFAULT_TITLES.includes(title)) return toast[type](message);
+  if (!title || DEFAULT_TITLES.includes(title)) {return toast[type](message);}
   return toast[type](title, { description: message });
 };
 

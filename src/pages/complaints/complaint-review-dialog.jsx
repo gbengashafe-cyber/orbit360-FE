@@ -38,7 +38,7 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
   const showReviewForm = canReview && awaitingReview && !isOwn;
 
   const handleSubmit = async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current) {return;}
 
     if (!decision) {
       setError('Select a decision.');

@@ -26,7 +26,7 @@ const ownerPages = {
 export function notificationDestination(item, permissions = []) {
   if (item.audience === 'ACTOR_QUEUE') {
     const destination = queues[item.eventType];
-    if (!destination) return '/notifications';
+    if (!destination) {return '/notifications';}
     const [path, ...required] = destination;
     const granted = new Set(permissions.map(value => value.toUpperCase()));
     return required.every(permission => granted.has(permission)) ? path : '/notifications';

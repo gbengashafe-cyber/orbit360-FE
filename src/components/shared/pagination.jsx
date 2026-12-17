@@ -4,11 +4,11 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 
 export function PaginationIconsOnly({ setCurrentPage, setRows, rows, pages, currentPage }) {
   const handlePrev = () => {
-    if (currentPage > 1) setCurrentPage(currentPage - 1);
+    if (currentPage > 1) {setCurrentPage(currentPage - 1);}
   };
 
   const handleNext = () => {
-    if (currentPage < pages) setCurrentPage(currentPage + 1);
+    if (currentPage < pages) {setCurrentPage(currentPage + 1);}
   };
 
   return (

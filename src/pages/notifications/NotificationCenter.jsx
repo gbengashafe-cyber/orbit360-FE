@@ -43,7 +43,7 @@ export default function NotificationCenter() {
 
   const availableCategories = useMemo(() => preferences.map(({ category: item }) => item), [preferences]);
   const markRead = async (item) => {
-    if (item.isRead) return;
+    if (item.isRead) {return;}
     try {
       await notificationService.markRead(item.id);
       setItems((rows) => rows.map((row) => row.id === item.id ? { ...row, isRead: true } : row));
@@ -79,7 +79,7 @@ export function NotificationPreferences() {
   const update = async (item, field, checked) => {
     const key = `${item.category}:${field}`;
     setSaving((values) => ({ ...values, [key]: true })); setError('');
-    try { const response = await notificationService.updatePreference(item.category, { [field]: checked }); if (response?.data) setPreferences((rows) => rows.map((row) => row.category === item.category ? response.data : row)); }
+    try { const response = await notificationService.updatePreference(item.category, { [field]: checked }); if (response?.data) {setPreferences((rows) => rows.map((row) => row.category === item.category ? response.data : row));} }
     catch { setError('The preference was not saved. Your previous setting is still active. Please retry.'); }
     finally { setSaving((values) => ({ ...values, [key]: false })); }
   };

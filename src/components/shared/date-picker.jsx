@@ -20,7 +20,7 @@ import { useState } from 'react';
 const DEFAULT_FROM_YEAR = 2015;
 
 const toDate = (value) => {
-  if (!value) return undefined;
+  if (!value) {return undefined;}
   const date = typeof value === 'string' ? parseISO(value) : value;
   return isValid(date) ? date : undefined;
 };
@@ -35,8 +35,8 @@ const disabledDays = (minDate, maxDate, { workingDaysOnly = false, holidays = []
   }
   const min = toDate(minDate);
   const max = toDate(maxDate);
-  if (min) rules.push({ before: min });
-  if (max) rules.push({ after: max });
+  if (min) {rules.push({ before: min });}
+  if (max) {rules.push({ after: max });}
   return rules.length ? rules : undefined;
 };
 

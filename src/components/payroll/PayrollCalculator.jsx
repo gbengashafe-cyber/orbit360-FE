@@ -103,7 +103,7 @@ export default function PayrollCalculator({ employee, onCalculate }) {
     };
 
     setCalculation(result);
-    if (onCalculate) onCalculate(result);
+    if (onCalculate) {onCalculate(result);}
   };
 
   const handleInputChange = (field, value) => {

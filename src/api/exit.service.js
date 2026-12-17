@@ -108,7 +108,7 @@ export const exitService = {
    * @returns {number} Number of days
    */
   calculateNoticePeriod(resignationDate, lastWorkingDate) {
-    if (!resignationDate || !lastWorkingDate) return 0;
+    if (!resignationDate || !lastWorkingDate) {return 0;}
     const start = new Date(resignationDate);
     const end = new Date(lastWorkingDate);
     const diffTime = Math.abs(end - start);

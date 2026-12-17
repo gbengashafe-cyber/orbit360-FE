@@ -23,7 +23,7 @@ import { MoreHorizontal } from 'lucide-react';
  */
 export function RowActions({ items = [], label, ariaLabel = 'Actions' }) {
   const visible = items.filter((item) => item && !item.hidden);
-  if (!visible.length) return <span className="inline-block h-8 w-8" aria-hidden="true" />;
+  if (!visible.length) {return <span className="inline-block h-8 w-8" aria-hidden="true" />;}
 
   const regular = visible.filter((item) => !item.destructive);
   const destructive = visible.filter((item) => item.destructive);

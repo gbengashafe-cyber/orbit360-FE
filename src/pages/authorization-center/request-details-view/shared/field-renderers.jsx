@@ -8,7 +8,7 @@ export const TYPE_RENDERERS = {
   currency: (v) => (v != null ? `₦${Number(v).toLocaleString()}` : '—'),
   percentage: (v) => (v != null ? `${v}%` : '—'),
   date: (v) => {
-    if (!v) return 'N/A';
+    if (!v) {return 'N/A';}
     try {
       return format(new Date(v), 'dd-MMM-yyyy');
     } catch {
@@ -16,7 +16,7 @@ export const TYPE_RENDERERS = {
     }
   },
   timestamp: (v) => {
-    if (!v) return 'N/A';
+    if (!v) {return 'N/A';}
     try {
       return format(new Date(v), 'yyyy-MM-dd HH:mm:ss');
     } catch {

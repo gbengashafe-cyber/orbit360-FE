@@ -43,7 +43,7 @@ const loaders = {
 
 export async function loadItemDetails(moduleName, item) {
   const loader = loaders[moduleName];
-  if (!loader) return item;
+  if (!loader) {return item;}
   try {
     return { ...item, ...(await loader.load(item)) };
   } catch (error) {

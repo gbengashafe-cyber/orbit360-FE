@@ -74,7 +74,7 @@ api.interceptors.response.use(
     try {
       const rs = await APIWithoutAuth.post(apiRoutes.RefreshToken);
       const newAccessToken = rs.data.data?.accessToken;
-      if (!newAccessToken) throw new Error('Session expired');
+      if (!newAccessToken) {throw new Error('Session expired');}
 
       LocalStorageUtil.save(newAccessToken, localStorageKeys.ACCESS_TOKEN);
 

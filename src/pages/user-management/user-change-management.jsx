@@ -81,7 +81,7 @@ export default function UserManagement() {
   }, [userPage, requestPage]);
 
   useEffect(() => {
-    if (!isLoadingUser && allowed) load();
+    if (!isLoadingUser && allowed) {load();}
   }, [allowed, isLoadingUser, load]);
 
   const openEdit = (user) => {
@@ -96,12 +96,12 @@ export default function UserManagement() {
   const submit = async (event) => {
     event.preventDefault();
     const changes = {};
-    if (profileType !== editing.profileType) changes.profileType = profileType;
+    if (profileType !== editing.profileType) {changes.profileType = profileType;}
     const selectedSet = profileType === 'ADMIN' ? permissionSet : null;
-    if (profileType === 'ADMIN' && !selectedSet) return setError('Select a permission set.');
-    if (selectedSet !== (editing.permissionSet || null)) changes.permissionSet = selectedSet;
-    if (accountStatus !== editing.status) changes.status = accountStatus;
-    if (!Object.keys(changes).length) return setError('Choose a change to submit.');
+    if (profileType === 'ADMIN' && !selectedSet) {return setError('Select a permission set.');}
+    if (selectedSet !== (editing.permissionSet || null)) {changes.permissionSet = selectedSet;}
+    if (accountStatus !== editing.status) {changes.status = accountStatus;}
+    if (!Object.keys(changes).length) {return setError('Choose a change to submit.');}
     setBusy(true);
     setError('');
     try {
@@ -131,7 +131,7 @@ export default function UserManagement() {
 
   const submitCreation = async (event) => {
     event.preventDefault();
-    if (newAccount.profileType === 'ADMIN' && !newAccount.permissionSet) return setError('Select a permission set.');
+    if (newAccount.profileType === 'ADMIN' && !newAccount.permissionSet) {return setError('Select a permission set.');}
     setBusy(true);
     setError('');
     setMessage('');
@@ -148,8 +148,8 @@ export default function UserManagement() {
     }
   };
 
-  if (isLoadingUser) return <div className="p-8">Loading user profile…</div>;
-  if (!allowed) return <UserAccessDenied />;
+  if (isLoadingUser) {return <div className="p-8">Loading user profile…</div>;}
+  if (!allowed) {return <UserAccessDenied />;}
 
   return (
     <main className="min-h-screen bg-gray-50 p-4 lg:p-8">
@@ -382,7 +382,7 @@ export default function UserManagement() {
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
-          if (!open) setEditing(null);
+          if (!open) {setEditing(null);}
         }}
       >
         <DialogContent>
@@ -463,7 +463,7 @@ export default function UserManagement() {
       <Dialog
         open={!!review}
         onOpenChange={(open) => {
-          if (!open) setReview(null);
+          if (!open) {setReview(null);}
         }}
       >
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">

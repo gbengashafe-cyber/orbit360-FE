@@ -24,7 +24,7 @@ export default function EmployeeDocuments() {
 
   const loadFolders = async () => {
     try {
-      const response = await apiClient.get(`${apiRoutes.GetFolders}?parent_id=${currentFolder || ''}`);
+      const response = await apiClient.get(`${apiRoutes.GetFolders}?parentId=${currentFolder || ''}`);
       const foldersData = response.data || response;
       setFolders(Array.isArray(foldersData) ? foldersData : []);
     } catch (err) {
@@ -40,7 +40,7 @@ export default function EmployeeDocuments() {
       const params = [];
 
       if (currentFolder) {
-        params.push(`folder_id=${currentFolder}`);
+        params.push(`folderId=${currentFolder}`);
       }
       if (searchQuery) {
         params.push(`search=${encodeURIComponent(searchQuery)}`);

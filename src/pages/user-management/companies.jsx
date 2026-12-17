@@ -65,7 +65,7 @@ export default function Companies() {
     }
   }, [page, requestPage]);
   useEffect(() => {
-    if (!isLoadingUser && allowed) load();
+    if (!isLoadingUser && allowed) {load();}
   }, [allowed, isLoadingUser, load]);
   const openCreate = () => {
     setError('');
@@ -101,8 +101,8 @@ export default function Companies() {
       setBusy(false);
     }
   };
-  if (isLoadingUser) return <div className="p-8">Loading user profile…</div>;
-  if (!allowed) return <UserAccessDenied />;
+  if (isLoadingUser) {return <div className="p-8">Loading user profile…</div>;}
+  if (!allowed) {return <UserAccessDenied />;}
   return (
     <main className="min-h-screen bg-gray-50 p-4 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-8">
@@ -222,7 +222,7 @@ export default function Companies() {
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
-          if (!open) setEditing(null);
+          if (!open) {setEditing(null);}
         }}
       >
         <DialogContent>

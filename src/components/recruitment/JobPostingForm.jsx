@@ -17,10 +17,10 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     title: '',
     department: '',
-    employment_type: 'full_time',
+    employmentType: 'full_time',
     location: '',
-    salary_range_min: '',
-    salary_range_max: '',
+    salaryRangeMin: '',
+    salaryRangeMax: '',
     description: '',
     requirements: '',
     hiring_manager: '',
@@ -35,7 +35,7 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
     e.stopPropagation();
 
     // Prevent double submission
-    if (isLoading) return;
+    if (isLoading) {return;}
 
     setIsLoading(true);
     setError('');
@@ -78,8 +78,8 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
         return;
       }
 
-      const salaryMin = formData.salary_range_min ? parseFloat(formData.salary_range_min) : 0;
-      const salaryMax = formData.salary_range_max ? parseFloat(formData.salary_range_max) : 0;
+      const salaryMin = formData.salaryRangeMin ? parseFloat(formData.salaryRangeMin) : 0;
+      const salaryMax = formData.salaryRangeMax ? parseFloat(formData.salaryRangeMax) : 0;
 
       if (salaryMin > 0 && salaryMax > 0 && salaryMin > salaryMax) {
         setError('Minimum salary cannot be greater than maximum salary');
@@ -90,13 +90,13 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
       const submissionData = {
         title: formData.title.trim(),
         department: formData.department,
-        employment_type: formData.employment_type,
+        employmentType: formData.employmentType,
         location: formData.location.trim(),
-        salary_range_min: salaryMin > 0 ? salaryMin : undefined,
-        salary_range_max: salaryMax > 0 ? salaryMax : undefined,
+        salaryRangeMin: salaryMin > 0 ? salaryMin : undefined,
+        salaryRangeMax: salaryMax > 0 ? salaryMax : undefined,
         description: formData.description.trim(),
         requirements: formData.requirements.trim(),
-        created_by: formData.hiring_manager || 'system@orbit360.com',
+        createdBy: formData.hiring_manager || 'system@orbit360.com',
       };
 
       const response = await recruitmentService.createJobPosting(submissionData);
@@ -159,8 +159,8 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
           </Select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="employment_type">Type</Label>
-          <Select value={formData.employment_type} onValueChange={(value) => handleInputChange('employment_type', value)}>
+          <Label htmlFor="employmentType">Type</Label>
+          <Select value={formData.employmentType} onValueChange={(value) => handleInputChange('employmentType', value)}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -195,22 +195,22 @@ export default function JobPostingForm({ onSubmit, onCancel }) {
 
       <div className="grid md:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="salary_range_min">Min Salary (₦)</Label>
+          <Label htmlFor="salaryRangeMin">Min Salary (₦)</Label>
           <Input
-            id="salary_range_min"
+            id="salaryRangeMin"
             type="number"
-            value={formData.salary_range_min}
-            onChange={(e) => handleInputChange('salary_range_min', e.target.value)}
+            value={formData.salaryRangeMin}
+            onChange={(e) => handleInputChange('salaryRangeMin', e.target.value)}
             placeholder="500000"
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="salary_range_max">Max Salary (₦)</Label>
+          <Label htmlFor="salaryRangeMax">Max Salary (₦)</Label>
           <Input
-            id="salary_range_max"
+            id="salaryRangeMax"
             type="number"
-            value={formData.salary_range_max}
-            onChange={(e) => handleInputChange('salary_range_max', e.target.value)}
+            value={formData.salaryRangeMax}
+            onChange={(e) => handleInputChange('salaryRangeMax', e.target.value)}
             placeholder="800000"
           />
         </div>

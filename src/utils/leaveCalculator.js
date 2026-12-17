@@ -6,7 +6,7 @@
  * @returns {number} - Number of business days
  */
 export const calculateBusinessDays = (startDate, endDate, period = 'full_day') => {
-  if (!startDate || !endDate) return 0;
+  if (!startDate || !endDate) {return 0;}
 
   const start = new Date(startDate);
   const end = new Date(endDate);

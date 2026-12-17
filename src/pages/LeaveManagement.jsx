@@ -99,7 +99,7 @@ export default function LeaveManagementPage() {
   };
 
   const loadBaseData = async (showLoading = false) => {
-    if (showLoading) setLoading(true);
+    if (showLoading) {setLoading(true);}
     try {
       const userResponse = await userService.getCurrentUser();
       const user = userResponse?.data || userResponse;
@@ -189,7 +189,7 @@ export default function LeaveManagementPage() {
       console.error('Error loading data:', error);
       showToast.error('Failed to load leave management data', 'Error');
     } finally {
-      if (showLoading) setLoading(false);
+      if (showLoading) {setLoading(false);}
     }
   };
 
@@ -200,8 +200,8 @@ export default function LeaveManagementPage() {
     }
     setIsProcessingAction(true);
     try {
-      if (isApproved) await leaveService.approveLeave(request.id, note);
-      else await leaveService.rejectLeave(request.id, note);
+      if (isApproved) {await leaveService.approveLeave(request.id, note);}
+      else {await leaveService.rejectLeave(request.id, note);}
       setRejectingLeave(null);
       setRejectionNote('');
 

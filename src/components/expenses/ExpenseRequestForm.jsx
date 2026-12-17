@@ -27,12 +27,12 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
   const validateForm = () => {
     const newErrors = {};
 
-    if (!formData.title.trim()) newErrors.title = 'Title is required';
-    if (!formData.category_id) newErrors.category_id = 'Category is required';
-    if (!formData.amount || parseFloat(formData.amount) <= 0) newErrors.amount = 'Valid amount is required';
-    if (!formData.date_incurred) newErrors.date_incurred = 'Date incurred is required';
-    if (!formData.purpose.trim()) newErrors.purpose = 'Purpose is required';
-    if (!formData.approval_manager) newErrors.approval_manager = 'Approval manager is required';
+    if (!formData.title.trim()) {newErrors.title = 'Title is required';}
+    if (!formData.category_id) {newErrors.category_id = 'Category is required';}
+    if (!formData.amount || parseFloat(formData.amount) <= 0) {newErrors.amount = 'Valid amount is required';}
+    if (!formData.date_incurred) {newErrors.date_incurred = 'Date incurred is required';}
+    if (!formData.purpose.trim()) {newErrors.purpose = 'Purpose is required';}
+    if (!formData.approval_manager) {newErrors.approval_manager = 'Approval manager is required';}
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -40,7 +40,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
 
   const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files);
-    if (files.length === 0) return;
+    if (files.length === 0) {return;}
 
     setUploading(true);
     try {
@@ -70,7 +70,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!validateForm()) return;
+    if (!validateForm()) {return;}
 
     const submissionData = {
       ...formData,
@@ -82,7 +82,7 @@ export default function ExpenseRequestForm({ categories, onSubmit, onCancel, loa
   };
 
   const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
+    if (bytes === 0) {return '0 Bytes';}
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));

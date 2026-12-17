@@ -63,7 +63,7 @@ export default function JobRoles() {
   }, [page, requestPage]);
 
   useEffect(() => {
-    if (!isLoadingUser && allowed) load();
+    if (!isLoadingUser && allowed) {load();}
   }, [allowed, isLoadingUser, load]);
 
   const loadDepartments = async () => {
@@ -143,8 +143,8 @@ export default function JobRoles() {
     }
   };
 
-  if (isLoadingUser) return <div className="p-8">Loading user profile…</div>;
-  if (!allowed) return <UserAccessDenied />;
+  if (isLoadingUser) {return <div className="p-8">Loading user profile…</div>;}
+  if (!allowed) {return <UserAccessDenied />;}
   const unknownGrants = originalPermissions.filter((code) => !catalog.some((permission) => permission.code === code));
 
   return (
@@ -300,7 +300,7 @@ export default function JobRoles() {
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
-          if (!open) setEditing(null);
+          if (!open) {setEditing(null);}
         }}
       >
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">

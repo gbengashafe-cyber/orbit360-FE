@@ -51,14 +51,14 @@ export default function RequestTraining() {
   };
 
   const handleApproval = async (requestId, approved, e) => {
-    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (e && typeof e.preventDefault === 'function') {e.preventDefault();}
 
     if (!approved && !rejectionReason.trim()) {
       showToast.error('Rejection reason is required', 'Error');
       return;
     }
 
-    if (isApproving) return; // avoid concurrent actions
+    if (isApproving) {return;} // avoid concurrent actions
 
     setIsApproving(true);
     setProcessingAction(approved ? 'approve' : 'reject');

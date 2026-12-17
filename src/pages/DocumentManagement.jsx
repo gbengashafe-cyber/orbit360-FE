@@ -161,7 +161,7 @@ export default function DocumentManagement() {
   }, [loadData]); // useEffect depends on the memoized loadData function
 
   const handleCreateFolder = async () => {
-    if (!newFolderName) return;
+    if (!newFolderName) {return;}
     try {
       // Log audit action
       console.log(`[AUDIT] Folder created:`, {
@@ -171,7 +171,7 @@ export default function DocumentManagement() {
         user: currentUser?.email,
       });
 
-      await apiClient.post(apiRoutes.CreateFolder, { name: newFolderName, parent_folder_id: currentFolder });
+      await apiClient.post(apiRoutes.CreateFolder, { name: newFolderName, parentFolderId: currentFolder });
       setNewFolderName('');
       setShowFolderForm(false);
       loadData();
@@ -202,10 +202,10 @@ export default function DocumentManagement() {
       // Create FormData for multipart upload
       const formData = new FormData();
       formData.append('name', uploadData.name);
-      formData.append('document_type', uploadData.document_type);
-      formData.append('access_level', uploadData.access_level);
+      formData.append('documentType', uploadData.document_type);
+      formData.append('accessLevel', uploadData.access_level);
       if (currentFolder) {
-        formData.append('folder_id', currentFolder);
+        formData.append('folderId', currentFolder);
       }
       // Append file with field name 'file' (multer will use this)
       formData.append('file', uploadData.file);
@@ -606,7 +606,7 @@ export default function DocumentManagement() {
           isLoading={isProcessingApprovalAction}
           onReasonChange={setRejectionReason}
           onClose={() => {
-            if (isProcessingApprovalAction) return;
+            if (isProcessingApprovalAction) {return;}
             setApprovalDialog({ open: false, deletionId: null, action: null });
             setRejectionReason('');
           }}
@@ -732,7 +732,7 @@ export default function DocumentManagement() {
                           rel="noopener noreferrer"
                           className={`flex flex-col items-center justify-center w-full mt-4 ${isPending ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                           onClick={(e) => {
-                            if (isPending) e.preventDefault();
+                            if (isPending) {e.preventDefault();}
                             else if (doc.file_url?.startsWith('/documents/')) {
                               e.preventDefault();
                               downloadLocalDocument(doc);

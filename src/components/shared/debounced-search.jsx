@@ -13,8 +13,8 @@ export function DebouncedSearch({ value, onSearch, delay = 500, loading = false,
   }, [debouncedValue, onSearch]);
 
   const handleClear = () => {
-    if (onChange) onChange('');
-    if (onSearch) onSearch('');
+    if (onChange) {onChange('');}
+    if (onSearch) {onSearch('');}
   };
 
   const handleKeyDown = (e) => {

@@ -67,7 +67,7 @@ export default function Cooperative() {
     const rows = [['Period', 'Scheduled instalment']];
     for (let offset = 0; offset < loan.tenureMonths; offset++) {
       const month = first + offset;
-      if (month >= payoffMonth) break;
+      if (month >= payoffMonth) {break;}
       const period = `${Math.floor(month / 12)}-${String(month % 12 + 1).padStart(2, '0')}`;
       rows.push([period, Number(loan.monthlyDeduction).toFixed(2)]);
     }

@@ -52,4 +52,19 @@ export default [
     };
   }),
   eslintConfigPrettier,
+
+  // Re-enable rules that must come after eslint-config-prettier.
+  {
+    files: ['**/*.{js,jsx}'],
+    plugins: { react },
+    rules: {
+      // Braces on every block. Prettier disables `curly`, so it must be set last.
+      curly: ['error', 'all'],
+
+      // Naming: no snake_case identifiers; PascalCase and UPPER_CASE are allowed.
+      camelcase: ['error', { properties: 'never', ignoreDestructuring: false }],
+      'new-cap': ['error', { newIsCap: true, capIsNew: false }],
+      'react/jsx-pascal-case': ['error', { allowAllCaps: false }],
+    },
+  },
 ];

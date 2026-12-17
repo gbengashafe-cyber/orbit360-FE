@@ -18,8 +18,8 @@ export function PersonalDashboard() {
   const [notificationState, setNotificationState] = useState('loading');
   useEffect(() => {
     let active = true;
-    apiClient.get('/v1/dashboard/me').then(result => { if (active) { setSummary(result.data); setSummaryState('ready'); } }).catch(() => { if (active) setSummaryState('error'); });
-    notificationService.getFeed({ rows: '5', sort: 'desc' }).then(result => { if (active) { setNotifications(result.data || []); setNotificationState('ready'); } }).catch(() => { if (active) setNotificationState('error'); });
+    apiClient.get('/v1/dashboard/me').then(result => { if (active) { setSummary(result.data); setSummaryState('ready'); } }).catch(() => { if (active) {setSummaryState('error');} });
+    notificationService.getFeed({ rows: '5', sort: 'desc' }).then(result => { if (active) { setNotifications(result.data || []); setNotificationState('ready'); } }).catch(() => { if (active) {setNotificationState('error');} });
     return () => { active = false; };
   }, []);
   const employee = summary?.employee;

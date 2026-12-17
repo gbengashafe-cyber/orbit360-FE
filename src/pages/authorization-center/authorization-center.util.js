@@ -80,7 +80,7 @@ export const getTransactionProps = (transaction, moduleName) => {
       type = transaction?.eventRequests?.[0]?.eventType || transaction?.loanType?.name;
       description = `${transaction.employee.firstName} - ${transaction.principalAmount}`;
       initiator = transaction?.eventRequests?.[0]?.requester?.firstName || transaction?.reviewer?.firstName;
-      if (transaction?.eventRequests?.[0]?.createdAt) createdAt = format(new Date(transaction.eventRequests[0].createdAt), 'dd-MMM-yyyy');
+      if (transaction?.eventRequests?.[0]?.createdAt) {createdAt = format(new Date(transaction.eventRequests[0].createdAt), 'dd-MMM-yyyy');}
       break;
     case 'payrolls':
       type = 'Monthly Salaries';

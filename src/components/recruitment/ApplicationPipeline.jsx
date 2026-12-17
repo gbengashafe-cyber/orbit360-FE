@@ -56,7 +56,7 @@ export default function ApplicationPipeline({ job, applications, onClose, onRefr
   const onDragEnd = async (result) => {
     const { source, destination, draggableId } = result;
 
-    if (!destination) return;
+    if (!destination) {return;}
 
     // Check if the item was dropped in the same droppable and same position
     if (source.droppableId === destination.droppableId && source.index === destination.index) {
@@ -66,12 +66,12 @@ export default function ApplicationPipeline({ job, applications, onClose, onRefr
     // Convert draggableId back to number since we converted it to string
     const applicationId = parseInt(draggableId);
     const applicant = localApplications.find(app => app.id === applicationId);
-    if (!applicant) return;
+    if (!applicant) {return;}
 
     const originalStatus = applicant.status;
     const newStatus = destination.droppableId;
     
-    if (originalStatus === newStatus) return;
+    if (originalStatus === newStatus) {return;}
 
     // Set loading state
     setIsDragging(true);

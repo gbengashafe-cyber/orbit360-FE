@@ -38,15 +38,15 @@ export function usePendingAuthorizations() {
     authorizationService
       .getPendingCount()
       .then((result) => {
-        if (active) setStats(result.data ?? EMPTY_STATS);
+        if (active) {setStats(result.data ?? EMPTY_STATS);}
       })
       .catch((error) => {
-        if (!active) return;
+        if (!active) {return;}
         logger.error({ caller: 'List pending auth count', error });
         toast.error('Error', { description: error.message || 'Could not load pending authorization count' });
       })
       .finally(() => {
-        if (active) setStatsLoading(false);
+        if (active) {setStatsLoading(false);}
       });
     return () => {
       active = false;
@@ -54,12 +54,12 @@ export function usePendingAuthorizations() {
   }, [refreshKey]);
 
   useEffect(() => {
-    if (!requestKey) return undefined;
+    if (!requestKey) {return undefined;}
     let active = true;
     authorizationService
       .getModulePending(activeModule, { rows, page })
       .then((result) => {
-        if (!active) return;
+        if (!active) {return;}
         const pages = result.pagination?.pages ?? 1;
         if (page > 1 && page > pages) {
           // The page no longer exists (e.g. its last item was just processed): step back and refetch.
@@ -71,7 +71,7 @@ export function usePendingAuthorizations() {
         setLoadedKey(requestKey);
       })
       .catch((error) => {
-        if (!active) return;
+        if (!active) {return;}
         logger.error({ caller: `Load pending ${activeModule} items`, payload: error });
         toast.error('Error', { description: error.message || `Unable to load pending ${activeModule} items` });
         setLoadedKey(requestKey);

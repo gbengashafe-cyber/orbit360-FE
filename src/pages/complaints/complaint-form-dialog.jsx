@@ -70,7 +70,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
   const isAnonymous = form.watch('isAnonymous');
 
   const onSubmit = async (values) => {
-    if (submittingRef.current) return;
+    if (submittingRef.current) {return;}
     submittingRef.current = true;
     setSubmitting(true);
     setApiError(null);

@@ -25,10 +25,10 @@ const MD_ROLE_TITLE = 'MANAGING DIRECTOR';
 const readCachedUser = () => {
   try {
     const raw = LocalStorageUtil.get(localStorageKeys.CURRENT_USER);
-    if (!raw) return null;
+    if (!raw) {return null;}
 
     const { user, fetchedAt } = JSON.parse(raw);
-    if (!user || !fetchedAt || Date.now() - fetchedAt > STALE_TIME_MS) return null;
+    if (!user || !fetchedAt || Date.now() - fetchedAt > STALE_TIME_MS) {return null;}
 
     return { user, fetchedAt };
   } catch (error) {
@@ -66,7 +66,7 @@ export const GlobalContextProvider = ({ children }) => {
   });
 
   useEffect(() => {
-    if (!error) return;
+    if (!error) {return;}
     logger.error({ caller: 'Loading current user', payload: error });
     toast.error('Error loading current user', {
       description: error.message ?? 'Failed to load user profile.',

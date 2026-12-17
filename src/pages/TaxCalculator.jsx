@@ -43,7 +43,7 @@ export default function TaxCalculator() {
     let remainingIncome = taxableIncome;
 
     for (const bracket of TAX_BRACKETS) {
-      if (remainingIncome <= 0) break;
+      if (remainingIncome <= 0) {break;}
 
       const amountInThisBand = Math.min(remainingIncome, bracket.bandSize);
       const taxForThisBand = parseFloat(((amountInThisBand * bracket.rate) / 100).toFixed(2));

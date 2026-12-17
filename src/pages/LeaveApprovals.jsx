@@ -75,7 +75,7 @@ export default function LeaveApprovalsPage() {
   };
 
   const confirmRejection = async () => {
-    if (!selectedLeave || !rejectionReason.trim()) return;
+    if (!selectedLeave || !rejectionReason.trim()) {return;}
 
     setIsProcessing(true);
     try {
@@ -95,7 +95,7 @@ export default function LeaveApprovalsPage() {
   };
 
   const filteredRequests = leaveRequests.filter((req) => {
-    if (filterStatus === 'all') return true;
+    if (filterStatus === 'all') {return true;}
     return req.status?.toLowerCase().includes(filterStatus.toLowerCase());
   });
 

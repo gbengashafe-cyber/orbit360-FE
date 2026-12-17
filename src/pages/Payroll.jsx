@@ -188,7 +188,7 @@ export default function Payroll() {
     setGeneratingPayroll(true);
     try {
       const batch = await payrollService.getPayrollBatchByPeriod({ companyId, payPeriod: selectedPeriod });
-      if (!batch.data?.id) throw new Error('Payroll batch not found');
+      if (!batch.data?.id) {throw new Error('Payroll batch not found');}
       await payrollService.requestOverride(batch.data.id);
       toast.success('Override requested', { description: 'The payroll override is awaiting approval.' });
     } catch (error) {

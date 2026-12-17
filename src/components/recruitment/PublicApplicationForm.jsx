@@ -10,10 +10,10 @@ import { Loader2, Send, CheckCircle, AlertTriangle } from 'lucide-react';
 
 export default function PublicApplicationForm({ job }) {
   const [formData, setFormData] = useState({
-    applicant_name: '',
-    applicant_email: '',
-    applicant_phone: '',
-    cover_letter: '',
+    applicantName: '',
+    applicantEmail: '',
+    applicantPhone: '',
+    coverLetter: '',
   });
   const [resumeFile, setResumeFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -39,8 +39,8 @@ export default function PublicApplicationForm({ job }) {
 
       await JobApplication.create({
         ...formData,
-        job_posting_id: job.id,
-        resume_url: resumeUrl,
+        jobPostingId: job.id,
+        resumeUrl,
         status: 'submitted',
       });
 
@@ -81,8 +81,8 @@ export default function PublicApplicationForm({ job }) {
               <Label htmlFor="applicant_name">Full Name *</Label>
               <Input
                 id="applicant_name"
-                value={formData.applicant_name}
-                onChange={(e) => handleInputChange('applicant_name', e.target.value)}
+                value={formData.applicantName}
+                onChange={(e) => handleInputChange('applicantName', e.target.value)}
                 required
                 placeholder="John Doe"
               />
@@ -92,8 +92,8 @@ export default function PublicApplicationForm({ job }) {
               <Input
                 id="applicant_email"
                 type="email"
-                value={formData.applicant_email}
-                onChange={(e) => handleInputChange('applicant_email', e.target.value)}
+                value={formData.applicantEmail}
+                onChange={(e) => handleInputChange('applicantEmail', e.target.value)}
                 required
                 placeholder="you@example.com"
               />
@@ -104,8 +104,8 @@ export default function PublicApplicationForm({ job }) {
             <Input
               id="applicant_phone"
               type="tel"
-              value={formData.applicant_phone}
-              onChange={(e) => handleInputChange('applicant_phone', e.target.value)}
+              value={formData.applicantPhone}
+              onChange={(e) => handleInputChange('applicantPhone', e.target.value)}
               placeholder="+1 (555) 123-4567"
             />
           </div>
@@ -113,8 +113,8 @@ export default function PublicApplicationForm({ job }) {
             <Label htmlFor="cover_letter">Cover Letter (Optional)</Label>
             <Textarea
               id="cover_letter"
-              value={formData.cover_letter}
-              onChange={(e) => handleInputChange('cover_letter', e.target.value)}
+              value={formData.coverLetter}
+              onChange={(e) => handleInputChange('coverLetter', e.target.value)}
               rows={5}
               placeholder="Tell us why you're a great fit for this role..."
             />
