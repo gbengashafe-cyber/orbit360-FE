@@ -179,6 +179,7 @@ export function DateRangePicker({
   fromYear,
   toYear,
   disabled = false,
+  clearable = true,
   compact = false, // toolbar style: highlighted while a date is selected
   workingDaysOnly = false, // grey out weekends and holidays and show the working-day count
   holidays = [],
@@ -199,7 +200,7 @@ export function DateRangePicker({
         placeholder={placeholder}
         disabled={disabled}
         className={className}
-        showClear={!!from && !disabled}
+        showClear={clearable && !!from && !disabled}
         onClear={() => onChange({ from: '', to: '' })}
         compact={compact}
       />
@@ -223,15 +224,17 @@ export function DateRangePicker({
               : 'Pick one date, or a start and end date.'}
           </p>
           <div className="flex gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={!from}
-              onClick={() => onChange({ from: '', to: '' })}
-            >
-              Clear
-            </Button>
+            {clearable ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!from}
+                onClick={() => onChange({ from: '', to: '' })}
+              >
+                Clear
+              </Button>
+            ) : null}
             <Button type="button" size="sm" onClick={() => setOpen(false)}>
               Done
             </Button>

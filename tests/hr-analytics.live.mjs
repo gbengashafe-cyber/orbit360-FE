@@ -297,8 +297,21 @@ try {
   await openAnalytics();
   await page.getByText('Workforce summary', { exact: true }).waitFor({ timeout: 20_000 });
   assert.equal(await page.getByText('Hiring trend', { exact: true }).count(), 1);
+  assert.equal(await page.getByText('No hiring activity', { exact: true }).count(), 1);
   assert.equal(await page.getByText('By SBU', { exact: true }).count(), 0);
-  assert.equal(await page.getByRole('img', { name: 'Employee tenure bar chart' }).count(), 1);
+  assert.equal(await page.getByLabel('Employee tenure values').count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Clear date', exact: true }).count(), 0);
+  await page.locator('#analytics-period').click();
+  assert.equal(await page.getByRole('button', { name: 'Clear', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const officerChartFocusTargets = await page
+    .locator('[data-chart-visual] [tabindex]')
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => element.tabIndex >= 0)
+        .map((element) => ({ tag: element.tagName, tabIndex: element.tabIndex, role: element.getAttribute('role') })),
+    );
+  assert.deepEqual(officerChartFocusTargets, [], 'Charts must not add keyboard focus targets');
   for (const hint of ['Includes suspended employees', 'Active and currently on leave', 'Employment suspension', 'Approved leave overlapping today']) {
     assert.equal(await page.getByText(hint, { exact: true }).count(), 0, `Summary hint remained visible: ${hint}`);
   }
@@ -327,8 +340,21 @@ try {
     'Authorization Center must be positioned before, not inside, Employee Portal',
   );
   screenshotPaths.officer = await saveScreenshot('officer-desktop-1440');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertNoHorizontalOverflow('390px officer HR analytics');
+  screenshotPaths.officerMobile = await saveScreenshot('officer-mobile-390');
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const operationsByLabel = new Map(narrowData.operations.map((item) => [item.label, item]));
   const operationsSection = page.locator('section[aria-labelledby="operations-title"]');
+  const hiringTrendCard = page.getByText('Hiring trend', { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]');
+  assert.equal(
+    await operationsSection.evaluate(
+      (operations, hiring) => Boolean(operations.compareDocumentPosition(hiring) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await hiringTrendCard.elementHandle(),
+    ),
+    true,
+    'Operational backlogs must appear before analytical charts',
+  );
   for (const [label, item] of operationsByLabel) {
     const card = operationsSection.getByText(label, { exact: true }).locator('xpath=ancestor::a[1]');
     assert.equal(await card.getAttribute('href'), item.href);
@@ -369,7 +395,23 @@ try {
   await openAnalytics();
   await page.getByText('Workforce summary', { exact: true }).waitFor({ timeout: 20_000 });
   assert.equal(await page.locator('#analytics-sbu').isDisabled(), false);
+  assert.equal(await page.locator('#analytics-department').isDisabled(), true);
+  assert.equal(
+    await page.getByText('Select a specific SBU to filter departments because each department belongs to one SBU.', { exact: true }).count(),
+    1,
+  );
   assert.equal(await page.getByText('By SBU', { exact: true }).count(), 1);
+  assert.equal(await page.getByLabel('Monthly new hire values').count(), 1);
+  assert.equal(await page.getByLabel('Gender distribution values').count(), 1);
+  assert.equal(await page.getByText(/Data completeness: Gender is not recorded for/).count(), 1);
+  const managerChartFocusTargets = await page
+    .locator('[data-chart-visual] [tabindex]')
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => element.tabIndex >= 0)
+        .map((element) => ({ tag: element.tagName, tabIndex: element.tabIndex, role: element.getAttribute('role') })),
+    );
+  assert.deepEqual(managerChartFocusTargets, [], 'Charts must not add keyboard focus targets');
   const managerSbuResponse = page.waitForResponse((response) =>
     response.url().includes('/api/v1/hr-dashboard?') && response.url().includes(`companyId=${otherCompany.id}`),
   );
@@ -461,7 +503,9 @@ try {
           'employment suspension remains distinct from user-account suspension',
           'assignment and permission revocation take immediate effect',
           'operational card counts and links render from live queues',
-          'filter selection and reset',
+          'required reporting period, dependent department guidance, filter selection and reset',
+          'operational hierarchy, zero-hiring empty state, data completeness and labelled chart summaries',
+          'charts add no unintended keyboard focus targets',
           'account switching isolation',
           '1440/1024/768/390/320 responsive layouts',
           'no compensation fields in analytics responses',
@@ -486,5 +530,5 @@ try {
   if (alteredUser) await db.execute('UPDATE users SET status=? WHERE id=?', [alteredUser.status, alteredUser.id]);
   await context.close();
   await db.end();
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
