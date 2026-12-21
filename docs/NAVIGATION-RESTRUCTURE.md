@@ -1,8 +1,7 @@
 # Navigation hierarchy and information architecture restructure
 
-**Status:** implemented on `amelia/phase-2`, awaiting product review. **Date:** 29 Nov 2026.
-**Scope:** the sidebar in `src/pages/Layout.jsx` only. No routes, pages, permissions, backend or database changes.
-The Staff Movement workflow revision is paused; this document only records the navigation placement and its blockers.
+**Status:** initial hierarchy implemented on 29 Nov 2026; confirmed UX2 navigation corrections implemented and development-verified on 18 Dec 2026, awaiting Amelia's product acceptance.
+**Scope:** sidebar placement and the personal/HR Leave Management separation. No permission, backend, database or shared-authorization change.
 
 ## 1. Existing navigation audit (before this change)
 
@@ -69,8 +68,10 @@ Appraisals is omitted because no route exists. Staff Movement is not shown. Noti
 Flat list with headings, no dropdowns:
 
 - Dashboard
-- **Team management:** Authorization Center _(Staff Movement: see §6, deferred)_
+- **Team management:** Staff Movement when authoritative capabilities allow initiation.
 - **Self service:** Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management
+
+Authorization Center is not a supervisor navigation destination. Existing direct-report authorization remains available through workflow notifications and the secured direct route; this placement change does not alter supervisor eligibility or backend enforcement.
 
 ### 2.3 HR Officer
 
@@ -79,18 +80,18 @@ Flat list with headings, no dropdowns:
   - **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review
   - **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents
   - **Employee relations:** Staff Complaints (requires `MANAGE_COMPLAINTS` or `APPROVE_COMPLAINTS`)
-- **Employee portal** (collapsible, **collapsed by default**): same structure as §2.1, or §2.2 if the HR Officer has direct reports (Authorization Center under Team management). Staff Movement is not repeated here because it is already in HR resources.
+- **Employee portal** (collapsible, **collapsed by default**): the personal destinations in §2.1. Staff Movement and organizational review queues are not repeated here.
 
 ### 2.4 HR Manager
 
-- **Authorization** (collapsible, **collapsed by default**, **first in the sidebar**, shown when the HR Manager is a supervisor, as before): Authorization Center. It is not repeated in HR resources or the Employee portal.
+- **Authorization** (collapsible, **collapsed by default**, **first in the sidebar**): Authorization Center. It is shown only for an HR Manager and is not repeated in HR resources or the Employee portal.
 - Then the §2.3 groups: HR resources (expanded) and Employee portal (collapsed).
 
 In the collapsed desktop sidebar, the Authorization icon also comes first.
 
 ### 2.5 Super Admin (`role = admin`)
 
-`/auth/me` reports admins as HR and supervisors. They see HR resources (permission-bound items stay hidden without the permission), the Employee portal (with Team management: Authorization Center), and **Administration** (collapsed): User Management, Install App.
+`/auth/me` reports admins as HR and supervisors. They see HR resources (permission-bound items stay hidden without the permission), the Employee portal and **Administration** (collapsed): User Management. Authorization Center navigation remains HR Manager-only.
 
 ### 2.6 Headings with no destinations yet
 
@@ -106,7 +107,7 @@ Notification Hub is removed from the sidebar for every role. The top-bar bell's 
 | --------------------------- | --------------------------- | -------- | ---------- | ---------------------- | ----------------------------- | ---------------------- | ------------------------------------------ |
 | Dashboard                   | `/dashboard`                | ✓        | ✓          | Portal                 | Portal                        | Portal                 | none                                       |
 | Notifications (inner page)  | `/notifications`            | bell     | bell       | bell                   | bell                          | bell                   | none (not in the sidebar)                  |
-| Authorization Center        | `/authorization-center`     | –        | Team mgmt  | Portal (if supervisor) | Authorization (if supervisor) | Portal                 | `isSupervisor`                             |
+| Authorization Center        | `/authorization-center`     | –        | –          | –                      | Authorization                 | –                      | HR Manager title (navigation only)          |
 | Leave Management            | `/leave-management`         | ✓        | ✓          | Portal                 | Portal                        | Portal                 | none                                       |
 | Loan Requests               | `/employee-cooperative`     | ✓        | ✓          | Portal                 | Portal                        | Portal                 | none                                       |
 | My Payslips                 | `/my-payslips`              | ✓        | ✓          | Portal                 | Portal                        | Portal                 | none                                       |
@@ -136,10 +137,10 @@ Notification Hub is removed from the sidebar for every role. The top-bar bell's 
 ## 4. Features retained, relocated or hidden
 
 - **Retained, regrouped:** every existing destination except Staff Movement for non-HR users. This includes Payslips (HR), Recruitment Approvals and the HR Dashboard (analytics), which the target list did not name.
-- **Relocated:** Staff Movement moves from the top of both lists to HR resources › Workforce management. Authorization Center moves under Team management for supervisors.
-- **Hidden:** Staff Movement for ordinary employees and (for now) non-HR supervisors.
+- **Relocated:** Staff Movement moves from the top of both lists to HR resources › Workforce management. Authorization Center is a dedicated first group for HR Managers only.
+- **Hidden:** Staff Movement for ordinary employees. Authorization Center navigation for employees, supervisors, HR Officers and Super Admin; their existing secured direct-route behavior is unchanged.
 - **Removed from the sidebar (still reachable):** Notification Hub, now opened from the bell's "View all" (§2.7).
-- **Bug fixes in scope:** HR Manager title detection accepts "Human Resource Manager" and "Human Resources Manager" as well as "HR Manager". Active state also matches nested routes such as `/staff-movement/123`. The group containing the current page opens on load and refresh.
+- **Bug fixes in scope:** HR Manager title detection accepts "Human Resource Manager" and "Human Resources Manager" as well as "HR Manager", including prefixed titles such as "Chief Human Resource Manager". Active state also matches nested routes such as `/staff-movement/123`. The group containing the current page opens on load and refresh.
 
 ## 5. Naming discrepancies (existing labels kept)
 
@@ -157,6 +158,14 @@ Notification Hub is removed from the sidebar for every role. The top-bar bell's 
 | Dashboard (HR)        | HR Dashboard             |
 
 Renaming these is a one-line change per item once product confirms the labels.
+
+### 5.1 Personal and HR workflow separation (18 Dec 2026)
+
+- Personal Leave Management contains only the page header and **New leave request** action, leave balance summary and personal leave history. The conditional **My Leave**, **Employee Leave** and embedded approval tabs were removed.
+- HR Officer and HR Manager employee-leave review stays under **HR resources → Leave Approvals**. HR Officer review work for recruitment, training, documents, complaints, exits and employee maintenance likewise stays in its existing HR Resources destination.
+- Supervisor direct-report decisions retain their existing secured route and notification entry points; removing Authorization navigation does not change supervisor authority.
+- The audit found no equivalent cross-workspace tab duplication in employee loans/HR cooperative loans, employee training/HR training review, Document Hub/HR Documents, employee complaints/HR complaint management, Exit Management/Exit Review or My Payslips/HR Payslips. Those existing separated destinations were preserved.
+- Personal Leave Management now uses the shared page header, statistic cards and data-panel loading/empty/error patterns, exposes labelled progress values and fixes selected-attachment removal. These are presentation and interaction corrections, not leave-policy changes.
 
 ## 6. Staff Movement: risks and dependencies
 
@@ -233,3 +242,14 @@ Changes after the first review: Notification Hub removed from the sidebar (§2.7
 | Live, `test-hr-manager@gmail.com`                                          | Sidebar order is Authorization (collapsed), HR resources (expanded), Employee portal (collapsed). No `/notifications` link anywhere in the sidebar. Bell › **View all** opens Notifications, with no sidebar item active. The page has the back arrow, the shared header with Preferences and Mark all read buttons, and two `FilterSelect` dropdowns and no native selects. Category › Loans showed "Category: Loans" in the active style and only loan notifications (3). Show › Unread showed "Show: Unread". Back returned to `/dashboard`; opening `/notifications` directly (history index 0) and pressing back also went to `/dashboard`. 0 runtime errors. |
 
 Screenshots: `11-hr-manager-authorization-first.jpg`, `12-notifications-inner-page.jpg`, `13-notifications-category-dropdown.jpg` in the same folder.
+
+## 10. UX2 correction verification (18 Dec 2026)
+
+- Installed Microsoft Edge against the actual frontend, backend and local `orbit360_dev` passed retained Employee, Supervisor, HR Officer and HR Manager role checks.
+- Authorization Center navigation was absent for Employee, Supervisor and HR Officer and present once for HR Manager. The Supervisor's existing direct route still rendered, and HR Officer/Manager retained **HR resources → Leave Approvals**.
+- Personal Leave Management rendered no role-dependent tabs and consistently showed its page header/action, balance summary and personal history. Shared skeleton, empty and retry/error structures replaced the page-local loading presentation.
+- Desktop and 390px mobile layouts had no page-level horizontal overflow. Before/after screenshots are under ignored `test-results/ux2-ux5/`.
+- The focused Leave security suite passed its negative access cases, persisted a legitimate direct-supervisor decision and completed an eligible owner cancellation through rendered UI; its exact owned rows and notifications were removed.
+- HR Analytics live acceptance passed all 15 groups, including shared date-picker behavior and the corrected role navigation. Frontend lint passed with zero errors and 19 inherited warnings; frontend and backend production builds passed; seven focused backend dashboard tests passed.
+
+Product acceptance of the UX2-UX5 cycle remains pending Amelia. This correction does not claim complete application-wide accessibility acceptance or resolve the documented live-acceptance gaps in other state-changing modules.

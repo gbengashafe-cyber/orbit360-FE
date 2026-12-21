@@ -10,11 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useNotification } from '@/context/NotificationContext';
 import LeaveReviewDetails from '@/components/leave/LeaveReviewDetails';
-import { EmptyState, StatusBadge, formatDate, formatDateRange } from '@/components/system';
+import { DataPanel, PageHeader, StatCard, StatusBadge, formatDate, formatDateRange } from '@/components/system';
 import { logger } from '@/utils';
 import { calculateBusinessDays, formatLeaveType, getLeaveTypeDisplay } from '@/utils/leaveCalculator';
 import { showToast } from '@/utils/toast';
-import { AlertCircle, Calendar, CheckCircle, Clock, Info, Loader2, Paperclip, Upload, User, XCircle } from 'lucide-react';
+import { AlertCircle, Info, Loader2, Paperclip, Upload, User, XCircle } from 'lucide-react';
 import PropTypes from 'prop-types';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -25,7 +25,7 @@ const FileUploader = ({ files, setFiles, title, description, id }) => {
   };
 
   const removeFile = (index) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index));
   };
 
   const formatFileSize = (bytes) => {
@@ -46,8 +46,8 @@ const FileUploader = ({ files, setFiles, title, description, id }) => {
       </div>
       {files.length > 0 && (
         <div className="space-y-2 pt-2">
-          {files.map((file) => (
-            <div key={file.name} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+          {files.map((file, index) => (
+            <div key={`${file.name}-${file.lastModified}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
               <div className="flex items-center gap-2 overflow-hidden">
                 <Paperclip className="w-4 h-4 text-gray-500 flex-shrink-0" />
                 <div className="truncate">
@@ -61,7 +61,8 @@ const FileUploader = ({ files, setFiles, title, description, id }) => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => removeFile(file.name)}
+                onClick={() => removeFile(index)}
+                aria-label={`Remove ${file.name}`}
                 className="text-red-500 hover:text-red-700 h-6 w-6"
               >
                 <XCircle className="w-4 h-4" />
@@ -91,6 +92,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
   const [leaveBalanceByType, setLeaveBalanceByType] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(!preLoadedLeaves);
+  const [loadError, setLoadError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -132,6 +134,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       // Use department-specific endpoint to get employees
       const deptId = employee?.department?.id;
@@ -194,6 +197,7 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
         calculateLeaveBalance(requests);
       }
     } catch (error) {
+      setLoadError(error);
       if (error?.message?.includes('departmentId')) {
         showToast.error('Unable to load department information. Please refresh the page.', 'Error');
       } else {
@@ -360,9 +364,11 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <Button onClick={() => setShowForm(true)}>New leave request</Button>
-      </div>
+      <PageHeader
+        title="Leave management"
+        description="Request leave, review your balance and track your personal leave history."
+        actions={<Button onClick={() => setShowForm(true)}>New leave request</Button>}
+      />
 
       {/* Leave Balance Summary - Always show summary cards */}
       <div className="rounded-lg border bg-card p-4 sm:p-6">
@@ -401,6 +407,12 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                     <div
                       className="h-full rounded-full bg-primary/50 transition-all duration-300"
                       style={{ width: `${Math.min(usagePercentage, 100)}%` }}
+                      role="progressbar"
+                      aria-label={`${balance.leaveType} leave used`}
+                      aria-valuemin={0}
+                      aria-valuemax={Math.max(balance.totalDays, 1)}
+                      aria-valuenow={Math.min(approvedDaysForType, balance.totalDays)}
+                      aria-valuetext={`${approvedDaysForType} of ${balance.totalDays} days used`}
                     ></div>
                   </div>
                 </div>
@@ -408,58 +420,40 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
             })
           ) : (
             <>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-blue-100 rounded-lg">
-                  <Calendar className="w-6 h-6 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Total Entitlement</p>
-                  <p className="text-2xl font-bold text-gray-900">{employee?.annual_leave_entitlement || 15} days</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-orange-100 rounded-lg">
-                  <Clock className="w-6 h-6 text-orange-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Used (Approved)</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {leaveRequests
-                      .filter((r) => r.status === 'approved' && (r.type === 'vacation' || r.type === 'annual'))
-                      .reduce(
-                        (acc, curr) =>
-                          acc +
-                          calculateBusinessDays(
-                            curr.startDate || curr.start_date,
-                            curr.endDate || curr.end_date,
-                            curr.leave_period,
-                          ),
-                        0,
-                      )}{' '}
-                    days
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-green-100 rounded-lg">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Balance Remaining</p>
-                  <p className="text-2xl font-bold text-green-600">{leaveBalance} days</p>
-                </div>
-              </div>
+              <StatCard label="Total entitlement" value={`${employee?.annual_leave_entitlement || 15} days`} />
+              <StatCard
+                label="Used (approved)"
+                value={`${leaveRequests
+                  .filter((request) =>
+                    request.status === 'approved' && ['vacation', 'annual'].includes(request.type || request.leave_type),
+                  )
+                  .reduce(
+                    (total, request) =>
+                      total +
+                      calculateBusinessDays(
+                        request.startDate || request.start_date,
+                        request.endDate || request.end_date,
+                        request.leave_period,
+                      ),
+                    0,
+                  )} days`}
+              />
+              <StatCard label="Balance remaining" value={`${leaveBalance} days`} />
             </>
           )}
         </div>
       </div>
 
-      <Card>
-        <CardContent className="pt-6">
-          {loading && <div className="text-center p-8">Loading leave requests...</div>}
-          {!loading && leaveRequests.length > 0 && (
-            <div className="overflow-x-auto">
-              <Table>
+      <DataPanel
+        title="Personal leave history"
+        count={!loading && !loadError ? leaveRequests.length : undefined}
+        loading={loading}
+        error={loadError}
+        onRetry={loadData}
+        isEmpty={!loading && !loadError && leaveRequests.length === 0}
+        empty={{ title: 'No leave history', description: "You haven't submitted any leave requests yet." }}
+      >
+        <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Leave Type</TableHead>
@@ -503,7 +497,6 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                               className="text-red-600 border-red-300 hover:bg-red-50"
                               onClick={() => handleDelete(request.id)}
                             >
-                              <XCircle className="w-4 h-4 mr-1" />
                               Delete
                             </Button>
                           )}
@@ -512,14 +505,8 @@ export default function LeaveManagement({ employee, onUpdate, preLoadedLeaves, l
                     );
                   })}
                 </TableBody>
-              </Table>
-            </div>
-          )}
-          {!loading && leaveRequests.length === 0 && (
-            <EmptyState title="No leave history" description="You haven't submitted any leave requests yet." />
-          )}
-        </CardContent>
-      </Card>
+        </Table>
+      </DataPanel>
 
       <Dialog open={showForm} onOpenChange={handleFormOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">

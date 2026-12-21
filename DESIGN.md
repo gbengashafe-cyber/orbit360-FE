@@ -232,26 +232,27 @@ Step 2 implements the shared sidebar, top bar and mobile navigation drawer. The 
 ### Navigation principles (permanent)
 
 1. **Dashboard comes first** in every workspace: the flat employee list, HR resources and the Employee portal.
-2. **Employees and supervisors get direct navigation.** No collapsible portal groups.
+2. **Employees and supervisors get direct navigation.** No collapsible portal groups. Authorization Center is not a sidebar destination for supervisors; legitimate direct-report actions remain available through notifications and the existing secured route.
 3. **Collapsible groups are for HR and admins only.** HR resources starts expanded. Employee portal, Authorization and Administration start collapsed. The group containing the current page opens on load and refresh so the active item is always visible.
 4. **Section headings group related items.** They are plain, non-interactive labels (12px caption, medium weight, uppercase, muted), subordinate to the items. They are never dropdowns and never nested. A heading is hidden when none of its items are visible. Ordinary employees, who have only one section, see no headings.
-5. **No duplicate destinations.** An item appears once per user. HR users find Staff Movement in HR resources, and HR Managers find the Authorization Center in Authorization, which is their first group.
-6. **Inner pages aren't sidebar items.** Pages reached from somewhere else, such as notification history (from the bell's "View all") and notification preferences, use a `BackButton` instead of a sidebar entry.
-6. **Navigation never grants access.** Visibility only reads existing flags (`isHR`, `isSupervisor`, `isAdmin`, permissions, employee record). Hiding a link does not secure its route; enforce access in the route and API.
-7. **Unfinished features stay out of the navigation.** Add an item only when its route works for that audience, and add a heading only when it has a working item.
-8. Items keep the shell styling: 36px rows, 18px icons, `brand-50` active background. Nested routes (`/staff-movement/123`) keep their parent item active.
+5. **No duplicate destinations.** An item appears once per user. HR users find Staff Movement and role-appropriate review queues in HR resources. Only HR Managers find the Authorization Center in Authorization, which is their first group; HR Officers use the dedicated HR Resources review pages.
+6. **Personal and organizational work stay separate.** Employee Portal destinations show only the signed-in employee's requests and history. HR-wide review and administration belong under HR Resources. Personal Leave Management contains its page header and request action, leave balance summary and personal leave history—never employee-wide or approval tabs.
+7. **Inner pages aren't sidebar items.** Pages reached from somewhere else, such as notification history (from the bell's "View all") and notification preferences, use a `BackButton` instead of a sidebar entry.
+8. **Navigation never grants access.** Visibility only reads existing flags (`isHR`, `isSupervisor`, `isAdmin`, permissions, employee record). Hiding a link does not secure its route; enforce access in the route and API.
+9. **Unfinished features stay out of the navigation.** Add an item only when its route works for that audience, and add a heading only when it has a working item.
+10. Items keep the shell styling: 36px rows, 18px icons, `brand-50` active background. Nested routes (`/staff-movement/123`) keep their parent item active.
 
-### Approved hierarchy (29 Nov 2026)
+### Approved hierarchy (corrected 18 Dec 2026)
 
 Full audit, permission matrix and route map: [`docs/NAVIGATION-RESTRUCTURE.md`](docs/NAVIGATION-RESTRUCTURE.md). Existing labels are kept where they differ from the conceptual names.
 
 | User type | Sidebar |
 | --- | --- |
 | Employee | Dashboard, Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management. No headings. |
-| Supervisor | Dashboard · **Team management:** Authorization Center (Staff Movement once the supervisor-initiated workflow ships) · **Self service:** the employee items above. |
-| HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): the employee or supervisor list. |
+| Supervisor | Dashboard · **Team management:** Staff Movement when authoritative capabilities allow initiation · **Self service:** the employee items above. Direct-report approvals remain available through notifications and secured workflow routes, not Authorization navigation. |
+| HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): personal employee destinations only. |
 | HR Manager | **Authorization** first (collapsed): Authorization Center, shown once and not repeated in the Employee portal. Then the HR Officer groups. |
-| Super Admin | HR resources, Employee portal and **Administration** (collapsed): User Management, Install App. |
+| Super Admin | HR resources, Employee portal and **Administration** (collapsed): User Management. Authorization Center navigation remains HR Manager-only. |
 
 Reserved headings, added only when their modules ship: **Performance & development** (KPI Management, Performance, Appraisals) and Disciplinary Action under **Employee relations**.
 

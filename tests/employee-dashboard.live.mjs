@@ -327,7 +327,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   await login(seededSupervisor.email);
-  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 0);
   assert.equal(await page.getByRole('link', { name: 'Staff Movement', exact: true }).count(), 1);
 
   await login(seededHrOfficer.email);
@@ -350,8 +350,8 @@ try {
   assert.ok(employmentAvatarBox.x < employmentNameBox.x);
   assert.ok(Math.abs(employmentAvatarBox.y + employmentAvatarBox.height / 2 - (employmentNameBox.y + employmentNameBox.height / 2)) < 2);
   await saveScreenshot('followup-hr-avatar-1440');
-  await page.getByRole('button', { name: /^Authorization/i }).click();
-  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: /^Authorization/i }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 0);
 
   await login(seededHrManager.email);
   await page.getByRole('button', { name: /^Authorization/i }).click();
@@ -365,8 +365,8 @@ try {
           passed: true,
           scenarios: [
             'ordinary employee has no Authorization Center or Staff Movement navigation',
-            'supervisor retains Authorization Center and Staff Movement navigation',
-            'HR Officer and HR Manager retain Authorization Center navigation',
+            'supervisor retains Staff Movement navigation without Authorization Center navigation',
+            'Authorization Center navigation is restricted to the HR Manager',
             'recent-request dates share one aligned column',
             'desktop and mobile follow-up screenshots have no horizontal overflow',
             'missing payslip uses a dash and all stat values share one computed type style',

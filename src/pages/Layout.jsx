@@ -64,12 +64,6 @@ const SUPERVISOR_STAFF_MOVEMENT_READY = true;
 const NAV = {
   // Employee portal
   dashboard: { title: 'Dashboard', url: createPageUrl('dashboard'), icon: LayoutDashboard },
-  authorization: {
-    title: 'Authorization Center',
-    url: createPageUrl('authorization-center'),
-    icon: ClipboardList,
-    requiresAuthorizationRole: true,
-  },
   hrAuthorization: {
     title: 'Authorization Center',
     url: createPageUrl('authorization-center'),
@@ -134,13 +128,13 @@ const NAV = {
 const SELF_SERVICE_ITEMS = [NAV.leave, NAV.loans, NAV.myPayslips, NAV.training, NAV.documentHub, NAV.complaints, NAV.exit];
 
 // Employee workspace. Supervisors get headings; ordinary employees get a flat list (headings hide when Team management is empty).
-const employeeSections = ({ includeAuthorization }) => [
+const employeeSections = () => [
   // Notification history is an inner page, opened from the top-bar bell ("View all"), not a sidebar item.
   { key: 'home', items: [NAV.dashboard] },
   {
     key: 'team',
     heading: 'Team management',
-    items: [...(includeAuthorization ? [NAV.authorization] : []), NAV.teamStaffMovement],
+    items: [NAV.teamStaffMovement],
   },
   { key: 'self', heading: 'Self service', items: SELF_SERVICE_ITEMS },
 ];
@@ -180,17 +174,16 @@ const hasSupervisorAuthority = (user) =>
   Boolean(user?.isSupervisor) &&
   (hasAnyPermission(user, ['SUPERVISE_EMPLOYEES']) || Boolean(user?.isAdmin));
 
-const hasAuthorizationRole = (user) =>
-  hasSupervisorAuthority(user) ||
-  Boolean(user?.isHR) ||
-  Boolean(user?.isAdmin) ||
-  hasAnyPermission(user, STAFF_MOVEMENT_HR_PERMISSIONS);
+const isHrManager = (user) => {
+  const title = user?.employeeData?.jobRole?.title ?? user?.jobRole?.title ?? user?.jobRoleTitle ?? '';
+  return /\b(?:HR|HUMAN RESOURCES?) MANAGER\b/i.test(title);
+};
+
 const isVisible = (item, user) => {
   if (item.enabled === false) return false;
   if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
   if (item.permissions && !hasAnyPermission(user, item.permissions)) return false;
   if (item.requiresSupervisor && !hasSupervisorAuthority(user)) return false;
-  if (item.requiresAuthorizationRole && !hasAuthorizationRole(user)) return false;
   return true;
 };
 
@@ -223,7 +216,7 @@ const LayoutContent = ({ children }) => {
   const hasMovementHrAuthority = hasAnyPermission(currentUser, STAFF_MOVEMENT_HR_PERMISSIONS);
   const limitedMovementHr = !currentUser?.isHR && hasMovementHrAuthority;
   const userIsHR = Boolean(currentUser?.isHR) || hasMovementHrAuthority;
-  const showAuthorizationGroup = userIsHR;
+  const showAuthorizationGroup = userIsHR && isHrManager(currentUser);
 
   const hrSections = userIsHR
     ? visibleSections(HR_SECTIONS, currentUser)
@@ -234,8 +227,9 @@ const LayoutContent = ({ children }) => {
         .filter((section) => section.items.length > 0)
     : [];
   const authorizationSections = showAuthorizationGroup ? visibleSections(AUTHORIZATION_SECTIONS, currentUser) : [];
-  // HR Managers see the Authorization Center in its own group, so it is not repeated in their employee portal.
-  const portalSections = visibleSections(employeeSections({ includeAuthorization: !showAuthorizationGroup }), currentUser);
+  // Authorization navigation is reserved for HR Managers. Supervisors retain direct-route and notification access
+  // to their legitimate queues; HR Officers use the dedicated review pages under HR resources.
+  const portalSections = visibleSections(employeeSections(), currentUser);
   const adminSections = isAdmin ? visibleSections(ADMIN_SECTIONS, currentUser) : [];
   const auditSections = visibleSections(AUDIT_SECTIONS, currentUser);
 
@@ -400,7 +394,7 @@ const LayoutContent = ({ children }) => {
               ))
             ) : userIsHR ? (
               <>
-                {/* HR roles: Authorization comes first, above HR resources. */}
+                {/* HR Managers: Authorization comes first, above HR resources. */}
                 {authorizationSections.length > 0 ? (
                   <>
                     <SidebarGroup className="p-0">

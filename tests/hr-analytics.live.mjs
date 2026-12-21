@@ -326,19 +326,8 @@ try {
   assert.ok(cardBoxes.slice(0, 4).every((box) => box.top === cardBoxes[0].top), JSON.stringify(cardBoxes));
   assert.ok(cardBoxes[4].top > cardBoxes[0].top, JSON.stringify(cardBoxes));
   assert.ok(cardBoxes.every((box) => box.width === cardBoxes[0].width && box.height === cardBoxes[0].height), JSON.stringify(cardBoxes));
-  await page.getByRole('button', { name: 'Authorization', exact: true }).click();
-  const authorizationLink = page.getByRole('link', { name: 'Authorization Center', exact: true });
-  assert.equal(await authorizationLink.count(), 1);
-  const employeePortalTrigger = await page.getByRole('button', { name: 'Employee portal', exact: true }).elementHandle();
-  assert.ok(employeePortalTrigger);
-  assert.equal(
-    await authorizationLink.evaluate(
-      (link, heading) => Boolean(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING),
-      employeePortalTrigger,
-    ),
-    true,
-    'Authorization Center must be positioned before, not inside, Employee Portal',
-  );
+  assert.equal(await page.getByRole('button', { name: 'Authorization', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 0);
   screenshotPaths.officer = await saveScreenshot('officer-desktop-1440');
   await page.setViewportSize({ width: 390, height: 844 });
   await assertNoHorizontalOverflow('390px officer HR analytics');
@@ -392,6 +381,8 @@ try {
     Number(expectedNewHires.value),
   );
   assertNoSensitiveCompensationFields(managerData);
+  await page.getByRole('button', { name: 'Authorization', exact: true }).click();
+  assert.equal(await page.getByRole('link', { name: 'Authorization Center', exact: true }).count(), 1);
   await openAnalytics();
   await page.getByText('Workforce summary', { exact: true }).waitFor({ timeout: 20_000 });
   assert.equal(await page.locator('#analytics-sbu').isDisabled(), false);
@@ -499,7 +490,7 @@ try {
           'manipulated SBU and department filter denial',
           'employee-backed department options and scoped/group hiring metrics reconciled to MySQL',
           'four-card wrapping, equal sizing, no card hints, tenure bars and role-specific SBU distribution',
-          'Authorization Center outside the HR employee portal',
+          'Authorization Center navigation restricted to the HR Manager',
           'employment suspension remains distinct from user-account suspension',
           'assignment and permission revocation take immediate effect',
           'operational card counts and links render from live queues',
