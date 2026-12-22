@@ -1,83 +1,70 @@
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { EmptyState, StatusBadge, formatDate } from '@/components/system';
-import { Edit, MoreHorizontal, ReplyIcon, UserMinus, UserX } from 'lucide-react';
+import { EmptyState, RowActions, StatusBadge, formatDate } from '@/components/system';
 
-export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspend }) => {
-  return (
-    <div className="overflow-x-auto px-5">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Employee</TableHead>
-            <TableHead>SBU</TableHead>
-            <TableHead>Department</TableHead>
-            <TableHead>Job Role</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Hire Date</TableHead>
-            <TableHead>Actions</TableHead>
+export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspend, canManage = false }) => (
+  <div className="overflow-x-auto px-5">
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Employee</TableHead>
+          <TableHead>SBU</TableHead>
+          <TableHead>Department</TableHead>
+          <TableHead>Job role</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Hire date</TableHead>
+          <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {employees?.map((employee) => (
+          <TableRow
+            key={employee.id}
+            className={canManage ? 'cursor-pointer' : undefined}
+            tabIndex={canManage ? 0 : undefined}
+            onClick={() => canManage && onEdit(employee)}
+            onKeyDown={(event) => canManage && event.key === 'Enter' && onEdit(employee)}
+          >
+            <TableCell>
+              <p className="font-semibold text-foreground">{employee.firstName} {employee.lastName}</p>
+              <p className="text-sm text-muted-foreground">{employee.email}</p>
+            </TableCell>
+            <TableCell>{employee.company?.name || '—'}</TableCell>
+            <TableCell>{employee.department?.name || '—'}</TableCell>
+            <TableCell>{employee.jobRole?.title || '—'}</TableCell>
+            <TableCell><StatusBadge status={employee.status} /></TableCell>
+            <TableCell>{employee.hireDate ? formatDate(employee.hireDate) : '—'}</TableCell>
+            <TableCell>
+              {canManage ? <RowActions
+                ariaLabel={`Actions for ${employee.firstName} ${employee.lastName}`}
+                label={`${employee.firstName} ${employee.lastName}`}
+                items={[
+                  { label: 'Edit details', onSelect: () => onEdit(employee) },
+                  {
+                    label: 'Reinstate',
+                    onSelect: () => onReinstate(employee),
+                    hidden: !['suspended', 'exited'].includes(employee.status?.toLowerCase()),
+                  },
+                  {
+                    label: 'Suspend…',
+                    onSelect: () => onSuspend(employee),
+                    hidden: ['suspended', 'exited'].includes(employee.status?.toLowerCase()),
+                    destructive: true,
+                  },
+                  {
+                    label: 'Move to ex-staff archive…',
+                    onSelect: () => onTerminate(employee),
+                    hidden: employee.status?.toLowerCase() === 'exited',
+                    destructive: true,
+                  },
+                ]}
+              /> : <span aria-hidden="true" />}
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {employees?.length
-            ? employees.map((employee) => (
-                <TableRow key={employee.id}>
-                  <TableCell>
-                    <div>
-                      <p className="font-semibold text-gray-900">
-                        {employee.firstName} {employee.lastName}
-                      </p>
-                      <p className="text-sm text-gray-500">{employee.email}</p>
-                    </div>
-                  </TableCell>
-                  <TableCell className="capitalize">{employee.company?.name}</TableCell>
-                  <TableCell className="capitalize">{employee.department?.name}</TableCell>
-                  <TableCell>{employee?.jobRole?.title}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={employee.status} />
-                  </TableCell>
-                  <TableCell>{employee.hireDate ? formatDate(employee.hireDate) : '—'}</TableCell>
-                  <TableCell className="flex gap-x-2">
-                    <Button variant="outline" onClick={() => onEdit(employee)} title="Edit Employee Details">
-                      <Edit className="w-4 h-4" /> Edit
-                    </Button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="w-8 h-8">
-                          <MoreHorizontal className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {/* <DropdownMenuItem onClick={() => onEdit(employee)}>
-                          <Edit className="w-4 h-4 mr-2" /> Edit Employee Details
-                        </DropdownMenuItem> */}
-                        {['suspended', 'exited'].includes(employee.status?.toLowerCase()) ? (
-                          <DropdownMenuItem onClick={() => onReinstate(employee.id)}>
-                            <ReplyIcon className="w-4 mr-2" /> Reinstate
-                          </DropdownMenuItem>
-                        ) : null}
-                        <DropdownMenuItem className="text-destructive" onClick={() => onSuspend(employee.id)}>
-                          <UserMinus className="w-4 mr-2" /> Suspend
-                        </DropdownMenuItem>
-
-                        {employee.status?.toLowerCase() !== 'exited' && (
-                          <DropdownMenuItem className="text-destructive" onClick={() => onTerminate(employee.id)}>
-                            <UserX className="w-4 mr-2" /> Terminate
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
-            : null}
-        </TableBody>
-      </Table>
-      {employees.length === 0 && (
-        <EmptyState title="No employees in this category" description="Try another employee status or adjust your filters." />
-      )}
-    </div>
-  );
-};
+        ))}
+      </TableBody>
+    </Table>
+    {!employees?.length ? (
+      <EmptyState title="No employees in this category" description="Try another employee status or adjust your filters." />
+    ) : null}
+  </div>
+);

@@ -77,6 +77,14 @@ const NAV = {
     requiresSupervisor: true,
     enabled: SUPERVISOR_STAFF_MOVEMENT_READY,
   },
+  teamLeaveApprovals: {
+    title: 'Leave Approvals',
+    url: createPageUrl('leave-approvals'),
+    icon: CheckCircle2,
+    requiresEmployeeRecord: true,
+    requiresDirectReports: true,
+    hideForHr: true,
+  },
   leave: { title: 'Leave Management', url: createPageUrl('leave-management'), icon: PlaneTakeoff },
   loans: { title: 'Loan Requests', url: createPageUrl('employee-cooperative'), icon: HandCoins },
   myPayslips: { title: 'My Payslips', url: createPageUrl('my-payslips'), icon: FileText },
@@ -134,7 +142,7 @@ const employeeSections = () => [
   {
     key: 'team',
     heading: 'Team management',
-    items: [NAV.teamStaffMovement],
+    items: [NAV.teamStaffMovement, NAV.teamLeaveApprovals],
   },
   { key: 'self', heading: 'Self service', items: SELF_SERVICE_ITEMS },
 ];
@@ -181,8 +189,10 @@ const isHrManager = (user) => {
 
 const isVisible = (item, user) => {
   if (item.enabled === false) return false;
+  if (item.hideForHr && user?.isHR) return false;
   if (item.requiresEmployeeRecord && !user?.employeeData?.id) return false;
   if (item.permissions && !hasAnyPermission(user, item.permissions)) return false;
+  if (item.requiresDirectReports && !user?.isSupervisor) return false;
   if (item.requiresSupervisor && !hasSupervisorAuthority(user)) return false;
   return true;
 };

@@ -2,6 +2,7 @@ import { useDebounce } from '@/api/apiClient';
 import { companyService } from '@/api/company.service';
 import { departmentService } from '@/api/department.service';
 import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
+import { DatePicker, FormField } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -27,10 +28,11 @@ import { useSupervisorSearch } from './hooks/use-supervisor-search';
 export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, allCompanies = [] }) {
   const [employeeLoans] = useState(() => employee?.loans?.filter((loan) => loan.status === 'active') || []);
   const [query, setQuery] = useState('');
-  const [shouldCreateUser, setShouldCreateUser] = useState(true);
+  const [shouldCreateUser, setShouldCreateUser] = useState(() => (employee ? Boolean(employee.shouldCreateUser) : true));
   const [open, setOpen] = useState(false);
   const [companyDepartments, setCompanyDepartments] = useState([]);
   const [departmentJobRoles, setDepartmentJobRoles] = useState([]);
+  const [dateErrors, setDateErrors] = useState({});
   const [formData, setFormData] = useState(
     employee
       ? {
@@ -121,6 +123,12 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const nextDateErrors = {
+      dob: formData.dob ? '' : 'Date of birth is required.',
+      hireDate: formData.hireDate ? '' : 'Hire date is required.',
+    };
+    setDateErrors(nextDateErrors);
+    if (nextDateErrors.dob || nextDateErrors.hireDate) return;
     const totalGrossPay = compensation.totalGrossPay;
     const submissionData = {
       ...formData,
@@ -137,7 +145,9 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
       totalAnnualGrossPay: parseFloat(totalGrossPay.toFixed(2)),
       supervisorId: String(formData.supervisorId || ''),
     };
-    onSubmit({ employeeData: { ...submissionData, shouldCreateUser }, shouldCreateUser: shouldCreateUser });
+    onSubmit({
+      employeeData: employee ? submissionData : { ...submissionData, shouldCreateUser },
+    });
   };
 
   const handleInputChange = (field, value) => {
@@ -176,12 +186,14 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
   };
 
   const getSupervisorName = () => {
-    if (!departmentEmployees?.length || !formData.supervisorId) {
+    if (!formData.supervisorId) {
       return '';
     }
 
-    const supervisor = departmentEmployees.find((_emp) => _emp.id === formData.supervisorId);
-    return `${supervisor.firstName} ${supervisor.lastName}`;
+    const supervisor = departmentEmployees.find((_emp) => Number(_emp.id) === Number(formData.supervisorId));
+    if (supervisor) return `${supervisor.firstName} ${supervisor.lastName}`;
+    if (employee?.supervisor) return `${employee.supervisor.firstName} ${employee.supervisor.lastName}`;
+    return formData.supervisorName || 'Selected supervisor';
   };
 
   return (
@@ -189,15 +201,15 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
       <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl overflow-y-auto p-0">
         <DialogHeader className="border-b px-5 pb-4 pt-5 sm:px-6">
           <DialogTitle>
-            {employee ? `Edit Employee: ${employee.firstName} ${employee.lastName}` : 'Create New Employee'}
+            {employee ? `Edit employee: ${employee.firstName} ${employee.lastName}` : 'Create new employee'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {employee ? `Edit Employee: ${employee.firstName} ${employee.lastName}` : 'Create New Employee'}
+            {employee ? `Edit employee: ${employee.firstName} ${employee.lastName}` : 'Create new employee'}
           </DialogDescription>
         </DialogHeader>
         <div className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleSubmit} className="space-y-6">
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2">Personal Information</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2">Personal information</h3>
             {error ? <FormSubmitErrorV1>{error}</FormSubmitErrorV1> : null}
             {/* Personal Information Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -248,10 +260,19 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                 <Input id="phone" value={formData.phone} onChange={(e) => handleInputChange('phone', e.target.value)} />
               </div>
               {/* Date of Birth */}
-              <div className="space-y-2">
-                <Label htmlFor="dob">Date of Birth *</Label>
-                <Input id="dob" type="date" value={formData.dob} onChange={(e) => handleInputChange('dob', e.target.value)} />
-              </div>
+              <FormField label="Date of birth" htmlFor="dob" required error={dateErrors.dob}>
+                <DatePicker
+                  id="dob"
+                  value={formData.dob}
+                  onChange={(value) => {
+                    handleInputChange('dob', value);
+                    setDateErrors((current) => ({ ...current, dob: '' }));
+                  }}
+                  maxDate={format(new Date(), 'yyyy-MM-dd')}
+                  fromYear={1940}
+                  toYear={new Date().getFullYear()}
+                />
+              </FormField>
               {/* Gender */}
               <div className="space-y-2">
                 <Label htmlFor="gender">Gender *</Label>
@@ -281,19 +302,19 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
             </div>
 
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Employment Details</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Employment details</h3>
             {/* Employment Details Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="companyId">SBU (Company)</Label>
-                <Select value={Number(formData.companyId)} onValueChange={(value) => handleInputChange('companyId', value)}>
+                <Select value={formData.companyId ? String(formData.companyId) : undefined} onValueChange={(value) => handleInputChange('companyId', value)}>
                   <SelectTrigger id="companyId">
                     <SelectValue placeholder="Select company" />
                   </SelectTrigger>
                   <SelectContent>
                     {allCompanies.map((_company) => {
                       return (
-                        <SelectItem key={_company.id} value={_company.id}>
+                        <SelectItem key={_company.id} value={String(_company.id)}>
                           {_company.name}
                         </SelectItem>
                       );
@@ -303,14 +324,14 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
               <div className="space-y-2">
                 <Label htmlFor="departmentId">Department</Label>
-                <Select value={Number(formData.departmentId)} onValueChange={(value) => handleInputChange('departmentId', value)}>
+                <Select value={formData.departmentId ? String(formData.departmentId) : undefined} onValueChange={(value) => handleInputChange('departmentId', value)}>
                   <SelectTrigger id="departmentId">
                     <SelectValue placeholder="Select employee's department" />
                   </SelectTrigger>
                   <SelectContent>
                     {companyDepartments.length
                       ? companyDepartments.map((_department) => (
-                          <SelectItem key={_department.id} value={_department.id}>
+                          <SelectItem key={_department.id} value={String(_department.id)}>
                             {_department.name}
                           </SelectItem>
                         ))
@@ -320,7 +341,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
               <div className="space-y-2">
                 <Label htmlFor="jobRoleId">Job Role</Label>
-                <Select value={Number(formData.jobRoleId)} onValueChange={(value) => handleInputChange('jobRoleId', value)}>
+                <Select value={formData.jobRoleId ? String(formData.jobRoleId) : undefined} onValueChange={(value) => handleInputChange('jobRoleId', value)}>
                   <SelectTrigger id="jobRoleId">
                     <SelectValue placeholder="Select job role" />
                   </SelectTrigger>
@@ -328,7 +349,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                     {departmentJobRoles?.length
                       ? departmentJobRoles.map((_jobRole) => {
                           return (
-                            <SelectItem key={_jobRole.id} value={_jobRole.id}>
+                            <SelectItem key={_jobRole.id} value={String(_jobRole.id)}>
                               {_jobRole.title}
                             </SelectItem>
                           );
@@ -337,16 +358,19 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="hireDate">Hire Date *</Label>
-                <Input
+              <FormField label="Hire date" htmlFor="hireDate" required error={dateErrors.hireDate}>
+                <DatePicker
                   id="hireDate"
-                  type="date"
                   value={formData.hireDate}
-                  onChange={(e) => handleInputChange('hireDate', e.target.value)}
-                  required
+                  onChange={(value) => {
+                    handleInputChange('hireDate', value);
+                    setDateErrors((current) => ({ ...current, hireDate: '' }));
+                  }}
+                  maxDate={format(new Date(), 'yyyy-MM-dd')}
+                  fromYear={1980}
+                  toYear={new Date().getFullYear()}
                 />
-              </div>
+              </FormField>
               {/* {formData.id ? (
                 <div className="space-y-2">
                   <Label htmlFor="status">Employment Status</Label>
@@ -368,7 +392,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               ) : null} */}
             </div>
 
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Reporting Line</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Reporting line</h3>
             {/* Reporting Line Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -448,7 +472,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
             </div>
 
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Compensation & Benefits (Annual)</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Compensation and benefits (annual)</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="annualBasicSalary">Annual Basic Salary (₦) *</Label>
@@ -523,7 +547,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
             </div>
 
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Deductions & Relief Configuration (Annual)</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Deductions and relief configuration (annual)</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <Label htmlFor="annualRentAmount">Rent Amount</Label>
@@ -625,7 +649,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
             />
 
             {/* Bank and Emergency Contact sections */}
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Bank Information</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Bank information</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="bankName">Bank Name</Label>
@@ -653,7 +677,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
               </div>
             </div>
 
-            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Emergency Contact & Next of Kin</h3>
+            <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">Emergency contact and next of kin</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
               <div className="space-y-2">
                 <Label htmlFor="beneficiaryName">Beneficiary Name</Label>
@@ -708,7 +732,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
             {/* User Account Creation - Only shows for new employees */}
             {!employee && (
               <>
-                <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">User Account Setup</h3>
+                <h3 className="font-semibold text-lg text-gray-800 border-b pb-2 mt-6">User account setup</h3>
                 <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                   <div className="flex items-start space-x-3">
                     <Checkbox
@@ -742,7 +766,7 @@ export function EmployeeForm({ showForm, employee, onSubmit, onCancel, error, al
                 Cancel
               </Button>
               <Button type="submit">
-                {employee ? 'Update Employee' : 'Save Employee'}
+                {employee ? 'Submit changes' : 'Submit new employee'}
               </Button>
             </div>
           </form>

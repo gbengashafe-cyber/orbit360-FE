@@ -1,18 +1,26 @@
-import { useState, useEffect } from 'react';
-import { employeeService, onboardingService, departmentService } from '@/api';
+import { useEffect, useMemo, useState } from 'react';
+import { employeeService, onboardingService } from '@/api';
 import { useGlobalContext } from '@/state/context';
 import { useDebounce } from '@/api/apiClient';
-import { showToast } from '@/utils/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Combobox from '@/components/shared/combobox';
-import { FileField, FormField, PageHeader } from '@/components/system';
+import {
+  ConfirmDialog,
+  DataPanel,
+  FileField,
+  FormField,
+  PageHeader,
+  RowActions,
+  StatusBadge,
+  formatDate,
+} from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Upload, Loader2, FileText, CheckCircle2, Circle, Trash2 } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 
-const employeeName = (emp) => `${emp.firstName || emp.first_name || ''} ${emp.lastName || emp.last_name || ''}`.trim();
+const employeeName = (employee = {}) =>
+  `${employee.firstName || employee.first_name || ''} ${employee.lastName || employee.last_name || ''}`.trim();
 
 const DOCUMENT_TYPES = [
   'Offer Letter',
@@ -28,378 +36,345 @@ const DOCUMENT_TYPES = [
 ];
 
 export default function Onboarding() {
+  const { currentUser, isLoadingUser } = useGlobalContext();
   const [employees, setEmployees] = useState([]);
   const [onboardingDocs, setOnboardingDocs] = useState([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
-  const [, setLoading] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [uploadForm, setUploadForm] = useState({ documentType: '', file: null });
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [docToDelete, setDocToDelete] = useState(null);
-  const [accessDenied, setAccessDenied] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [review, setReview] = useState(null);
+  const [reviewNote, setReviewNote] = useState('');
+  const [deleteDocument, setDeleteDocument] = useState(null);
+  const debouncedQuery = useDebounce(query, 400);
 
-  const debouncedQuery = useDebounce(query, 600);
-
-  const { currentUser, isLoadingUser } = useGlobalContext();
-  // Mirrors the backend: every onboarding endpoint requires MANAGE_ONBOARDING.
   const canManageOnboarding = (currentUser?.permissions ?? []).some(
     (permission) => permission?.toString().toUpperCase() === 'MANAGE_ONBOARDING',
   );
 
-  useEffect(() => {
-    if (isLoadingUser) return;
-    if (!canManageOnboarding) {
-      setAccessDenied(true);
+  const loadData = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [onboardingData, employeeData] = await Promise.all([
+        onboardingService.getOnboardings(1, 100),
+        employeeService.getEmployees({ page: 1, rows: 1000 }),
+      ]);
+      const loadedEmployees = employeeData?.data || employeeData || [];
+      setEmployees(Array.isArray(loadedEmployees) ? loadedEmployees : []);
+      setOnboardingDocs(onboardingData?.data || onboardingData || []);
+    } catch (error) {
+      setLoadError(error?.message || 'Check your connection and try again.');
+    } finally {
       setLoading(false);
-      return;
     }
+  };
+
+  useEffect(() => {
+    if (isLoadingUser || !canManageOnboarding) return;
     loadData();
-    // loadData is redefined each render; run once the user's permissions are known.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoadingUser, canManageOnboarding]);
 
-  // With no search text, the dropdown lists the loaded employees. This must re-run when the employee list
-  // arrives; previously it only ran once on mount (before loading finished), so the dropdown stayed empty.
   useEffect(() => {
-    if (debouncedQuery.length === 0) {
+    if (!debouncedQuery) {
       setSearchResults(employees);
       setSearchLoading(false);
+      return;
     }
-  }, [debouncedQuery, employees]);
-
-  useEffect(() => {
-    const searchEmployees = async () => {
-      if (debouncedQuery.length === 0) return;
-
+    const controller = new AbortController();
+    const search = async () => {
       setSearchLoading(true);
       try {
-        const controller = new AbortController();
-        const response = await employeeService.getActiveEmployeesV1(
-          {
-            rows: 25,
-            search: debouncedQuery,
-          },
+        const response = await employeeService.getActiveEmployeesV2(
+          { rows: 25, search: debouncedQuery },
           { signal: controller.signal },
         );
         setSearchResults(response.data || []);
       } catch (error) {
-        console.error('Error searching employees:', error);
-        setSearchResults([]);
+        if (error.name !== 'AbortError') setSearchResults([]);
       } finally {
         setSearchLoading(false);
       }
     };
+    search();
+    return () => controller.abort();
+  }, [debouncedQuery, employees]);
 
-    searchEmployees();
-  }, [debouncedQuery]);
+  const selectedEmployee =
+    employees.find((employee) => String(employee.id) === selectedEmployeeId) ??
+    searchResults.find((employee) => String(employee.id) === selectedEmployeeId);
 
+  const checklist = useMemo(() => {
+    const employeeDocs = onboardingDocs.filter(
+      (document) => String(document.employeeId || document.employee_id) === selectedEmployeeId,
+    );
+    return DOCUMENT_TYPES.map((type) => ({
+      type,
+      document: employeeDocs.find((item) => (item.documentType || item.document_type) === type),
+    }));
+  }, [onboardingDocs, selectedEmployeeId]);
 
-  const loadData = async () => {
-    setLoading(true);
-    setAccessDenied(false);
-    try {
-      const onboardingData = await onboardingService.getOnboardings(1, 100);
-
-      // Fetch all employees
-      let empData = [];
-      try {
-        const allEmps = await employeeService.getEmployees(1, 1000);
-        empData = allEmps?.data || allEmps || [];
-      } catch (empError) {
-        console.warn('Could not fetch employees:', empError);
-        // Fallback: try department employees
-        const deptId = currentUser?.employeeData?.departmentId;
-        if (deptId) {
-          try {
-            const deptEmps = await departmentService.getDepartmentEmployees(
-              {
-                id: deptId,
-                page: 1,
-                rows: 100,
-              },
-              { signal: null },
-            );
-            empData = deptEmps?.data?.employees || deptEmps?.employees || [];
-          } catch (deptError) {
-            console.warn('Could not fetch department employees:', deptError);
-          }
-        }
-      }
-
-      const employees = Array.isArray(empData) ? empData : [];
-      const onboardingDocs = onboardingData?.data || onboardingData || [];
-
-      setEmployees(employees);
-      setOnboardingDocs(onboardingDocs);
-    } catch (error) {
-      console.error('Error loading data:', error);
-      if (error?.response?.status === 403 || error?.code === 403) {
-        setAccessDenied(true);
-      } else {
-        showToast.error('Failed to load onboarding data', 'Error');
-      }
-    } finally {
-      setLoading(false);
-    }
+  const refreshDocuments = async () => {
+    const response = await onboardingService.getOnboardings(1, 100);
+    setOnboardingDocs(response?.data || response || []);
   };
 
   const handleUpload = async () => {
-    if (!selectedEmployeeId || !uploadForm.documentType) {
-      showToast.error('Please select an employee and document type', 'Validation Error');
-      return;
-    }
-    setIsUploading(true);
+    if (!uploadForm.documentType) return setUploadError('Select a document type.');
+    if (!uploadForm.file) return setUploadError('Choose a file to upload.');
+    setUploadError('');
+    setIsProcessing(true);
     try {
-      const documentUrl = uploadForm.file
-        ? URL.createObjectURL(uploadForm.file)
-        : 'https://example.com/documents/placeholder.pdf';
-
-      await onboardingService.createOnboarding({
-        employeeId: parseInt(selectedEmployeeId),
-        documentType: uploadForm.documentType,
-        documentName: uploadForm.file?.name || `${uploadForm.documentType}_Document`,
-        documentUrl: documentUrl,
-      });
-
-      showToast.success('Document created successfully!', 'Success');
+      const formData = new FormData();
+      formData.append('employeeId', selectedEmployeeId);
+      formData.append('documentType', uploadForm.documentType);
+      formData.append('documentName', uploadForm.file.name);
+      formData.append('file', uploadForm.file);
+      await onboardingService.createOnboarding(formData);
+      await refreshDocuments();
       setUploadForm({ documentType: '', file: null });
-
-      // Refresh documents
-      const onboardingData = await onboardingService.getOnboardings(1, 100);
-      const onboardingDocs = onboardingData?.data || onboardingData || [];
-      setOnboardingDocs(onboardingDocs);
+      toast.success('Onboarding document submitted for review');
     } catch (error) {
-      console.error('Error uploading document:', error);
-      showToast.error(error.message || 'Failed to upload document', 'Error');
+      toast.error("Couldn't upload the onboarding document", { description: error?.message });
     } finally {
-      setIsUploading(false);
+      setIsProcessing(false);
     }
   };
 
-  const selectedEmployee =
-    employees.find((emp) => String(emp.id) === selectedEmployeeId) ??
-    searchResults.find((emp) => String(emp.id) === selectedEmployeeId);
-
-  const selectedEmployeeDocs = onboardingDocs.filter(
-    (doc) => String(doc.employeeId || doc.employee_id) === String(selectedEmployeeId),
-  );
-
-  const openDeleteModal = (docId) => {
-    setDocToDelete(docId);
-    setDeleteModalOpen(true);
-  };
-
-  const handleDelete = async () => {
-    if (!docToDelete) return;
-
-    setIsUploading(true);
+  const handleDownload = async (document) => {
     try {
-      await onboardingService.deleteOnboarding(docToDelete);
-      showToast.success('Document deleted successfully', 'Success');
-      setDeleteModalOpen(false);
-      setDocToDelete(null);
-
-      // Refresh documents
-      const onboardingData = await onboardingService.getOnboardings(1, 100);
-      const onboardingDocs = onboardingData?.data || onboardingData || [];
-      setOnboardingDocs(onboardingDocs);
+      const value = document.documentUrl || document.document_url || '';
+      if (/^https?:\/\//i.test(value)) {
+        window.open(value, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const blob = await onboardingService.downloadOnboarding(document.id);
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.documentName || document.document_name || 'onboarding-document';
+      link.click();
+      URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Error deleting document:', error);
-      showToast.error('Failed to delete document', 'Error');
-    } finally {
-      setIsUploading(false);
+      toast.error("Couldn't download the onboarding document", { description: error?.message });
     }
   };
 
-  const getEmployeeChecklist = () => {
-    return DOCUMENT_TYPES.map((type) => {
-      const doc = selectedEmployeeDocs.find((d) => (d.documentType || d.document_type) === type);
-      return {
-        id: doc?.id,
-        type,
-        uploaded: doc?.status === 'submitted' || doc?.status === 'approved',
-        documentUrl: doc?.documentUrl || doc?.document_url,
-        documentName: doc?.documentName || doc?.document_name,
-        uploadedDate: doc?.createdAt || doc?.created_at,
-        status: doc?.status,
-      };
-    });
+  const confirmReview = async () => {
+    setIsProcessing(true);
+    try {
+      await onboardingService.updateOnboarding(review.document.id, {
+        status: review.decision,
+        notes: reviewNote.trim() || null,
+      });
+      await refreshDocuments();
+      toast.success(`Onboarding document ${review.decision}`);
+      setReview(null);
+      setReviewNote('');
+    } catch (error) {
+      toast.error("Couldn't record the onboarding decision", { description: error?.message });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
-  if (accessDenied) {
+  const confirmDelete = async () => {
+    setIsProcessing(true);
+    try {
+      await onboardingService.deleteOnboarding(deleteDocument.id);
+      await refreshDocuments();
+      toast('Onboarding document removed');
+      setDeleteDocument(null);
+    } catch (error) {
+      toast.error("Couldn't remove the onboarding document", { description: error?.message });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (!isLoadingUser && !canManageOnboarding) {
     return (
-      <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
-        <div className="max-w-7xl mx-auto">
-          <Card className="bg-red-50 border-red-200 shadow-xl">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                  <FileText className="w-6 h-6 text-red-600" />
-                </div>
-                <div>
-                  <h2 className="text-2xl font-bold text-red-900">Access Denied</h2>
-                  <p className="text-red-700 mt-2">Your account doesn&apos;t have access to employee onboarding.</p>
-                  <p className="text-red-600 text-sm mt-2">
-                    If you believe you should have access, please contact your HR administrator.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <PageHeader title="Employee onboarding" description="Manage and track new-hire documentation." />
+        <DataPanel error="Your account does not have permission to manage employee onboarding." />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
-      <div className="space-y-6">
-        <PageHeader title="Employee onboarding" description="Manage and track new hire documentation." />
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <PageHeader title="Employee onboarding" description="Upload, review and track new-hire documentation." />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Select Employee to Onboard</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <FormField label="Employee" htmlFor="employee-search" className="md:w-1/2">
-              <Combobox
-                id="employee-search"
-                value={selectedEmployeeId}
-                // Keep the selected employee available even when the current search doesn't include them.
-                items={
-                  selectedEmployee && !searchResults.some((emp) => String(emp.id) === selectedEmployeeId)
-                    ? [selectedEmployee, ...searchResults]
-                    : searchResults
-                }
-                getValue={(emp) => String(emp.id)}
-                getLabel={employeeName}
-                getDescription={(emp) =>
-                  `${emp.jobRole?.title || emp.job_role?.title || 'N/A'} • ${emp.department?.name || 'N/A'}`
-                }
-                placeholder="Select an employee"
-                searchPlaceholder="Search by name or email"
-                emptyText="No employee found."
-                isLoading={searchLoading}
-                onSearchChange={setQuery}
-                onSelect={(emp) => {
-                  setSelectedEmployeeId(String(emp.id));
-                  setQuery('');
-                }}
-              />
-            </FormField>
-          </CardContent>
-        </Card>
+      <DataPanel loading={loading || isLoadingUser} error={loadError} onRetry={loadData}>
+        <div className="p-4 sm:p-5">
+          <FormField label="Employee" htmlFor="employee-search" required>
+            <Combobox
+              id="employee-search"
+              value={selectedEmployeeId}
+              items={
+                selectedEmployee && !searchResults.some((employee) => String(employee.id) === selectedEmployeeId)
+                  ? [selectedEmployee, ...searchResults]
+                  : searchResults
+              }
+              getValue={(employee) => String(employee.id)}
+              getLabel={employeeName}
+              getDescription={(employee) =>
+                `${employee.jobRole?.title || employee.job_role?.title || 'Role unavailable'} · ${employee.department?.name || 'Department unavailable'}`
+              }
+              placeholder="Select an employee"
+              searchPlaceholder="Search by name or email"
+              emptyText="No employee found."
+              isLoading={searchLoading}
+              onSearchChange={setQuery}
+              onSelect={(employee) => {
+                setSelectedEmployeeId(String(employee.id));
+                setQuery('');
+              }}
+            />
+          </FormField>
+        </div>
+      </DataPanel>
 
-        {selectedEmployeeId && (
-          <div className="grid lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-8">
-              <Card className="bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl">
-                <CardHeader>
-                  <CardTitle>Upload Document</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  <FormField label="Document type" htmlFor="documentType">
-                    <Select
-                      onValueChange={(value) => setUploadForm({ ...uploadForm, documentType: value })}
-                      value={uploadForm.documentType}
-                    >
-                      <SelectTrigger id="documentType">
-                        <SelectValue placeholder="Select document type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {DOCUMENT_TYPES.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {type}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField label="File" htmlFor="fileUpload">
-                    <FileField
-                      id="fileUpload"
-                      file={uploadForm.file}
-                      onChange={(file) => setUploadForm({ ...uploadForm, file })}
-                    />
-                  </FormField>
-                  <Button onClick={handleUpload} disabled={isUploading} className="w-full">
-                    {isUploading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
-                    Upload Document
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="lg:col-span-2">
-              <Card className="bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl">
-                <CardHeader>
-                  <CardTitle>Onboarding Checklist</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-4">
-                    {getEmployeeChecklist().map((item) => (
-                      <li key={item.type} className="flex items-center justify-between p-4 rounded-lg border bg-gray-50/50">
-                        <div className="flex items-center gap-3">
-                          {item.uploaded ? (
-                            <CheckCircle2 className="w-6 h-6 text-green-500" />
-                          ) : (
-                            <Circle className="w-6 h-6 text-gray-300" />
-                          )}
-                          <span className="font-medium text-gray-800">{item.type}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {item.uploaded ? (
-                            <>
-                              <a href={item.documentUrl} target="_blank" rel="noopener noreferrer">
-                                <Button variant="outline" size="sm">
-                                  <FileText className="w-4 h-4 mr-2" />
-                                  View Document
-                                </Button>
-                              </a>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => item.id && openDeleteModal(item.id)}
-                                disabled={isUploading}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </>
-                          ) : (
-                            <Badge variant="secondary">Pending</Badge>
-                          )}
-                        </div>
-                      </li>
+      {selectedEmployeeId ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,2fr)]">
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Upload document</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <FormField
+                label="Document type"
+                htmlFor="documentType"
+                required
+                error={uploadError && !uploadForm.documentType ? uploadError : undefined}
+              >
+                <Select
+                  value={uploadForm.documentType}
+                  onValueChange={(value) => {
+                    setUploadForm((current) => ({ ...current, documentType: value }));
+                    setUploadError('');
+                  }}
+                >
+                  <SelectTrigger id="documentType">
+                    <SelectValue placeholder="Select document type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DOCUMENT_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
                     ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        )}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField
+                label="File"
+                htmlFor="fileUpload"
+                required
+                error={uploadError && !uploadForm.file ? uploadError : undefined}
+              >
+                <FileField
+                  id="fileUpload"
+                  file={uploadForm.file}
+                  onChange={(file) => {
+                    setUploadForm((current) => ({ ...current, file }));
+                    setUploadError('');
+                  }}
+                />
+              </FormField>
+              <Button onClick={handleUpload} disabled={isProcessing}>
+                {isProcessing ? 'Uploading…' : 'Upload document'}
+              </Button>
+            </CardContent>
+          </Card>
 
-        {/* Delete Confirmation Modal */}
-        <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Delete Document</DialogTitle>
-              <DialogDescription>Are you sure you want to delete this document? This action cannot be undone.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDeleteModalOpen(false)} disabled={isUploading}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDelete} disabled={isUploading}>
-                {isUploading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+          <DataPanel title="Onboarding checklist" count={checklist.filter(({ document }) => document?.documentUrl).length}>
+            <ul className="divide-y" aria-label={`Onboarding checklist for ${employeeName(selectedEmployee)}`}>
+              {checklist.map(({ type, document }) => {
+                const hasFile = Boolean(document?.documentUrl || document?.document_url);
+                return (
+                  <li key={type} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium text-foreground">{type}</p>
+                      {document ? (
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                          <StatusBadge status={document.status} />
+                          <span>{document.documentName || document.document_name}</span>
+                          <span>· {formatDate(document.createdAt || document.created_at)}</span>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">Not uploaded</p>
+                      )}
+                    </div>
+                    {document ? (
+                      <RowActions
+                        ariaLabel={`Actions for ${type}`}
+                        items={[
+                          { label: 'Download', onSelect: () => handleDownload(document), hidden: !hasFile },
+                          {
+                            label: 'Approve',
+                            onSelect: () => setReview({ document, decision: 'approved' }),
+                            hidden: document.status !== 'submitted',
+                          },
+                          {
+                            label: 'Reject…',
+                            onSelect: () => setReview({ document, decision: 'rejected' }),
+                            hidden: document.status !== 'submitted',
+                            destructive: true,
+                          },
+                          {
+                            label: 'Remove document…',
+                            onSelect: () => setDeleteDocument(document),
+                            hidden: !hasFile,
+                            destructive: true,
+                          },
+                        ]}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </DataPanel>
+        </div>
+      ) : (
+        <DataPanel
+          isEmpty
+          empty={{ title: 'Select an employee', description: 'Choose an employee to view their onboarding checklist.' }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(review)}
+        onOpenChange={(open) => !open && setReview(null)}
+        title={review?.decision === 'approved' ? 'Approve this document?' : 'Reject this document?'}
+        description="The decision will be saved immediately and the employee will be notified."
+        confirmLabel={review?.decision === 'approved' ? 'Approve document' : 'Reject document'}
+        destructive={review?.decision === 'rejected'}
+        loading={isProcessing}
+        onConfirm={confirmReview}
+      >
+        <FormField label="Review note" htmlFor="review-note" hint="Optional">
+          <Textarea id="review-note" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} />
+        </FormField>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteDocument)}
+        onOpenChange={(open) => !open && setDeleteDocument(null)}
+        title="Remove this onboarding document?"
+        description="The checklist item will return to pending and its uploaded file will be removed."
+        confirmLabel="Remove document"
+        cancelLabel="Keep document"
+        destructive
+        loading={isProcessing}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

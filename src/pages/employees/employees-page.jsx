@@ -3,10 +3,11 @@ import { DebouncedSearch } from '@/components/shared/debounced-search';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { PageHeader } from '@/components/system';
+import { ConfirmDialog, PageHeader } from '@/components/system';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCompanies } from '@/hooks/use-all-companies';
+import { useGlobalContext } from '@/state/context';
 import { EmployeeBioDataTable } from '@/pages/employees/employee-bio-data-table';
 import { logger } from '@/utils';
 import { FilterIcon, RefreshCw } from 'lucide-react';
@@ -30,8 +31,14 @@ export function Employees() {
   const [isSearching, setIsSearching] = useState(false);
   const abortRef = useRef(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [pendingAction, setPendingAction] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const { allCompanies } = useCompanies();
+  const { currentUser } = useGlobalContext();
+  const canManageEmployees = (currentUser?.permissions ?? []).some(
+    (permission) => permission?.toString().toUpperCase() === 'MANAGE_EMPLOYEES',
+  );
 
   const refresh = () => {
     setRefreshKey((prev) => prev + 1);
@@ -89,14 +96,14 @@ export function Employees() {
   }, [companyId, currentPage, currentTab, rows, searchQuery, refreshKey]);
 
   const handleFormSubmit = async (formData) => {
-    const { employeeData, createUser } = formData;
+    const { employeeData } = formData;
     setError('');
     try {
       if (editingEmployee) {
         const response = await employeeService.submitModificationRequest(editingEmployee.id, employeeData);
         toast.success('Success', { description: response.message ?? 'Employee details updated successfully' });
       } else {
-        const response = await employeeService.createEmployee({ ...employeeData, createUser });
+        const response = await employeeService.createEmployee(employeeData);
         toast.success('Success', { description: response.message ?? 'Employee request submitted for authorization.' });
       }
       setShowForm(false);
@@ -120,53 +127,38 @@ export function Employees() {
     }
   };
 
-  const handleTerminate = async (employeeId) => {
-    if (window.confirm('Are you sure you want to terminate this employee? Their record will be moved to the ex-staff archive.')) {
-      try {
-        const response = await employeeService.submitModificationRequest(employeeId, { status: 'exited' });
-        refresh();
-        toast.success('Success', { description: response.message ?? 'Employee terminated successfully.' });
-      } catch (error) {
-        setError(`Failed to terminate employee: ${error.message}`);
-      }
-    }
-  };
+  const requestStatusChange = (employee, action) => setPendingAction({ employee, action });
 
-  const handleReinstate = async (employeeId) => {
-    if (window.confirm('Are you sure you want to reinstate this employee?')) {
-      try {
-        const response = await employeeService.submitModificationRequest(employeeId, { status: 'active' });
-        refresh();
-        toast.success('Success', { description: response.message ?? 'Employee modification submitted successfully.' });
-      } catch (error) {
-        setError(`Failed to submit modification request: ${error.message}`);
-      }
-    }
-  };
-  const handleSuspend = async (employeeId) => {
-    if (window.confirm('Are you sure you want to suspend this employee?')) {
-      try {
-        const response = await employeeService.submitModificationRequest(employeeId, { status: 'SUSPENDED' });
-        refresh();
-        toast.success('Success', { description: response.message ?? 'Employee modification submitted successfully.' });
-      } catch (error) {
-        setError(`Failed to submit modification request: ${error.message}`);
-      }
+  const confirmStatusChange = async () => {
+    const status = { terminate: 'EXITED', suspend: 'SUSPENDED', reinstate: 'ACTIVE' }[pendingAction.action];
+    setActionLoading(true);
+    setError('');
+    try {
+      const response = await employeeService.submitModificationRequest(pendingAction.employee.id, { status });
+      refresh();
+      toast.success('Employee change submitted for authorization', { description: response.message });
+      setPendingAction(null);
+    } catch (error) {
+      const message = error?.message || "Couldn't submit the employee change request.";
+      setError(message);
+      toast.error('Employee change was not submitted', { description: message });
+    } finally {
+      setActionLoading(false);
     }
   };
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
-        <PageHeader title="Employee directory" description="Add, manage and archive company employees." actions={<div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={refresh}>
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        <PageHeader title="Employee directory" description="Add, manage and archive company employees." actions={<div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="icon" onClick={refresh} aria-label="Refresh employees" title="Refresh employees">
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             </Button>
-            <Button onClick={() => {
+            {canManageEmployees ? <Button onClick={() => {
                 setEditingEmployee(null);
                 setShowForm(true);
                 setError('');
-              }}>Add employee</Button>
+              }}>Add employee</Button> : null}
           </div>} />
 
         <Card>
@@ -213,11 +205,11 @@ export function Employees() {
           >
             <CardHeader>
               <TabsList className="grid w-full grid-flow-col justify-start">
-                <TabsTrigger value="active">Active Employees</TabsTrigger>
-                <TabsTrigger value="pending_approval">Pending Approval</TabsTrigger>
-                <TabsTrigger value="on_leave">On Leave</TabsTrigger>
+                <TabsTrigger value="active">Active employees</TabsTrigger>
+                <TabsTrigger value="pending_approval">Pending approval</TabsTrigger>
+                <TabsTrigger value="on_leave">On leave</TabsTrigger>
                 <TabsTrigger value="suspended">Suspended</TabsTrigger>
-                <TabsTrigger value="exited">Ex-Staff Archive</TabsTrigger>
+                <TabsTrigger value="exited">Ex-staff archive</TabsTrigger>
               </TabsList>
             </CardHeader>
             <CardContent className="p-0 min-h-[400px] relative">
@@ -233,9 +225,10 @@ export function Employees() {
                   <EmployeeBioDataTable
                     employees={employees}
                     onEdit={handleEdit}
-                    onTerminate={handleTerminate}
-                    onSuspend={handleSuspend}
-                    onReinstate={handleReinstate}
+                    onTerminate={(employee) => requestStatusChange(employee, 'terminate')}
+                    onSuspend={(employee) => requestStatusChange(employee, 'suspend')}
+                    onReinstate={(employee) => requestStatusChange(employee, 'reinstate')}
+                    canManage={canManageEmployees}
                     currentTab={currentTab}
                   />
                 </TabsContent>
@@ -256,7 +249,7 @@ export function Employees() {
           </Tabs>
         </Card>
       </div>
-      {showForm ? (
+      {showForm && canManageEmployees ? (
         <EmployeeForm
           showForm={showForm}
           employee={editingEmployee}
@@ -269,6 +262,17 @@ export function Employees() {
           allCompanies={allCompanies}
         />
       ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => !open && setPendingAction(null)}
+        title={`${pendingAction?.action === 'reinstate' ? 'Reinstate' : pendingAction?.action === 'suspend' ? 'Suspend' : 'Move'} this employee${pendingAction?.action === 'terminate' ? ' to the ex-staff archive' : ''}?`}
+        description={`A separate authorized reviewer must approve this change before it takes effect for ${pendingAction?.employee?.firstName || 'the employee'}.`}
+        confirmLabel={`Submit ${pendingAction?.action || 'change'} request`}
+        cancelLabel="Keep current status"
+        destructive={pendingAction?.action !== 'reinstate'}
+        loading={actionLoading}
+        onConfirm={confirmStatusChange}
+      />
     </div>
   );
 }

@@ -232,7 +232,7 @@ Step 2 implements the shared sidebar, top bar and mobile navigation drawer. The 
 ### Navigation principles (permanent)
 
 1. **Dashboard comes first** in every workspace: the flat employee list, HR resources and the Employee portal.
-2. **Employees and supervisors get direct navigation.** No collapsible portal groups. Authorization Center is not a sidebar destination for supervisors; legitimate direct-report actions remain available through notifications and the existing secured route.
+2. **Employees and supervisors get direct navigation.** No collapsible portal groups. Authorization Center is not a sidebar destination for supervisors; supervisors get a direct **Team management → Leave Approvals** destination for their persisted direct-report queue, while other legitimate actions remain available through notifications and their secured workflow routes.
 3. **Collapsible groups are for HR and admins only.** HR resources starts expanded. Employee portal, Authorization and Administration start collapsed. The group containing the current page opens on load and refresh so the active item is always visible.
 4. **Section headings group related items.** They are plain, non-interactive labels (12px caption, medium weight, uppercase, muted), subordinate to the items. They are never dropdowns and never nested. A heading is hidden when none of its items are visible. Ordinary employees, who have only one section, see no headings.
 5. **No duplicate destinations.** An item appears once per user. HR users find Staff Movement and role-appropriate review queues in HR resources. Only HR Managers find the Authorization Center in Authorization, which is their first group; HR Officers use the dedicated HR Resources review pages.
@@ -249,7 +249,7 @@ Full audit, permission matrix and route map: [`docs/NAVIGATION-RESTRUCTURE.md`](
 | User type | Sidebar |
 | --- | --- |
 | Employee | Dashboard, Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management. No headings. |
-| Supervisor | Dashboard · **Team management:** Staff Movement when authoritative capabilities allow initiation · **Self service:** the employee items above. Direct-report approvals remain available through notifications and secured workflow routes, not Authorization navigation. |
+| Supervisor | Dashboard · **Team management:** Leave Approvals; Staff Movement when authoritative capabilities allow initiation · **Self service:** the employee items above. Direct-report leave eligibility still comes from the backend reporting relationship, not navigation. |
 | HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): personal employee destinations only. |
 | HR Manager | **Authorization** first (collapsed): Authorization Center, shown once and not repeated in the Employee portal. Then the HR Officer groups. |
 | Super Admin | HR resources, Employee portal and **Administration** (collapsed): User Management. Authorization Center navigation remains HR Manager-only. |
@@ -280,7 +280,7 @@ When you change a screen, bring it in line with this document in the same change
 This checklist captures earlier implementation notes before the product designer's visual review; it is not the current closure decision.
 
 - [ ] Recruitment and approvals — partial: shared headers and status badges; forms, cards, dialogs and actions remain.
-- [ ] Onboarding — partial: page header and first panel; search, upload and document details remain.
+- [x] Onboarding — shared page header, employee search, private file upload, loading/empty/error states, status/date presentation, responsive checklist and confirmation actions. Distinct reviewer assignment remains a product decision, not a design-system gap.
 - [ ] Payroll — pending.
 - [ ] HR and employee payslips — pending.
 - [ ] Employee training requests and forms — partial: request header and statuses; forms, priority and dialogs remain.

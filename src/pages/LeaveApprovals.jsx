@@ -1,52 +1,62 @@
-import { useState, useEffect } from 'react';
-import { leaveService, employeeService } from '@/api';
-import { showToast } from '@/utils/toast';
+import { useEffect, useMemo, useState } from 'react';
+import { leaveService } from '@/api';
+import { useGlobalContext } from '@/state/context';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { EmptyState, PageHeader, StatCard, StatusBadge, formatDate, formatDateRange } from '@/components/system';
+import {
+  ConfirmDialog,
+  DataPanel,
+  FormField,
+  PageHeader,
+  RowActions,
+  StatCard,
+  StatusBadge,
+  formatDate,
+  formatDateRange,
+} from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, FileText } from 'lucide-react';
+import { toast } from 'sonner';
 import { calculateBusinessDays } from '@/utils/leaveCalculator';
 
+const normalizeStatus = (status) => String(status || '').toUpperCase();
+const employeeName = (request) => {
+  const employee = request.employee;
+  return employee ? `${employee.firstName || ''} ${employee.lastName || ''}`.trim() : 'Employee unavailable';
+};
+const parseDocuments = (value) => {
+  if (Array.isArray(value)) return value;
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 export default function LeaveApprovalsPage() {
+  const { currentUser } = useGlobalContext();
   const [leaveRequests, setLeaveRequests] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [selectedLeave, setSelectedLeave] = useState(null);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [rejectionDialogOpen, setRejectionDialogOpen] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState('');
+  const [decision, setDecision] = useState(null);
+  const [decisionReason, setDecisionReason] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [filterStatus, setFilterStatus] = useState('pending');
+  const currentEmployeeId = Number(currentUser?.employeeData?.id);
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const [leavesData, employeesData, currentEmployeeData] = await Promise.all([
-        leaveService.getLeaves(1, 100),
-        employeeService.getEmployees({ page: 1, rows: 100 }),
-        employeeService.getUserEmployeeData(),
-      ]);
-
-      const requests = leavesData?.data || leavesData || [];
-      const emps = employeesData?.data || employeesData || [];
-      const currentEmployee = currentEmployeeData?.data || currentEmployeeData;
-      const currentEmployeeId = Number(currentEmployee?.id);
-      const authorizedRequests = requests.filter((request) => {
-        const employee = request.employee || emps.find((item) => Number(item.id) === Number(request.employeeId));
-        const supervisorId = employee?.supervisorId ?? employee?.supervisor_id;
-
-        return Number(request.employeeId) !== currentEmployeeId && Number(supervisorId) === currentEmployeeId;
-      });
-
-      setLeaveRequests(authorizedRequests);
-      setEmployees(emps);
+      const response = await leaveService.getLeaves(1, 100);
+      setLeaveRequests(response?.data || response || []);
     } catch (error) {
-      console.error('Error loading data:', error);
-      showToast.error('Failed to load leave requests', 'Error');
+      setLoadError(error?.message || 'Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -56,12 +66,55 @@ export default function LeaveApprovalsPage() {
     loadData();
   }, []);
 
-  const getEmployeeName = (employeeId) => {
-    const emp = employees.find((e) => e.id === employeeId);
-    if (emp) {
-      return `${emp.first_name || emp.firstName} ${emp.last_name || emp.lastName}`;
+  const canDecide = (request) =>
+    normalizeStatus(request.status) === 'PENDING_APPROVAL' &&
+    Number(request.employee?.supervisorId ?? request.employee?.supervisor_id) === currentEmployeeId;
+
+  const filteredRequests = useMemo(
+    () =>
+      leaveRequests.filter((request) => {
+        if (filterStatus === 'all') return true;
+        if (filterStatus === 'pending') return normalizeStatus(request.status) === 'PENDING_APPROVAL';
+        return normalizeStatus(request.status) === filterStatus.toUpperCase();
+      }),
+    [filterStatus, leaveRequests],
+  );
+
+  const counts = useMemo(
+    () => ({
+      pending: leaveRequests.filter((request) => normalizeStatus(request.status) === 'PENDING_APPROVAL').length,
+      approved: leaveRequests.filter((request) => normalizeStatus(request.status) === 'APPROVED').length,
+      rejected: leaveRequests.filter((request) => normalizeStatus(request.status) === 'REJECTED').length,
+    }),
+    [leaveRequests],
+  );
+
+  const openDecision = (request, action) => {
+    setSelectedLeave(request);
+    setDecision(action);
+    setDecisionReason('');
+  };
+
+  const confirmDecision = async () => {
+    if (!selectedLeave || !decision) return;
+    if (decision === 'rejected' && !decisionReason.trim()) return;
+    setIsProcessing(true);
+    try {
+      if (decision === 'approved') {
+        await leaveService.approveLeave(selectedLeave.id);
+      } else {
+        await leaveService.rejectLeave(selectedLeave.id, decisionReason.trim());
+      }
+      await loadData();
+      toast.success(`Leave request ${decision}`);
+      setDecision(null);
+      setSelectedLeave(null);
+      setDecisionReason('');
+    } catch (error) {
+      toast.error("Couldn't record the leave decision", { description: error?.message });
+    } finally {
+      setIsProcessing(false);
     }
-    return 'Unknown Employee';
   };
 
   const downloadDocument = async (document) => {
@@ -75,399 +128,173 @@ export default function LeaveApprovalsPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Error downloading leave document:', error);
-      showToast.error('Unable to download the document', 'Error');
+      toast.error("Couldn't download the leave document", { description: error?.message });
     }
   };
 
-  const confirmApprovalDirect = async (leave) => {
-    setIsProcessing(true);
-    try {
-      await leaveService.approveLeave(leave.id);
-      showToast.success('Leave request approved successfully', 'Success');
-      loadData();
-    } catch (error) {
-      console.error('Error approving leave:', error);
-      showToast.error('Failed to approve leave request', 'Error');
-    } finally {
-      setIsProcessing(false);
-    }
+  const openDetails = (request) => setSelectedLeave(request);
+  const closeDetails = () => {
+    if (!decision) setSelectedLeave(null);
   };
-
-  const confirmRejection = async () => {
-    if (!selectedLeave || !rejectionReason.trim()) return;
-
-    setIsProcessing(true);
-    try {
-      await leaveService.rejectLeave(selectedLeave.id, rejectionReason.trim());
-
-      showToast.success('Leave request rejected', 'Success');
-      setRejectionDialogOpen(false);
-      setSelectedLeave(null);
-      setRejectionReason('');
-      loadData();
-    } catch (error) {
-      console.error('Error rejecting leave:', error);
-      showToast.error('Failed to reject leave request', 'Error');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const filteredRequests = leaveRequests.filter((req) => {
-    if (filterStatus === 'all') return true;
-    return req.status?.toLowerCase().includes(filterStatus.toLowerCase());
-  });
-
-  const pendingCount = leaveRequests.filter((r) => r.status === 'PENDING_APPROVAL').length;
+  const supportingDocuments = parseDocuments(selectedLeave?.supporting_documents);
+  const handoverDocuments = parseDocuments(selectedLeave?.handover_documents);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader title="Leave approvals" description="Review and decide employee leave requests." />
+      <PageHeader
+        title="Leave approvals"
+        description="Review leave requests available through your reporting relationship or HR access."
+      />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard label="Pending approvals" value={pendingCount} tone="pending" />
-        <StatCard label="Approved" value={leaveRequests.filter((r) => r.status === 'approved').length} tone="success" />
-        <StatCard label="Rejected" value={leaveRequests.filter((r) => r.status === 'rejected').length} tone="danger" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Pending approvals" value={counts.pending} tone="pending" />
+        <StatCard label="Approved" value={counts.approved} tone="success" />
+        <StatCard label="Rejected" value={counts.rejected} tone="danger" />
         <StatCard label="Total requests" value={leaveRequests.length} />
       </div>
 
-      {/* Requests Table */}
-      <Card>
-        <CardContent className="pt-6">
-          <Tabs value={filterStatus} onValueChange={setFilterStatus} className="mb-5">
-            <TabsList className="flex h-auto w-full flex-wrap justify-start">
-              <TabsTrigger value="pending">Pending</TabsTrigger>
-              <TabsTrigger value="approved">Approved</TabsTrigger>
-              <TabsTrigger value="rejected">Rejected</TabsTrigger>
-              <TabsTrigger value="all">All requests</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {loading ? (
-            <div className="text-center p-8">
-              <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-700" />
-            </div>
-          ) : filteredRequests.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Employee</TableHead>
-                    <TableHead>Leave Type</TableHead>
-                    <TableHead>Dates</TableHead>
-                    <TableHead>Days</TableHead>
-                    <TableHead>Status</TableHead>
-                    {(filterStatus === 'approved' || filterStatus === 'all') && <TableHead>Approved On</TableHead>}
-                    <TableHead className="text-right">Actions</TableHead>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <DataPanel
+            title="Leave requests"
+            count={filteredRequests.length}
+            loading={loading}
+            error={loadError}
+            onRetry={loadData}
+            isEmpty={!filteredRequests.length}
+            empty={{ title: 'No leave requests', description: 'There are no requests to review with this filter.' }}
+            toolbar={
+              <Tabs value={filterStatus} onValueChange={setFilterStatus}>
+                <TabsList className="flex h-auto flex-wrap justify-start">
+                  <TabsTrigger value="pending">Pending</TabsTrigger>
+                  <TabsTrigger value="approved">Approved</TabsTrigger>
+                  <TabsTrigger value="rejected">Rejected</TabsTrigger>
+                  <TabsTrigger value="all">All requests</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            }
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Leave type</TableHead>
+                  <TableHead>Dates</TableHead>
+                  <TableHead>Days</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredRequests.map((request) => (
+                  <TableRow
+                    key={request.id}
+                    className="cursor-pointer"
+                    tabIndex={0}
+                    onClick={() => openDetails(request)}
+                    onKeyDown={(event) => event.key === 'Enter' && openDetails(request)}
+                  >
+                    <TableCell className="font-medium">{employeeName(request)}</TableCell>
+                    <TableCell className="capitalize">{String(request.type || '').replaceAll('_', ' ')}</TableCell>
+                    <TableCell>{formatDateRange(request.startDate, request.endDate)}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {calculateBusinessDays(request.startDate, request.endDate, request.leave_period)}
+                    </TableCell>
+                    <TableCell><StatusBadge status={request.status} /></TableCell>
+                    <TableCell>
+                      <RowActions
+                        ariaLabel={`Actions for ${employeeName(request)}`}
+                        items={[
+                          { label: 'View details', onSelect: () => openDetails(request) },
+                          { label: 'Approve', onSelect: () => openDecision(request, 'approved'), hidden: !canDecide(request) },
+                          {
+                            label: 'Reject…',
+                            onSelect: () => openDecision(request, 'rejected'),
+                            hidden: !canDecide(request),
+                            destructive: true,
+                          },
+                        ]}
+                      />
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredRequests.map((request) => {
-                    const startDate = new Date(request.startDate || request.start_date);
-                    const endDate = new Date(request.endDate || request.end_date);
-                    const days = calculateBusinessDays(
-                      request.startDate || request.start_date,
-                      request.endDate || request.end_date,
-                      request.leave_period,
-                    );
-
-                    return (
-                      <TableRow key={request.id}>
-                        <TableCell className="font-medium">{getEmployeeName(request.employeeId)}</TableCell>
-                        <TableCell className="capitalize">{(request.type || request.leave_type)?.replaceAll('_', ' ')}</TableCell>
-                        <TableCell>{formatDateRange(startDate, endDate)}</TableCell>
-                        <TableCell>{days} days</TableCell>
-                        <TableCell>
-                          <StatusBadge status={request.status} />
-                        </TableCell>
-                        {(filterStatus === 'approved' || filterStatus === 'all') && (
-                          <TableCell>
-                            {request.status === 'approved' && request.updatedAt ? formatDate(request.updatedAt) : '-'}
-                          </TableCell>
-                        )}
-                        <TableCell className="text-right">
-                          <div className="flex gap-2 justify-end">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setSelectedLeave(request);
-                                setViewDialogOpen(true);
-                              }}
-                            >
-                              View
-                            </Button>
-                            {request.status === 'PENDING_APPROVAL' && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => confirmApprovalDirect(request)}
-                                  disabled={isProcessing}
-                                >
-                                  Approve
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setSelectedLeave(request);
-                                    setRejectionDialogOpen(true);
-                                  }}
-                                  disabled={isProcessing}
-                                >
-                                  Reject
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <EmptyState title="No leave requests" description="There are no requests to review with this filter." />
-          )}
+                ))}
+              </TableBody>
+            </Table>
+          </DataPanel>
         </CardContent>
       </Card>
 
-      {/* View Details Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto">
+      <Dialog open={Boolean(selectedLeave) && !decision} onOpenChange={(open) => !open && closeDetails()}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{selectedLeave?.status === 'PENDING_APPROVAL' ? 'Review Leave Request' : 'Leave Request'}</DialogTitle>
-            <DialogDescription>{selectedLeave && getEmployeeName(selectedLeave.employeeId)}</DialogDescription>
+            <DialogTitle>Leave request details</DialogTitle>
+            <DialogDescription>{selectedLeave ? employeeName(selectedLeave) : ''}</DialogDescription>
           </DialogHeader>
-
-          {selectedLeave && (
-            <div className="space-y-4">
-              <div className="bg-gray-50 p-4 rounded-lg space-y-2">
-                <div>
-                  <p className="text-sm text-gray-600">Leave Type</p>
-                  <p className="font-medium capitalize">
-                    {(selectedLeave.type || selectedLeave.leave_type)?.replaceAll('_', ' ')}
-                  </p>
+          {selectedLeave ? (
+            <div className="space-y-5">
+              <dl className="grid gap-4 rounded-lg border bg-gray-50 p-4 sm:grid-cols-2">
+                <div><dt className="text-caption text-muted-foreground">Leave type</dt><dd className="capitalize">{selectedLeave.type?.replaceAll('_', ' ')}</dd></div>
+                <div><dt className="text-caption text-muted-foreground">Status</dt><dd><StatusBadge status={selectedLeave.status} /></dd></div>
+                <div><dt className="text-caption text-muted-foreground">Dates</dt><dd>{formatDateRange(selectedLeave.startDate, selectedLeave.endDate)}</dd></div>
+                <div><dt className="text-caption text-muted-foreground">Submitted</dt><dd>{formatDate(selectedLeave.createdAt)}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-caption text-muted-foreground">Reason</dt><dd className="whitespace-pre-wrap">{selectedLeave.reason || '—'}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-caption text-muted-foreground">Handover note</dt><dd className="whitespace-pre-wrap">{selectedLeave.handover_notes || '—'}</dd></div>
+              </dl>
+              {[['Supporting documents', supportingDocuments], ['Handover documents', handoverDocuments]].map(([label, documents]) =>
+                documents.length ? (
+                  <section key={label} className="space-y-2">
+                    <h3 className="text-card-title">{label}</h3>
+                    {documents.map((document, index) => (
+                      <div key={document.id || index} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                        <span className="min-w-0 truncate text-sm">{document.name || `Document ${index + 1}`}</span>
+                        <Button variant="secondary" size="sm" disabled={!document.id} onClick={() => downloadDocument(document)}>Download</Button>
+                      </div>
+                    ))}
+                  </section>
+                ) : null,
+              )}
+              {canDecide(selectedLeave) ? (
+                <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+                  <Button variant="secondary" onClick={() => openDecision(selectedLeave, 'rejected')}>Reject…</Button>
+                  <Button onClick={() => openDecision(selectedLeave, 'approved')}>Approve</Button>
                 </div>
-                <div>
-                  <p className="text-sm text-gray-600">Dates</p>
-                  <p className="font-medium">
-                    {formatDateRange(
-                      selectedLeave.startDate || selectedLeave.start_date,
-                      selectedLeave.endDate || selectedLeave.end_date,
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Days</p>
-                  <p className="font-medium">
-                    {calculateBusinessDays(
-                      selectedLeave.startDate || selectedLeave.start_date,
-                      selectedLeave.endDate || selectedLeave.end_date,
-                      selectedLeave.leave_period,
-                    )}{' '}
-                    days
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Reason</p>
-                  <p className="font-medium">{selectedLeave.reason || '-'}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Supervisor</p>
-                  <p className="font-medium">
-                    {selectedLeave.selected_supervisor_id
-                      ? employees.find((e) => e.id === parseInt(selectedLeave.selected_supervisor_id))
-                        ? `${employees.find((e) => e.id === parseInt(selectedLeave.selected_supervisor_id))?.firstName || employees.find((e) => e.id === parseInt(selectedLeave.selected_supervisor_id))?.first_name} ${employees.find((e) => e.id === parseInt(selectedLeave.selected_supervisor_id))?.lastName || employees.find((e) => e.id === parseInt(selectedLeave.selected_supervisor_id))?.last_name}`
-                        : '-'
-                      : '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Reliever Name</p>
-                  <p className="font-medium">
-                    {selectedLeave.covering_employee_id
-                      ? employees.find((e) => e.id === parseInt(selectedLeave.covering_employee_id))
-                        ? `${employees.find((e) => e.id === parseInt(selectedLeave.covering_employee_id))?.firstName || employees.find((e) => e.id === parseInt(selectedLeave.covering_employee_id))?.first_name} ${employees.find((e) => e.id === parseInt(selectedLeave.covering_employee_id))?.lastName || employees.find((e) => e.id === parseInt(selectedLeave.covering_employee_id))?.last_name}`
-                        : '-'
-                      : '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Handover Note</p>
-                  <p className="font-medium">{selectedLeave.handover_notes || '-'}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Contact Number (During Leave)</p>
-                  <p className="font-medium">{selectedLeave.emergency_contact || '-'}</p>
-                </div>
-              </div>
-
-              {/* Documents Section */}
-              {(() => {
-                try {
-                  let supportingDocs = [];
-                  let handoverDocs = [];
-
-                  // Try to parse supporting docs safely
-                  if (selectedLeave.supporting_documents) {
-                    if (typeof selectedLeave.supporting_documents === 'string') {
-                      try {
-                        supportingDocs = JSON.parse(selectedLeave.supporting_documents);
-                      } catch {
-                        supportingDocs = [];
-                      }
-                    } else if (Array.isArray(selectedLeave.supporting_documents)) {
-                      supportingDocs = selectedLeave.supporting_documents;
-                    }
-                  }
-
-                  // Try to parse handover docs safely
-                  if (selectedLeave.handover_documents) {
-                    if (typeof selectedLeave.handover_documents === 'string') {
-                      try {
-                        handoverDocs = JSON.parse(selectedLeave.handover_documents);
-                      } catch {
-                        handoverDocs = [];
-                      }
-                    } else if (Array.isArray(selectedLeave.handover_documents)) {
-                      handoverDocs = selectedLeave.handover_documents;
-                    }
-                  }
-
-                  return supportingDocs.length > 0 || handoverDocs.length > 0 ? (
-                    <div className="mt-6 pt-6 border-t">
-                      <h4 className="font-semibold text-gray-900 mb-4">Documents</h4>
-                      {supportingDocs.length > 0 && (
-                        <div className="mb-4">
-                          <p className="text-sm font-medium text-gray-700 mb-3">Supporting Documents</p>
-                          <div className="space-y-2">
-                            {supportingDocs.map((doc, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center justify-between bg-gray-50 border border-gray-200 p-3 rounded-lg hover:bg-gray-100 transition-colors"
-                              >
-                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                  <FileText className="w-4 h-4 text-gray-600 flex-shrink-0" />
-                                  <span className="text-sm text-gray-700 truncate" title={doc.name || `Document ${idx + 1}`}>
-                                    {doc.name || `Document ${idx + 1}`}
-                                  </span>
-                                </div>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!doc.id}
-                                  onClick={() => downloadDocument(doc)}
-                                >
-                                  Download
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {handoverDocs.length > 0 && (
-                        <div>
-                          <p className="text-sm font-medium text-gray-700 mb-3">Handover Documents</p>
-                          <div className="space-y-2">
-                            {handoverDocs.map((doc, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center justify-between bg-blue-50 border border-blue-200 p-3 rounded-lg hover:bg-blue-100 transition-colors"
-                              >
-                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                  <FileText className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                                  <span className="text-sm text-gray-700 truncate" title={doc.name || `Document ${idx + 1}`}>
-                                    {doc.name || `Document ${idx + 1}`}
-                                  </span>
-                                </div>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!doc.id}
-                                  onClick={() => downloadDocument(doc)}
-                                >
-                                  Download
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : null;
-                } catch (error) {
-                  console.error('Error parsing documents:', error);
-                  return null;
-                }
-              })()}
+              ) : null}
             </div>
-          )}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setViewDialogOpen(false);
-                setSelectedLeave(null);
-              }}
-            >
-              Close
-            </Button>
-          </DialogFooter>
+          ) : null}
         </DialogContent>
       </Dialog>
 
-      {/* Rejection Reason Dialog */}
-      <Dialog open={rejectionDialogOpen} onOpenChange={setRejectionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reject Leave Request</DialogTitle>
-            <DialogDescription>{selectedLeave && getEmployeeName(selectedLeave.employeeId)}</DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700 block mb-2">Rejection Reason</label>
-              <Textarea
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="Provide a reason for rejection"
-                rows={4}
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2 flex-col sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setRejectionDialogOpen(false);
-                setSelectedLeave(null);
-                setRejectionReason('');
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={confirmRejection}
-              disabled={isProcessing || !rejectionReason.trim()}
-            >
-              {isProcessing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Confirm Rejection
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(decision)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDecision(null);
+            setDecisionReason('');
+          }
+        }}
+        title={decision === 'approved' ? 'Approve this leave request?' : 'Reject this leave request?'}
+        description={
+          decision === 'approved'
+            ? 'The employee will be notified and the decision will be saved immediately.'
+            : 'The employee will be notified with your reason.'
+        }
+        confirmLabel={decision === 'approved' ? 'Approve request' : 'Reject request'}
+        destructive={decision === 'rejected'}
+        loading={isProcessing}
+        confirmDisabled={decision === 'rejected' && !decisionReason.trim()}
+        onConfirm={confirmDecision}
+      >
+        {decision === 'rejected' ? (
+          <FormField label="Reason for rejection" htmlFor="leave-rejection-reason" required>
+            <Textarea
+              id="leave-rejection-reason"
+              value={decisionReason}
+              onChange={(event) => setDecisionReason(event.target.value)}
+              placeholder="Explain why this request cannot be approved"
+            />
+          </FormField>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

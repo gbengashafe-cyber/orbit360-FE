@@ -17,9 +17,13 @@ export const onboardingService = {
     return apiClient.post(ApiRoutes.CreateOnboarding, data);
   },
 
+  async downloadOnboarding(id) {
+    return apiClient.get(`${ApiRoutes.GetOnboardingById(id)}/content`, { responseType: 'blob' });
+  },
+
   // Update onboarding
   async updateOnboarding(id, data) {
-    return apiClient.put(ApiRoutes.UpdateOnboarding(id), data);
+    return apiClient.patch(ApiRoutes.UpdateOnboarding(id), data);
   },
 
   // Delete onboarding

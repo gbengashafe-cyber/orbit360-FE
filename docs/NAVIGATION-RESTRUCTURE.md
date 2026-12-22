@@ -1,7 +1,7 @@
 # Navigation hierarchy and information architecture restructure
 
-**Status:** initial hierarchy implemented on 29 Nov 2026; confirmed UX2 navigation corrections implemented and development-verified on 18 Dec 2026, awaiting Amelia's product acceptance.
-**Scope:** sidebar placement and the personal/HR Leave Management separation. No permission, backend, database or shared-authorization change.
+**Status:** initial hierarchy implemented on 29 Nov 2026; UX2 corrections development-verified on 18 Dec 2026; direct supervisor Leave discovery added and live-verified on 22 Dec 2026. Amelia's UX2–UX5 product acceptance remains pending.
+**Scope:** sidebar placement, personal/HR Leave separation and a direct supervisor entry to the existing persisted-reporting-line queue. No permission, database or shared-authorization change.
 
 ## 1. Existing navigation audit (before this change)
 
@@ -68,10 +68,10 @@ Appraisals is omitted because no route exists. Staff Movement is not shown. Noti
 Flat list with headings, no dropdowns:
 
 - Dashboard
-- **Team management:** Staff Movement when authoritative capabilities allow initiation.
+- **Team management:** Leave Approvals; Staff Movement when authoritative capabilities allow initiation.
 - **Self service:** Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management
 
-Authorization Center is not a supervisor navigation destination. Existing direct-report authorization remains available through workflow notifications and the secured direct route; this placement change does not alter supervisor eligibility or backend enforcement.
+Authorization Center is not a supervisor navigation destination. **Leave Approvals** links directly to the existing queue for users reported by `/auth/me` as supervisors; the backend reporting-line check remains authoritative. Other direct-report authorization remains available through workflow notifications and secured routes.
 
 ### 2.3 HR Officer
 
@@ -122,7 +122,7 @@ Notification Hub is removed from the sidebar for every role. The top-bar bell's 
 | Onboarding                  | `/onboarding`               | –        | –          | ✓                      | ✓ (granted 29 Nov)            | –                      | `MANAGE_ONBOARDING` (API requires it)      |
 | Staff Movement              | `/staff-movement`           | –        | deferred   | ✓                      | ✓                             | – (no employee record) | `isHR` + employee record                   |
 | Exit Review                 | `/ExitApprovals`            | –        | –          | ✓                      | ✓                             | ✓                      | `isHR`                                     |
-| Leave Approvals             | `/leave-approvals`          | –        | –          | ✓                      | ✓                             | ✓                      | `isHR`                                     |
+| Leave Approvals             | `/leave-approvals`          | –        | Team       | ✓                      | ✓                             | ✓                      | supervisor flag or `isHR`; backend record checks remain authoritative |
 | Payrolls                    | `/payroll`                  | –        | –          | ✓                      | ✓                             | ✓                      | `isHR`                                     |
 | Payslips (HR)               | `/payslips`                 | –        | –          | ✓                      | ✓                             | ✓                      | `isHR`                                     |
 | Cooperative & Loans         | `/cooperative`              | –        | –          | ✓                      | ✓                             | ✓                      | `isHR`                                     |
@@ -163,7 +163,7 @@ Renaming these is a one-line change per item once product confirms the labels.
 
 - Personal Leave Management contains only the page header and **New leave request** action, leave balance summary and personal leave history. The conditional **My Leave**, **Employee Leave** and embedded approval tabs were removed.
 - HR Officer and HR Manager employee-leave review stays under **HR resources → Leave Approvals**. HR Officer review work for recruitment, training, documents, complaints, exits and employee maintenance likewise stays in its existing HR Resources destination.
-- Supervisor direct-report decisions retain their existing secured route and notification entry points; removing Authorization navigation does not change supervisor authority.
+- Supervisor direct-report Leave decisions now have a **Team management → Leave Approvals** entry in addition to notifications. Visibility reads the existing `isSupervisor` flag; the page and API still restrict actionable rows to the persisted reporting line. Removing Authorization navigation does not change supervisor authority.
 - The audit found no equivalent cross-workspace tab duplication in employee loans/HR cooperative loans, employee training/HR training review, Document Hub/HR Documents, employee complaints/HR complaint management, Exit Management/Exit Review or My Payslips/HR Payslips. Those existing separated destinations were preserved.
 - Personal Leave Management now uses the shared page header, statistic cards and data-panel loading/empty/error patterns, exposes labelled progress values and fixes selected-attachment removal. These are presentation and interaction corrections, not leave-policy changes.
 
