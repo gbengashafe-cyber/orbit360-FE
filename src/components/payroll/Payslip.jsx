@@ -1,10 +1,15 @@
 import { Separator } from '@/components/ui/separator';
 import { EmployeeUtil } from '@/pages/employees/employee.utils';
 
+// Details as they were when payroll was generated. The API returns null when they cannot be established.
+const recorded = (value) => value || 'Not recorded';
+
 const Payslip = ({ payrollRecord, employee }) => {
   if (!payrollRecord || !employee) {
     return <div className="p-8 text-center">Loading payslip data...</div>;
   }
+
+  const details = payrollRecord.employeeAtPayroll;
 
   return (
     <div className="print:px-6 print:py-6 print:drop-shadow-none print:max-w-full  sm:p-12" id="payslip-content">
@@ -32,15 +37,15 @@ const Payslip = ({ payrollRecord, employee }) => {
         </div>
         <div>
           <span className="font-semibold text-gray-600 min-w-[130px] inline-block">Staff ID: </span>
-          <span>{employee?.staffId}</span>
+          <span>{recorded(details?.staffId)}</span>
         </div>
         <div>
           <span className="font-semibold text-gray-600 min-w-[130px] inline-block">Department: </span>
-          <span>{employee?.department?.name}</span>
+          <span>{recorded(details?.department)}</span>
         </div>
         <div>
           <span className="font-semibold text-gray-600 min-w-[130px] inline-block">Job Role: </span>
-          <span>{employee?.jobRole?.title}</span>
+          <span>{recorded(details?.jobRole)}</span>
         </div>
         {/* <div>
           <span className="font-semibold text-gray-600 min-w-[130px] inline-block">Payment Date: </span>
@@ -106,7 +111,7 @@ const Payslip = ({ payrollRecord, employee }) => {
                 <span>Pension ({8}%):</span>
                 <span>{EmployeeUtil.formatCurrency(payrollRecord.pensionDeduction)}</span>
               </div>
-              {employee.nhfApplicable && (
+              {payrollRecord.nhfDeduction > 0 && (
                 <div className="flex justify-between">
                   <span>NHF ({2.5}%):</span>
                   <span>{EmployeeUtil.formatCurrency(payrollRecord.nhfDeduction)}</span>

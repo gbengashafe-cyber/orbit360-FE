@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import z from 'zod';
 import Payslip from '../components/payroll/Payslip';
 import { getStatusColor } from './authorization-center/authorization-center.util';
@@ -691,13 +692,13 @@ export default function Payroll() {
 
       <Dialog open={!!viewingPayslip} onOpenChange={() => setViewingPayslip(null)}>
         <DialogPrintContent>
-          <DialogHeader>
-            <DialogTitle></DialogTitle>
+          <DialogHeader className="sr-only">
+            <DialogTitle>Payslip</DialogTitle>
           </DialogHeader>
           {viewingPayslip && (
             <div ref={payslipRef} className="print-container">
               <Payslip payrollRecord={viewingPayslip.record} employee={viewingPayslip.employee} />
-              <div className="sticky bottom-0 py-6 px-4 rounded-e-none overflow-hidden bg-gray-200 flex justify-end">
+              <div className="no-print sticky bottom-0 py-6 px-4 rounded-e-none overflow-hidden bg-gray-200 flex justify-end">
                 <Button onClick={() => window.print()}>
                   <Printer className="w-4 h-4 mr-2" />
                   Print / Save as PDF
@@ -714,7 +715,7 @@ export default function Payroll() {
 export const DialogPrintContent = ({ children, className }) => {
   return (
     <DialogContent
-      className={`print:shadow-none max-w-[95%] lg:max-w-4xl p-0 border-0 print:border-0 print:absolute print:top-0 print:left-0 print:translate-x-0 print:translate-y-0 print:[&_button]:hidden max-h-[80vh] overflow-y-auto ${className}`}
+      className={cn('print-dialog max-h-[80vh] max-w-[95%] overflow-y-auto border-0 p-0 lg:max-w-4xl', className)}
     >
       {children}
     </DialogContent>

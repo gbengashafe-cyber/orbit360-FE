@@ -1,6 +1,6 @@
 import { PayslipHistoryList } from './payslip-history-list';
 
-export const EmployeePayslipView = ({ payrollRecords, employeeRecordId, isLoading }) => {
+export const EmployeePayslipView = ({ records, employeeRecordId, isLoading, error, onRetry, ...paging }) => {
   if (!employeeRecordId) {
     return (
       <div className="p-8 text-center text-gray-600">
@@ -9,5 +9,14 @@ export const EmployeePayslipView = ({ payrollRecords, employeeRecordId, isLoadin
       </div>
     );
   }
-  return <PayslipHistoryList records={payrollRecords} isLoading={isLoading} />;
+  return (
+    <PayslipHistoryList
+      records={records}
+      isLoading={isLoading}
+      error={error}
+      onRetry={onRetry}
+      {...paging}
+      emptyDescription="Your payslips appear here once payroll is approved."
+    />
+  );
 };

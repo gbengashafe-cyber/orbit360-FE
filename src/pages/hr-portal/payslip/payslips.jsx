@@ -11,11 +11,20 @@ export default function MyPayslips() {
 
   const isHrView = location.pathname === '/payslips';
 
-  const { loading, allEmployees, selectedEmployee, payrollRecords, handleEmployeeChange, loadingEmployees } = usePayslips({
-    isHrView,
-    employeeId: currentUser?.employeeData?.id,
-    location,
-  });
+  const {
+    loading,
+    error,
+    retry,
+    page,
+    total,
+    changePage,
+    allEmployees,
+    selectedEmployee,
+    payrollRecords,
+    handleEmployeeChange,
+    loadingEmployees,
+  } = usePayslips({ isHrView, employeeId: currentUser?.employeeData?.id });
+  const listProps = { records: payrollRecords, isLoading: loading, error, onRetry: retry, page, total, onPageChange: changePage };
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8 print:hidden">
@@ -40,7 +49,7 @@ export default function MyPayslips() {
                 {allEmployees.length > 0
                   ? allEmployees.map((emp) => (
                       <SelectItem key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} - {emp.employeeId}
+                        {[`${emp.firstName} ${emp.lastName}`, emp.staffId].filter(Boolean).join(' - ')}
                       </SelectItem>
                     ))
                   : null}
@@ -50,9 +59,9 @@ export default function MyPayslips() {
         </div>
 
         {isHrView ? (
-          <HrPayslipView records={payrollRecords} isLoading={loading} />
+          <HrPayslipView {...listProps} />
         ) : (
-          <EmployeePayslipView employeeRecordId={currentUser?.employeeData?.id} isLoading={loading} />
+          <EmployeePayslipView employeeRecordId={currentUser?.employeeData?.id} {...listProps} />
         )}
       </div>
     </div>

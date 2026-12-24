@@ -177,3 +177,30 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-b
 html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button]:hover {
   background: rgba(20, 26, 38, 0.06);
 }
+
+/* Printing an open payslip prints only the payslip, at full height, instead of the page behind the dialog. */
+@media print {
+  body:has(> .print-dialog) {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff;
+  }
+  body:has(> .print-dialog) > :not(.print-dialog) {
+    display: none !important;
+  }
+  .print-dialog {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+  }
+  .print-dialog button,
+  .print-dialog .no-print {
+    display: none !important;
+  }
+}

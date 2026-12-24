@@ -1,92 +1,116 @@
 import { employeeService, payrollService } from '@/api';
 import { logger } from '@/utils';
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const usePayslips = ({ isHrView, employeeId, location }) => {
+export const PAYSLIPS_PER_PAGE = 10;
+const LOAD_ERROR = 'Check your connection and try again.';
+
+const getEmployeePage = (id, page) => payrollService.getPayrollByEmployee({ id, page, rows: PAYSLIPS_PER_PAGE });
+
+export const usePayslips = ({ isHrView, employeeId }) => {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [payrollRecords, setPayrollRecords] = useState([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [loadingEmployees, setLoadingEmployees] = useState(true);
+  // Only the latest load may update the page, so a slow response never shows under another employee or view.
+  const latestLoad = useRef(0);
 
-  useEffect(() => {
-    return () => {
-      setSelectedEmployee(null);
-      setPayrollRecords([]);
-    };
-  }, [location]);
-
-  const fetchPayroll = useCallback(async (id) => {
-    if (!id) return;
+  // `getPayslips` resolves to one page of the payslips API, or null when there is nothing to load. Earlier records are
+  // cleared first, so a failure never leaves them on screen.
+  const load = useCallback(async (getPayslips, nextPage = 1) => {
+    const id = ++latestLoad.current;
+    const isLatest = () => id === latestLoad.current;
 
     setLoading(true);
+    setError(null);
+    setPayrollRecords([]);
+    setPage(nextPage);
 
     try {
-      const res = await payrollService.getPayrollByEmployee({ id });
-      setPayrollRecords(res.data);
-    } catch (error) {
-      toast.error('Error loading payslip data', {
-        description: error.message ?? 'Kindly contact the system administrator',
-      });
+      const response = await getPayslips(isLatest);
+      if (isLatest()) {
+        setPayrollRecords(response?.data ?? []);
+        setTotal(response?.pagination?.total ?? 0);
+      }
+    } catch (err) {
+      logger.error({ caller: 'Load payslips', payload: err });
+      if (isLatest()) setError(err?.message || LOAD_ERROR);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    const loadAllData = async () => {
-      setLoading(true);
+  const loadOwnPayslips = useCallback(
+    async (nextPage) => {
+      // Stay in the loading state until the signed-in employee is known, so an empty list never flashes first.
+      if (!employeeId) return;
+      await load(
+        () => employeeService.getEmployeePayrollRecords(employeeId, { page: nextPage, rows: PAYSLIPS_PER_PAGE }),
+        nextPage,
+      );
+    },
+    [employeeId, load],
+  );
+
+  const loadView = useCallback(async () => {
+    setSelectedEmployee(null);
+
+    if (!isHrView) {
+      await loadOwnPayslips(1);
+      return;
+    }
+
+    await load(async (isLatest) => {
       setLoadingEmployees(true);
       try {
-        if (isHrView) {
-          const employeesDataResponse = await employeeService.getEmployees({ rows: 1000 });
-          setAllEmployees(employeesDataResponse.data);
-          if (!employeesDataResponse?.data?.length) {
-            return;
-          }
-
-          const emp = employeesDataResponse.data?.[0];
-          setSelectedEmployee(emp);
-          await fetchPayroll(emp.id);
-        } else {
-          if (!employeeId) {
-            return;
-          }
-          const records = await employeeService.getEmployeePayrollRecords(employeeId);
-          setPayrollRecords(records.data);
-        }
-      } catch (error) {
-        toast.error('Error loading payslip data', {
-          description: error.message ?? 'Kindly contact the system administrator',
-        });
+        const employees = (await employeeService.getEmployees({ rows: 1000 })).data ?? [];
+        if (!isLatest()) return null;
+        setAllEmployees(employees);
+        if (!employees.length) return null;
+        setSelectedEmployee(employees[0]);
+        return await getEmployeePage(employees[0].id, 1);
       } finally {
-        setLoading(false);
-        setLoadingEmployees(false);
+        if (isLatest()) setLoadingEmployees(false);
       }
+    });
+  }, [isHrView, load, loadOwnPayslips]);
+
+  useEffect(() => {
+    loadView();
+    return () => {
+      latestLoad.current += 1;
     };
-    loadAllData();
-  }, [isHrView, employeeId, fetchPayroll]);
+  }, [loadView]);
 
   const handleEmployeeChange = async (id) => {
-    try {
-      setLoading(true);
-      setLoadingEmployees(true);
-      const emp = allEmployees.find((e) => e.id === Number(id));
-      if (emp) {
-        setSelectedEmployee(emp);
-        await fetchPayroll(emp.id);
-      }
-    } catch (error) {
-      logger.error({ caller: 'Change employee on Payslip page', payload: error });
-      toast.error('Error', {
-        description: error?.message || 'Unable to fetch payroll records. Kindly contact system administrator',
-      });
-    } finally {
-      setLoadingEmployees(false);
-      setLoading(false);
-    }
+    const employee = allEmployees.find((e) => e.id === Number(id));
+    if (!employee) return;
+    setSelectedEmployee(employee);
+    await load(() => getEmployeePage(employee.id, 1));
   };
 
-  return { loading, allEmployees, selectedEmployee, payrollRecords, handleEmployeeChange, loadingEmployees };
+  const changePage = (nextPage) => {
+    if (!isHrView) return loadOwnPayslips(nextPage);
+    return selectedEmployee ? load(() => getEmployeePage(selectedEmployee.id, nextPage), nextPage) : loadView();
+  };
+
+  const retry = () => changePage(page);
+
+  return {
+    loading,
+    error,
+    retry,
+    page,
+    total,
+    changePage,
+    allEmployees,
+    selectedEmployee,
+    payrollRecords,
+    handleEmployeeChange,
+    loadingEmployees,
+  };
 };
