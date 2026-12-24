@@ -7,6 +7,7 @@ export { leaveService } from './leave.service';
 export { payrollService } from './payroll.service';
 export { recruitmentService } from './recruitment.service';
 export { onboardingService } from './onboarding.service';
+export { documentService } from './document.service';
 export { appraisalService } from './appraisal.service';
 export { departmentService } from './department.service';
 export { trainingService } from './training.service';

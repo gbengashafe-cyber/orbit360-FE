@@ -8,7 +8,6 @@ import ComplaintManagement from './complaints/complaint-management';
 import DocumentManagement from './DocumentManagement';
 import { Dashboard } from './employee-portal/dashboard/Dashboard';
 import { EmployeeCooperative } from './employee-portal/employee-cooperative/cooperative-loan';
-import EmployeeDocuments from './EmployeeDocuments';
 import { Employees } from './employees/employees-page';
 import ExitApprovals from './ExitApprovals';
 import ExitManagement from './ExitManagement';
@@ -58,8 +57,6 @@ const PAGES = {
   TaxCalculator: TaxCalculator,
 
   DocumentManagement: DocumentManagement,
-
-  EmployeeDocuments: EmployeeDocuments,
 
   Onboarding: Onboarding,
 
@@ -159,7 +156,7 @@ function PagesContent() {
         <Route path="/companies" element={<Companies />} />
         <Route path="/audit/leaves" element={<AuditLeaves />} />
 
-        <Route path="/EmployeeDocuments" element={<EmployeeDocuments />} />
+        <Route path="/EmployeeDocuments" element={<Navigate to="/company-documents" replace />} />
 
         <Route path="/TaxCalculator" element={<TaxCalculator />} />
 

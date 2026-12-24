@@ -13,13 +13,13 @@ const queues = {
   COMPLAINT_REVIEW: ['/complaint-management', 'MANAGE_COMPLAINTS'],
   COMPLAINT_AUTHORIZATION: ['/complaint-management', 'APPROVE_COMPLAINTS'],
   PAYROLL_AUTHORIZATION: ['/authorization-center', 'APPROVE_PAYROLLS'],
-  DOCUMENTS_AUTHORIZATION: ['/DocumentManagement', 'APPROVE_DOCUMENT_DELETION'],
+  DOCUMENTS_AUTHORIZATION: ['/document-management?tab=deletions', 'APPROVE_DOCUMENT_DELETION'],
   ONBOARDING_REVIEW: ['/Onboarding', 'MANAGE_ONBOARDING'],
 };
 
 const ownerPages = {
   leave: '/leave-management', loan: '/employee-cooperative', training_request: '/request-training',
-  complaint: '/staff-complaints', exit: '/exit-management',
+  complaint: '/staff-complaints', exit: '/exit-management', deletion_request: '/document-management',
 };
 
 export function notificationDestination(item, permissions = []) {

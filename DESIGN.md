@@ -285,7 +285,7 @@ This checklist captures earlier implementation notes before the product designer
 - [ ] HR and employee payslips — pending.
 - [ ] Employee training requests and forms — partial: request header and statuses; forms, priority and dialogs remain.
 - [ ] HR training review — pending.
-- [ ] HR documents and employee document hub — pending.
+- [x] HR documents and employee document hub — shared browser with folder path, search and filters, private upload, row actions, reviewer tab, inline validation and 390px layouts. Product acceptance pending.
 - [ ] HR and employee complaints — partial: detail status badge; page and dialogs remain.
 - [ ] Employee exits and HR exit review — pending.
 - [ ] Authorization center and details — partial: header, summary and some status badges; dialogs and remaining fields remain.
