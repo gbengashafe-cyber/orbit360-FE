@@ -160,7 +160,7 @@ export function EmployeeCooperative() {
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Cooperative / thrift and loans" description="View and make loan requests." actions={<div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={loadData}>
+            <Button variant="outline" size="icon" onClick={loadData} aria-label="Refresh loan requests" title="Refresh loan requests">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
             <Button onClick={handleCreate}>Initiate new request</Button>

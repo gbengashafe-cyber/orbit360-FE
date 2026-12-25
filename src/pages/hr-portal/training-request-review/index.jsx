@@ -55,7 +55,7 @@ export function TrainingRequestReview() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center">Loading Cooperative data...</div>;
+    return <div className="p-8 text-center">Loading training requests…</div>;
   }
 
   return (
@@ -69,7 +69,7 @@ export function TrainingRequestReview() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={loadData}>
+            <Button variant="outline" size="icon" onClick={loadData} aria-label="Refresh training requests" title="Refresh training requests">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
           </div>

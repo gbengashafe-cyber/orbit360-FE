@@ -55,7 +55,7 @@ export default function StaffComplaints() {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <PageHeader title="Staff complaints" description="Report workplace issues and track the progress of your complaints." />
           <div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={loadData} disabled={loading} title="Refresh">
+            <Button variant="outline" size="icon" onClick={loadData} disabled={loading} aria-label="Refresh complaints" title="Refresh complaints">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
             {total > 0 ? (

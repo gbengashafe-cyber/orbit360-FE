@@ -1,8 +1,11 @@
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useId } from 'react';
 
 export function PaginationIconsOnly({ setCurrentPage, setRows, rows, pages, currentPage }) {
+  const rowsId = useId();
+
   const handlePrev = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
   };
@@ -12,9 +15,9 @@ export function PaginationIconsOnly({ setCurrentPage, setRows, rows, pages, curr
   };
 
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <Field orientation="horizontal" className="w-fit">
-        <FieldLabel htmlFor="select-rows-per-page">Rows per page</FieldLabel>
+        <FieldLabel htmlFor={rowsId}>Rows per page</FieldLabel>
         <Select
           value={rows}
           onValueChange={(val) => {
@@ -22,7 +25,7 @@ export function PaginationIconsOnly({ setCurrentPage, setRows, rows, pages, curr
             setCurrentPage(1);
           }}
         >
-          <SelectTrigger className="w-20" id="select-rows-per-page">
+          <SelectTrigger className="w-20" id={rowsId}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="start">
@@ -48,7 +51,7 @@ export function PaginationIconsOnly({ setCurrentPage, setRows, rows, pages, curr
             />{' '}
           </PaginationItem>
           <Select value={currentPage} onValueChange={(val) => setCurrentPage(val)}>
-            <SelectTrigger className="w-20" id="select-rows-per-page">
+            <SelectTrigger className="w-20" aria-label="Page">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="start">

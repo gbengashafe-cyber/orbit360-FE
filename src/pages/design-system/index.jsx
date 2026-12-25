@@ -54,7 +54,7 @@ const SWATCHES = [
       ['gray-100', 'bg-gray-100', '#EEF1F6'],
       ['gray-200', 'bg-gray-200', '#E2E7EF'],
       ['gray-300', 'bg-gray-300', '#CBD3DF'],
-      ['gray-500', 'bg-gray-500', '#6B7689'],
+      ['gray-500', 'bg-gray-500', '#636D7E'],
       ['gray-700', 'bg-gray-700', '#363F4F'],
       ['gray-900', 'bg-gray-900', '#141A26'],
     ],

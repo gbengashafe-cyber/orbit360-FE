@@ -77,15 +77,18 @@ export function Employees() {
         setEmployees(response.data);
         setPages(response?.pagination?.pages || 1);
       } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
 
         logger.error({ caller: 'Fetching employees', payload: error });
         toast.error('Error', {
           description: error.message || 'Unable to load employees data.',
         });
       } finally {
-        setLoading(false);
-        setIsSearching(false);
+        // A cancelled request has been replaced by a newer one, which is still loading.
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setIsSearching(false);
+        }
       }
     };
 
@@ -165,7 +168,13 @@ export function Employees() {
           <div className="grid gap-4 md:grid-flow-col px-7 pt-5">
             <div className="relative flex items-center">
               <FilterIcon className="absolute left-3 w-4 text-muted-foreground" />
-              <Select value={companyId} onValueChange={setCompanyId}>
+              <Select
+                value={companyId}
+                onValueChange={(val) => {
+                  setCompanyId(val);
+                  setCurrentPage(1);
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select SBU" />
                 </SelectTrigger>

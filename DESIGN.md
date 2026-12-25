@@ -50,9 +50,11 @@ Everyone working on `orbit360-FE` (people and AI agents) follows it for new work
 | `gray-100` | `#EEF1F6` | Hover, table row dividers     |
 | `gray-200` | `#E2E7EF` | Borders                       |
 | `gray-300` | `#CBD3DF` | Input borders                 |
-| `gray-500` | `#6B7689` | Secondary text, captions      |
+| `gray-500` | `#636D7E` | Secondary text, captions      |
 | `gray-700` | `#363F4F` | Labels                        |
 | `gray-900` | `#141A26` | Body text, headings           |
+
+`gray-500` (`--muted-foreground`) meets WCAG AA for text on `gray-0` (5.2:1), `gray-50` (4.9:1) and `gray-100` (4.6:1). Don't use it for text on `gray-200` or darker, and don't lower its opacity. It was darkened from `#6B7689` on 24 Dec 2026.
 
 ### Status tones
 
