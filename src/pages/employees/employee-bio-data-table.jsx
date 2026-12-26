@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { RowActions, StatusBadge, formatDate } from '@/components/system';
+import { RowActions, StatusBadge, formatDate, rowOpenProps } from '@/components/system';
 
 export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspend, canManage = false }) => (
   <div className="overflow-x-auto px-5">
@@ -17,13 +17,7 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
       </TableHeader>
       <TableBody>
         {employees?.map((employee) => (
-          <TableRow
-            key={employee.id}
-            className={canManage ? 'cursor-pointer' : undefined}
-            tabIndex={canManage ? 0 : undefined}
-            onClick={() => canManage && onEdit(employee)}
-            onKeyDown={(event) => canManage && event.key === 'Enter' && onEdit(employee)}
-          >
+          <TableRow key={employee.id} {...(canManage ? rowOpenProps(() => onEdit(employee)) : {})}>
             <TableCell>
               <p className="font-semibold text-foreground">{employee.firstName} {employee.lastName}</p>
               <p className="text-sm text-muted-foreground">{employee.email}</p>

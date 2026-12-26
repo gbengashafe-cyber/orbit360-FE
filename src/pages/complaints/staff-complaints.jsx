@@ -1,15 +1,14 @@
 import { complaintService } from '@/api';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { DataPanel, PageHeader } from '@/components/system';
+import { DataPanel, PageHeader, PriorityBadge, formatDate, rowOpenProps } from '@/components/system';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLoad } from '@/hooks/use-load';
-import { format } from 'date-fns';
-import { Eye, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { complaintTypeLabel } from './complaint.constants';
-import { ComplaintDetails, ComplaintStatusBadge, UrgencyBadge } from './complaint-details';
+import { ComplaintDetails, ComplaintStatusBadge } from './complaint-details';
 import { ComplaintFormDialog } from './complaint-form-dialog';
 
 // Employee Portal: the logged-in employee's own complaints.
@@ -42,7 +41,7 @@ export default function StaffComplaints() {
               <Button
                 onClick={() => setShowForm(true)}
               >
-                Submit Complaint
+                Submit complaint
               </Button>
             ) : null}
           </div>
@@ -83,17 +82,16 @@ export default function StaffComplaints() {
             <TableHeader>
               <TableRow>
                 <TableHead>Complaint ID</TableHead>
-                <TableHead>Complaint Type</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Subject</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Urgency</TableHead>
-                <TableHead>Date Submitted</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>Submitted</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {complaints.map((complaint) => (
-                <TableRow key={complaint.id}>
+                <TableRow key={complaint.id} {...rowOpenProps(() => setViewing(complaint))}>
                   <TableCell className="font-medium whitespace-nowrap">{complaint.reference}</TableCell>
                   <TableCell>{complaintTypeLabel(complaint.complaintType)}</TableCell>
                   <TableCell className="max-w-64 truncate">{complaint.title}</TableCell>
@@ -101,16 +99,10 @@ export default function StaffComplaints() {
                     <ComplaintStatusBadge status={complaint.status} audience="employee" />
                   </TableCell>
                   <TableCell>
-                    <UrgencyBadge value={complaint.severity} />
+                    <PriorityBadge value={complaint.severity} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {complaint.submittedAt ? format(new Date(complaint.submittedAt), 'dd-MMM-yyyy') : '—'}
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="outline" size="sm" onClick={() => setViewing(complaint)}>
-                      <Eye className="w-4 h-4 mr-1" />
-                      View
-                    </Button>
+                    {formatDate(complaint.submittedAt)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -120,7 +112,7 @@ export default function StaffComplaints() {
       </div>
 
       <Dialog open={!!viewing} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden overflow-y-auto">
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Complaint {viewing?.reference}</DialogTitle>
             <DialogDescription>Details and current progress of your complaint.</DialogDescription>

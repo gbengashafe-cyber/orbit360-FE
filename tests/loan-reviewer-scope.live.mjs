@@ -147,15 +147,14 @@ try {
   await login(applicantPage, 'sm.fixture.employee@example.invalid');
   await applicantPage.goto(`${origin}/employee-cooperative`);
   await applicantPage.getByText('Cooperative / thrift and loans', { exact: false }).first().waitFor();
-  await applicantPage.getByRole('button', { name: 'Initiate new request' }).click();
+  await applicantPage.getByRole('button', { name: 'New loan request' }).click();
   const requestDialog = applicantPage.getByRole('dialog');
   await requestDialog.getByRole('combobox').first().click();
   await applicantPage.getByRole('option', { name: 'Personal', exact: false }).click();
-  await requestDialog.getByLabel('Loan Amount').fill('10000');
-  await requestDialog.getByLabel('Tenure (Months)').fill('2');
-  await requestDialog.getByLabel('Date Needed').fill(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
-  await requestDialog.getByLabel('Note (Optional)').fill(tag);
-  await requestDialog.getByRole('button', { name: 'Create Loan' }).click();
+  await requestDialog.getByLabel(/^Loan amount/).fill('10000');
+  await requestDialog.getByLabel(/^Tenure/).fill('2');
+  await requestDialog.getByLabel('Note').fill(tag);
+  await requestDialog.getByRole('button', { name: 'Submit request' }).click();
   const loan = await waitRow('SELECT id,status FROM loans WHERE employee_id=? AND employee_note=?', [applicant.employeeId, tag], 'loan submission');
   created.loanId = Number(loan.id);
 

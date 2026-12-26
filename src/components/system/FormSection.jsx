@@ -19,6 +19,18 @@ export function FormSection({ title, description, children, className }) {
   );
 }
 
+const messageId = (id) => `${id}-message`;
+
+/**
+ * Props that connect a control to its `FormField` message: <Input {...fieldAria('title', errors.title)} />.
+ * Pass `hint` as true when the field shows a hint.
+ */
+export const fieldAria = (id, error, hint = false) => ({
+  id,
+  'aria-invalid': error ? true : undefined,
+  'aria-describedby': error || hint ? messageId(id) : undefined,
+});
+
 /**
  * Label, control and hint/error text for one field. Errors appear here, never in a toast.
  *
@@ -38,7 +50,11 @@ export function FormField({ label, htmlFor, hint, error, required, children, cla
       ) : null}
       {children}
       {message ? (
-        <p className={cn('text-xs', error ? 'text-status-danger' : 'text-muted-foreground')} role={error ? 'alert' : undefined}>
+        <p
+          id={htmlFor ? messageId(htmlFor) : undefined}
+          className={cn('text-xs', error ? 'text-status-danger' : 'text-muted-foreground')}
+          role={error ? 'alert' : undefined}
+        >
           {message}
         </p>
       ) : null}

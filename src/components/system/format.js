@@ -53,6 +53,12 @@ export const formatDateTime = (value, { fallback = '—' } = {}) => {
   return `${pad(parts.day)} ${MONTHS[parts.month - 1]} ${parts.year}, ${pad(parts.hour)}:${pad(parts.minute)}`;
 };
 
+/** "Nov 2026" for a payroll period such as '2026-11'. Other values are returned as they are. */
+export const formatPeriod = (value, { fallback = '—' } = {}) => {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value ?? '');
+  return match ? `${MONTHS[+match[2] - 1]} ${match[1]}` : value || fallback;
+};
+
 /** "01 Dec 2026 – 28 Feb 2027"; a single date when both ends are the same day. */
 export const formatDateRange = (from, to, { fallback = '—' } = {}) => {
   const start = formatDate(from, { fallback: '' });

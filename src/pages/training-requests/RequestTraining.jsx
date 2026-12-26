@@ -1,99 +1,44 @@
 import { trainingService } from '@/api';
-import { Badge } from '@/components/ui/badge';
+import {
+  DataPanel,
+  DetailList,
+  PageHeader,
+  PriorityBadge,
+  RowActions,
+  StatusBadge,
+  formatCurrency,
+  formatDate,
+  rowOpenProps,
+} from '@/components/system';
 import { Button } from '@/components/ui/button';
-import { DataPanel, PageHeader, StatusBadge, formatDate } from '@/components/system';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
 import { useLoad } from '@/hooks/use-load';
-import { showToast } from '@/utils/toast';
-import { Eye, Loader2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { RequestDeleteConfirmation } from './request-delete-confirmation';
 import { TrainingRequestForm } from './training-request-form';
+import { DELIVERY_METHOD_LABELS, SCOPE_LABELS, TIMEFRAME_LABELS, TRAINING_TYPE_LABELS } from './training.constants';
 
 const fetchRequests = () => trainingService.getRequestsByEmployee();
+const typeLabel = (request) => TRAINING_TYPE_LABELS[request.trainingType] ?? request.trainingType;
+const isRejected = (request) => String(request.status).toUpperCase().includes('REJECT');
 
 export default function RequestTraining() {
   const { data, loading, error, reload: loadData } = useLoad(fetchRequests);
   const requests = data?.data ?? [];
   const [showRequestForm, setShowRequestForm] = useState(false);
-
-  // Approval states
-  const [approvalModal, setApprovalModal] = useState({
-    open: false,
-    requestId: null,
-    type: null,
-  });
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [selectedRequest, setSelectedRequest] = useState(null);
-  const [detailsModal, setDetailsModal] = useState({ open: false });
+  const [viewing, setViewing] = useState(null);
   const [requestToDelete, setRequestToDelete] = useState(null);
-  const [isApproving, setIsApproving] = useState(false);
-  const [processingAction, setProcessingAction] = useState('');
-
-  const handleApproval = async (requestId, approved, e) => {
-    if (e && typeof e.preventDefault === 'function') e.preventDefault();
-
-    if (!approved && !rejectionReason.trim()) {
-      showToast.error('Rejection reason is required', 'Error');
-      return;
-    }
-
-    if (isApproving) return; // avoid concurrent actions
-
-    setIsApproving(true);
-    setProcessingAction(approved ? 'approve' : 'reject');
-
-    try {
-      showToast.success(`Request ${approved ? 'approved' : 'rejected'} successfully!`, 'Success');
-      setApprovalModal({ open: false, requestId: null, type: null });
-      setRejectionReason('');
-      await loadData();
-    } catch (error) {
-      showToast.error('Failed to process approval: ' + error.message, 'Error');
-      console.error('Error processing approval:', error);
-    } finally {
-      setIsApproving(false);
-      setProcessingAction('');
-    }
-  };
-
-  const getPriorityColor = (priority) => {
-    const colors = {
-      low: 'bg-green-100 text-green-700',
-      medium: 'bg-yellow-100 text-yellow-700',
-      high: 'bg-orange-100 text-orange-700',
-      critical: 'bg-red-100 text-red-700',
-    };
-    return colors[priority] || 'bg-gray-100 text-gray-700';
-  };
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <PageHeader title="Training requests" description="Request training to enhance your skills and career development." />
+        <PageHeader
+          title="Training requests"
+          description="Request training to enhance your skills and career development."
+          actions={<Button onClick={() => setShowRequestForm(true)}>New training request</Button>}
+        />
 
-          <Button
-            onClick={() => setShowRequestForm(true)}
-          >
-            Request Training
-          </Button>
-          {showRequestForm ? (
-            <TrainingRequestForm
-              showForm={showRequestForm}
-              onOpenChange={() => {
-                loadData();
-                setShowRequestForm(false);
-              }}
-            />
-          ) : null}
-        </div>
-
-        {/* All Training Requests */}
         <DataPanel
           loading={loading}
           error={error}
@@ -103,53 +48,42 @@ export default function RequestTraining() {
         >
           <Table>
             <TableHeader>
-              <TableRow className="bg-gray-50">
+              <TableRow>
                 <TableHead>Title</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Priority</TableHead>
-                <TableHead>Request Date</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>Requested</TableHead>
+                <TableHead className="w-12">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {requests.map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell>{request?.trainingTitle}</TableCell>
-                  <TableCell>{request?.trainingType.replace('_', ' ')}</TableCell>
+                <TableRow key={request.id} {...rowOpenProps(() => setViewing(request))}>
+                  <TableCell className="min-w-40 font-medium">{request.trainingTitle}</TableCell>
+                  <TableCell>{typeLabel(request)}</TableCell>
                   <TableCell>
                     <StatusBadge status={request.status} />
                   </TableCell>
                   <TableCell>
-                    <Badge className={getPriorityColor(request.priority)}>{request.priority}</Badge>
+                    <PriorityBadge value={request.priority} />
                   </TableCell>
-
-                  <TableCell>{formatDate(request.createdAt || request.created_date)}</TableCell>
-                  <TableCell className="flex gap-2">
-                    <Button
-                      size="sm"
-                      className="bg-gray-100 text-gray-800 hover:bg-gray-200"
-                      onClick={() => {
-                        setSelectedRequest(request);
-                        setDetailsModal({ open: true });
-                      }}
-                    >
-                      <Eye className="w-4" />
-                      View
-                    </Button>
-
-                    {request?.status.toUpperCase() === 'PENDING_SUPERVISOR_APPROVAL' ? (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        title="Delete training request"
-                        onClick={() => setRequestToDelete(request)}
-                        disabled={requestToDelete?.id === request.id}
-                      >
-                        <Trash2 className="w-4" />
-                        {requestToDelete?.id === request.id ? <Loader2 /> : null}
-                      </Button>
-                    ) : null}
+                  <TableCell className="whitespace-nowrap">{formatDate(request.createdAt)}</TableCell>
+                  <TableCell>
+                    <RowActions
+                      ariaLabel={`Actions for ${request.trainingTitle}`}
+                      items={[
+                        { label: 'View details', onSelect: () => setViewing(request) },
+                        {
+                          label: 'Delete request…',
+                          onSelect: () => setRequestToDelete(request),
+                          hidden: String(request.status).toUpperCase() !== 'PENDING_SUPERVISOR_APPROVAL',
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
@@ -158,164 +92,64 @@ export default function RequestTraining() {
         </DataPanel>
       </div>
 
-      {/* Details Modal */}
-      <Dialog open={detailsModal.open} onOpenChange={(open) => setDetailsModal({ ...detailsModal, open })}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex items-start justify-between w-full">
-              <div>
-                <DialogTitle className="text-xl md:text-2xl">{selectedRequest?.trainingTitle}</DialogTitle>
-                <div className="mt-2">
-                  <StatusBadge status={selectedRequest?.status} />
-                </div>
-              </div>
-              <div />
-            </div>
-          </DialogHeader>
+      {showRequestForm ? (
+        <TrainingRequestForm
+          open
+          onOpenChange={setShowRequestForm}
+          onSubmitted={() => {
+            setShowRequestForm(false);
+            loadData();
+          }}
+        />
+      ) : null}
 
-          <div className="space-y-6 p-4">
-            <div className="bg-white p-6 rounded-lg shadow-sm border">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="col-span-2">
-                  <p className="text-sm text-gray-600">
-                    <strong>Type:</strong> {selectedRequest?.trainingType || selectedRequest?.training_type || 'Not specified'}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
-                    <strong>Priority:</strong> {selectedRequest?.priority || 'medium'}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
-                    <strong>Delivery:</strong>{' '}
-                    {selectedRequest?.deliveryMethod || selectedRequest?.preferred_delivery_method || 'Not specified'}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
-                    <strong>Timeframe:</strong>{' '}
-                    {selectedRequest?.preferredTimeframe || selectedRequest?.preferred_timeframe || 'Not specified'}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-600">
-                    <strong>Cost</strong>
-                  </p>
-                  <p className="text-lg font-semibold mt-1">
-                    ₦{selectedRequest?.estimatedCost ?? selectedRequest?.estimated_cost ?? '0'}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-2">
-                    Requested on{' '}
-                    {selectedRequest
-                      ? formatDate(selectedRequest.createdAt || selectedRequest.created_date)
-                      : ''}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <Label className="text-sm text-gray-600">Description</Label>
-              <p className="text-sm text-gray-700 mt-2 whitespace-pre-wrap">
-                {selectedRequest?.trainingDescription || selectedRequest?.training_description || 'No description provided.'}
-              </p>
-            </div>
-
-            <div>
-              <Label className="text-sm text-gray-600">Business Justification</Label>
-              <p className="text-sm text-gray-700 mt-2 whitespace-pre-wrap">
-                {selectedRequest?.businessJustification || selectedRequest?.business_justification || 'Not specified'}
-              </p>
-            </div>
-
-            <div>
-              <Label className="text-sm text-gray-600">Skills to Gain</Label>
-              <p className="text-sm text-gray-700 mt-2 whitespace-pre-wrap">
-                {selectedRequest?.skillsToGain || selectedRequest?.skills_to_gain || 'Not specified'}
-              </p>
-            </div>
-
-            {(selectedRequest?.status || '').toString().toUpperCase().includes('REJECT') && (
-              <div className="bg-red-50 border border-red-100 p-4 rounded">
-                <Label className="text-sm text-red-700">Rejection Reason</Label>
-                <p className="text-sm text-red-800 mt-2 whitespace-pre-wrap">
-                  {selectedRequest?.rejectionReason || selectedRequest?.rejection_reason || 'No reason provided.'}
-                </p>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Approval Modal */}
-      <Dialog open={approvalModal.open} onOpenChange={(open) => setApprovalModal({ ...approvalModal, open })}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{selectedRequest?.trainingTitle || ''}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label className="text-sm text-gray-600">Current Status</Label>
-              <StatusBadge status={selectedRequest?.status} />
-            </div>
-
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <p className="text-sm text-gray-600">
-                <strong>Type:</strong> {selectedRequest?.trainingType}
-              </p>
-              <p className="text-sm text-gray-600">
-                <strong>Priority:</strong> {selectedRequest?.priority}
-              </p>
-              <p className="text-sm text-gray-600">
-                <strong>Cost:</strong> ₦{selectedRequest?.estimatedCost}
-              </p>
-            </div>
-
-            <div>
-              <Label htmlFor="rejection_reason">Rejection Reason (Required only if rejecting)</Label>
-              <Textarea
-                id="rejection_reason"
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="Provide a reason if you're rejecting this request..."
-                className="h-24 mt-2"
+      <Dialog open={Boolean(viewing)} onOpenChange={(open) => !open && setViewing(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          {viewing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>{viewing.trainingTitle}</DialogTitle>
+                <DialogDescription>Training request</DialogDescription>
+              </DialogHeader>
+              <DetailList
+                items={[
+                  { label: 'Status', value: <StatusBadge status={viewing.status} /> },
+                  { label: 'Priority', value: <PriorityBadge value={viewing.priority} /> },
+                  { label: 'Type', value: typeLabel(viewing) },
+                  { label: 'Requested', value: formatDate(viewing.createdAt) },
+                  {
+                    label: 'For',
+                    value:
+                      viewing.requestScope === 'TEAM' && viewing.numberOfTeamMembers
+                        ? `My team (${viewing.numberOfTeamMembers})`
+                        : (SCOPE_LABELS[viewing.requestScope] ?? viewing.requestScope),
+                  },
+                  { label: 'Delivery', value: DELIVERY_METHOD_LABELS[viewing.deliveryMethod] ?? viewing.deliveryMethod },
+                  {
+                    label: 'Preferred timeframe',
+                    value: TIMEFRAME_LABELS[viewing.preferredTimeframe] ?? viewing.preferredTimeframe,
+                  },
+                  { label: 'Duration', value: viewing.estimatedDuration },
+                  { label: 'Estimated cost', value: formatCurrency(viewing.estimatedCost) },
+                  { label: 'Provider', value: viewing.trainingProvider },
+                  { label: 'Description', value: viewing.trainingDescription, wide: true },
+                  { label: 'Business justification', value: viewing.businessJustification, wide: true },
+                  { label: 'Skills to gain', value: viewing.skillsToGain, wide: true },
+                  isRejected(viewing) && {
+                    label: 'Rejection reason',
+                    value: viewing.finalNote || viewing.hrReviewerNote || viewing.supervisorNote,
+                    wide: true,
+                  },
+                ]}
               />
-            </div>
-
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                className="flex-1"
-                onClick={(e) => handleApproval(selectedRequest.id, true, e)}
-                disabled={processingAction === 'approve'}
-              >
-                {processingAction === 'approve' ? 'Processing...' : 'Approve'}
-              </Button>
-              <Button
-                type="button"
-                className="flex-1"
-                variant="outline"
-                onClick={(e) => handleApproval(selectedRequest.id, false, e)}
-                disabled={processingAction === 'reject'}
-              >
-                {processingAction === 'reject' ? 'Processing...' : 'Reject'}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setApprovalModal({ open: false, requestId: null, type: null });
-                  setRejectionReason('');
-                }}
-                disabled={processingAction !== ''}
-              >
-                Cancel
-              </Button>
-            </div>
-          </div>
+            </>
+          ) : null}
         </DialogContent>
       </Dialog>
 
       {requestToDelete ? (
         <RequestDeleteConfirmation
-          onOpenChange={() => {
-            setRequestToDelete(null);
-          }}
+          onOpenChange={() => setRequestToDelete(null)}
           requestToDelete={requestToDelete}
           loadData={loadData}
         />

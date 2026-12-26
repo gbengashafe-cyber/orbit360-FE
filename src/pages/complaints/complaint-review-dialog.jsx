@@ -1,13 +1,12 @@
 import { complaintService } from '@/api';
 import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { FormField, fieldAria } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { logger } from '@/utils';
-import { Info, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ComplaintDetails } from './complaint-details';
@@ -22,6 +21,7 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const submittingRef = useRef(false);
 
   useEffect(() => {
@@ -29,6 +29,7 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
       setDecision('');
       setNote('');
       setError(null);
+      setFieldErrors({});
     }
   }, [open, complaint?.id]);
 
@@ -40,12 +41,12 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
   const handleSubmit = async () => {
     if (submittingRef.current) return;
 
-    if (!decision) {
-      setError('Select a decision.');
-      return;
-    }
-    if (decision === 'REJECT' && !note.trim()) {
-      setError('A reason is required when rejecting.');
+    const found = {};
+    if (!decision) found.decision = 'Select a decision';
+    if (decision === 'REJECT' && !note.trim()) found.note = 'Enter a reason for rejecting';
+    setFieldErrors(found);
+    if (Object.keys(found).length) {
+      document.getElementById(found.decision ? 'complaint-decision' : 'complaint-note')?.focus();
       return;
     }
 
@@ -53,13 +54,13 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
     setSubmitting(true);
     setError(null);
     try {
-      const response = await complaintService.reviewComplaint(complaint.id, { decision, note: note.trim() });
-      toast.success('Success', { description: response?.message ?? 'Complaint reviewed successfully' });
+      await complaintService.reviewComplaint(complaint.id, { decision, note: note.trim() });
+      toast.success(decision === 'APPROVE' ? 'Complaint sent to HR Manager' : 'Complaint rejected');
       onOpenChange(false);
       onReviewed?.();
     } catch (err) {
       logger.error({ caller: 'Review complaint', payload: { id: complaint?.id, message: err?.message } });
-      setError(err?.message || 'Unable to review this complaint. Please try again.');
+      setError(err?.message || "Couldn't record the decision. Try again.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -70,7 +71,7 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
     <Dialog open={open} onOpenChange={(value) => !submitting && onOpenChange(value)}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col gap-y-0 p-0">
         <DialogHeader className="sticky top-0 p-6 border-b bg-white">
-          <DialogTitle className="text-xl font-bold">Complaint {complaint?.reference}</DialogTitle>
+          <DialogTitle>Complaint {complaint?.reference}</DialogTitle>
           <DialogDescription>
             {showReviewForm ? 'Review the complaint and record your decision.' : 'Complaint details and approval history.'}
           </DialogDescription>
@@ -81,10 +82,16 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
 
           {showReviewForm ? (
             <div className="space-y-4 border-t pt-6">
-              <div className="space-y-2">
-                <Label htmlFor="complaint-decision">Decision</Label>
-                <Select value={decision} onValueChange={setDecision} disabled={submitting}>
-                  <SelectTrigger id="complaint-decision">
+              <FormField label="Decision" htmlFor="complaint-decision" error={fieldErrors.decision} required>
+                <Select
+                  value={decision}
+                  onValueChange={(value) => {
+                    setDecision(value);
+                    setFieldErrors({});
+                  }}
+                  disabled={submitting}
+                >
+                  <SelectTrigger {...fieldAria('complaint-decision', fieldErrors.decision)}>
                     <SelectValue placeholder="Select a decision" />
                   </SelectTrigger>
                   <SelectContent>
@@ -92,11 +99,15 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
                     <SelectItem value="REJECT">Reject</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="complaint-note">{decision === 'REJECT' ? 'Reason for rejection' : 'Note (Optional)'}</Label>
+              </FormField>
+              <FormField
+                label={decision === 'REJECT' ? 'Reason for rejection' : 'Note'}
+                htmlFor="complaint-note"
+                error={fieldErrors.note}
+                required={decision === 'REJECT'}
+              >
                 <Textarea
-                  id="complaint-note"
+                  {...fieldAria('complaint-note', fieldErrors.note)}
                   rows={3}
                   maxLength={1000}
                   value={note}
@@ -104,27 +115,21 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
                   disabled={submitting}
                   placeholder={decision === 'REJECT' ? 'This reason will be visible to the employee' : ''}
                 />
-              </div>
+              </FormField>
             </div>
           ) : null}
 
           {isOwn ? (
-            <Alert className="border-blue-200 bg-blue-50">
-              <Info className="w-4 h-4" />
-              <AlertDescription className="text-blue-700">
+            <p className="rounded-md border bg-gray-50 p-3 text-sm text-muted-foreground">
                 You submitted this complaint, so you can&apos;t review or authorize it. Another HR Officer or HR Manager must
                 act on it.
-              </AlertDescription>
-            </Alert>
+              </p>
           ) : null}
 
           {canAuthorize && awaitingAuthorization && !isOwn ? (
-            <Alert className="border-blue-200 bg-blue-50">
-              <Info className="w-4 h-4" />
-              <AlertDescription className="text-blue-700">
+            <p className="rounded-md border bg-gray-50 p-3 text-sm text-muted-foreground">
                 This complaint is awaiting your authorization. Approve or reject it from the Authorization Center.
-              </AlertDescription>
-            </Alert>
+              </p>
           ) : null}
 
           {error ? <FormSubmitErrorV1>{error}</FormSubmitErrorV1> : null}
@@ -137,10 +142,10 @@ export function ComplaintReviewDialog({ complaint, open, onOpenChange, canReview
           {showReviewForm ? (
             <Button
               onClick={handleSubmit}
-              disabled={submitting || !decision}
+              disabled={submitting}
             >
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit Decision
+              Submit decision
             </Button>
           ) : null}
         </DialogFooter>

@@ -1,7 +1,6 @@
 import { complaintService } from '@/api';
 import { DatePicker } from '@/components/shared/date-picker';
 import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { logger } from '@/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Info, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -81,17 +80,13 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
         incidentDate: values.incidentDate || null,
         witnesses: values.witnesses || null,
       });
-      toast.success('Success', {
-        description: response?.data?.reference
-          ? `Complaint ${response.data.reference} submitted successfully`
-          : (response?.message ?? 'Complaint submitted successfully'),
-      });
+      toast.success(response?.data?.reference ? `Complaint ${response.data.reference} submitted` : 'Complaint submitted');
       onOpenChange(false);
       onSuccess?.();
     } catch (error) {
       // Keep the entered values so the employee can retry.
       logger.error({ caller: 'Submit complaint', payload: { message: error?.message } });
-      setApiError(error?.message || 'Unable to submit your complaint. Please try again.');
+      setApiError(error?.message || "Couldn't submit your complaint. Try again.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -102,7 +97,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
     <Dialog open={open} onOpenChange={(value) => !submitting && onOpenChange(value)}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden overflow-y-auto flex flex-col gap-y-0 p-0">
         <DialogHeader className="sticky top-0 border-b px-6 py-4 bg-white z-10">
-          <DialogTitle>Submit a Complaint</DialogTitle>
+          <DialogTitle>Submit a complaint</DialogTitle>
           <DialogDescription>Report a workplace issue, concern or incident to HR.</DialogDescription>
         </DialogHeader>
 
@@ -115,7 +110,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                   name="complaintType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Complaint Type</FormLabel>
+                      <FormLabel>Complaint type</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value} disabled={submitting}>
                         <FormControl>
                           <SelectTrigger>
@@ -139,7 +134,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                   name="severity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Urgency Level</FormLabel>
+                      <FormLabel>Urgency</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value} disabled={submitting}>
                         <FormControl>
                           <SelectTrigger>
@@ -179,7 +174,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Detailed Description</FormLabel>
+                    <FormLabel>Description</FormLabel>
                     <FormControl>
                       <Textarea
                         rows={5}
@@ -199,7 +194,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                   name="incidentDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Incident Date (Optional)</FormLabel>
+                      <FormLabel>Incident date (optional)</FormLabel>
                       <FormControl>
                         <DatePicker
                           value={field.value}
@@ -220,7 +215,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                 name="witnesses"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Witnesses (Optional)</FormLabel>
+                    <FormLabel>Witnesses (optional)</FormLabel>
                     <FormControl>
                       <Textarea rows={2} placeholder="Names of anyone who witnessed the incident" disabled={submitting} {...field} />
                     </FormControl>
@@ -242,7 +237,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                       />
                     </FormControl>
                     <div className="space-y-1 leading-none">
-                      <FormLabel>Submit Anonymously</FormLabel>
+                      <FormLabel>Submit anonymously</FormLabel>
                       <p className="text-sm text-gray-500">HR reviewers will not see your name.</p>
                     </div>
                   </FormItem>
@@ -250,10 +245,9 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
               />
 
               {isAnonymous ? (
-                <Alert className="border-blue-200 bg-blue-50">
-                  <Info className="w-4 h-4" />
-                  <AlertDescription className="text-blue-700">{ANONYMOUS_NOTICE}</AlertDescription>
-                </Alert>
+                <p role="status" className="rounded-md border bg-gray-50 p-3 text-sm text-muted-foreground">
+                  {ANONYMOUS_NOTICE}
+                </p>
               ) : null}
 
               {apiError ? <FormSubmitErrorV1>{apiError}</FormSubmitErrorV1> : null}
@@ -268,7 +262,7 @@ export function ComplaintFormDialog({ open, onOpenChange, onSuccess }) {
                 disabled={submitting}
               >
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Submit Complaint
+                Submit complaint
               </Button>
             </DialogFooter>
           </form>

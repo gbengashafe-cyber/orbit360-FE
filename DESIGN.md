@@ -148,7 +148,11 @@ Keep the page title, description and content hierarchy consistent across feature
 
 Label above the field (13px/500), 36px inputs with gray-300 border and brand focus ring, hint or error text under the field (12px). Field errors are shown inline under the field, never in a toast.
 
-Wrap every field in `FormField` so labels and spacing match. Text inputs (`Input`), selects (`SelectTrigger`), searchable lookups (`Combobox` from `@/components/shared/combobox`) and file pickers (`FileField`) share the same 36px height, border, padding, muted placeholder and focus ring. Don't use the browser's native file control (`<Input type="file">`); use `FileField`, which shows a "Choose file" button and the selected file name.
+Wrap every field in `FormField` so labels and spacing match. Text inputs (`Input`), selects (`SelectTrigger`), searchable lookups (`Combobox` from `@/components/shared/combobox`) and file pickers (`FileField`) share the same 36px height, border, padding, muted placeholder and focus ring. Don't use the browser's native file control (`<Input type="file">`); use `FileField`, which shows a "Choose file" button and the selected file name, or `MultiFileField` for several files, each with its own remove button.
+
+- **Side sheet forms:** use `FormSheet`. The title and buttons stay in view, clicking outside doesn't discard what was typed, and a failed request is shown above the buttons.
+- **Validation:** no browser pop-ups and no single banner for field errors. Spread `fieldAria(id, error)` on the control so its message is announced; on submit, focus moves to the first invalid field.
+- **Read-only values** (employee facts in a form, a details dialog) use `DetailList`.
 
 ### Select (single value from a list)
 
@@ -160,6 +164,7 @@ Same height and border as text inputs; a check marks the chosen option; lists lo
 - Actions that don't apply to a row are hidden from its menu.
 - Items are text only. The destructive item is last, in red, and ends with "…" when it opens a confirmation.
 - Clicking anywhere on a row opens its details. A table with only one possible action has no menu; the whole row is clickable.
+- Clickable rows use `rowOpenProps(open)`, so Enter opens them and Enter on the `⋯` button only opens the menu.
 
 ### Date picker (`DatePicker`, `DateRangePicker`)
 
@@ -169,7 +174,8 @@ Replaces the native `<input type="date">`. The field shows `02 Dec 2026`; the ca
 
 - Title is a question or a task; description says what will happen.
 - Buttons say exactly what they do ("Keep request" / "Cancel request", never "Yes" / "No"). Primary action on the right; footer on a gray-50 band.
-- Forms longer than one screen open in a side sheet instead.
+- Forms longer than one screen open in a side sheet instead (`FormSheet`).
+- Closing a dialog or sheet returns focus to the row or button that opened it. The shared `Dialog` and `Sheet` do this.
 
 ### Toasts (Sonner only)
 
@@ -217,6 +223,8 @@ Badges show a dot plus a sentence-case label, never raw values like `PENDING_REV
 | neutral | Cancelled · Draft                                                                                   | `CANCELLED`, `draft`                                                                                                       |
 
 New statuses are added to the map in `src/components/system/status.js`, not styled locally (no new `getStatusColor` functions). Unknown values render as a neutral badge with a readable label.
+
+Priority and urgency (low to critical) use `PriorityBadge`: the same tones, without the dot, so they aren't read as a status.
 
 ## 8. Icons
 

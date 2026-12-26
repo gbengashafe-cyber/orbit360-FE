@@ -1,13 +1,15 @@
 import { trainingService } from '@/api';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { DataPanel, PageHeader } from '@/components/system';
+import { DataPanel, PageHeader, PriorityBadge, StatusBadge, formatDate, rowOpenProps } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLoad } from '@/hooks/use-load';
-import { RefreshCw, ViewIcon } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { getStatusColor } from '../../authorization-center/authorization-center.util';
-import { format } from 'date-fns';
+import {
+  REVIEW_SCOPE_LABELS,
+  TIMEFRAME_LABELS,
+  TRAINING_TYPE_LABELS,
+} from '@/pages/training-requests/training.constants';
 import { TrainingRequestReviewForm } from './training-request-review-form';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 
@@ -92,32 +94,23 @@ export function TrainingRequestReview() {
                 <TableHead>Priority</TableHead>
                 <TableHead>Scope</TableHead>
                 <TableHead>Timeframe</TableHead>
-                <TableHead>Date Submitted</TableHead>
+                <TableHead>Submitted</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {trainingRequests.map((_request) => (
-                <TableRow key={_request.id}>
+                <TableRow key={_request.id} {...rowOpenProps(() => handleEdit(_request))}>
                   <TableCell>{getEmployeeName(_request?.employee)}</TableCell>
-                  <TableCell className="capitalize">{_request.trainingType}</TableCell>
-                  <TableCell>{_request.priority}</TableCell>
-                  <TableCell>{_request.requestScope}</TableCell>
-                  <TableCell>{_request.preferredTimeframe}</TableCell>
-                  <TableCell>{format(_request.createdAt, 'dd-MMM-yyyy')}</TableCell>
+                  <TableCell>{TRAINING_TYPE_LABELS[_request.trainingType] ?? _request.trainingType}</TableCell>
                   <TableCell>
-                    <Badge className={getStatusColor(_request.status?.toLowerCase())}>
-                      {_request.status.replace('_', ' ')}
-                    </Badge>
+                    <PriorityBadge value={_request.priority} />
                   </TableCell>
+                  <TableCell>{REVIEW_SCOPE_LABELS[_request.requestScope] ?? _request.requestScope}</TableCell>
+                  <TableCell>{TIMEFRAME_LABELS[_request.preferredTimeframe] ?? _request.preferredTimeframe}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(_request.createdAt)}</TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => handleEdit(_request)}>
-                        <ViewIcon />
-                        View
-                      </Button>
-                    </div>
+                    <StatusBadge status={_request.status} />
                   </TableCell>
                 </TableRow>
               ))}

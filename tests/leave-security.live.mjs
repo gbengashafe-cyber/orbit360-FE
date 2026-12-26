@@ -228,24 +228,25 @@ try {
     'The employee leave list exposed another employee request',
   );
   const eligibleRow = page.getByRole('row').filter({ hasText: '15 Feb 2027' }).filter({ hasText: 'Pending' });
-  await eligibleRow.getByRole('button', { name: 'Delete', exact: true }).waitFor({ timeout: 20_000 });
+  await eligibleRow.getByRole('button', { name: /^Actions for/ }).waitFor({ timeout: 20_000 });
   await page.screenshot({ path: join(screenshots, 'desktop-owner-eligible-cancellation.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(screenshots, 'mobile-owner-eligible-cancellation.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  await eligibleRow.getByRole('button', { name: 'Delete', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete Leave Request' });
+  await eligibleRow.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete request…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this leave request?' });
   await dialog.waitFor();
   const deleteResponsePromise = page.waitForResponse(
     (response) => response.url().includes('/api/v1/leaves/') && response.request().method() === 'DELETE',
   );
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete request', exact: true }).click();
   const deleteResponse = await deleteResponsePromise;
   assert.ok(deleteResponse.url().endsWith(`/api/v1/leaves/${ownerPendingId}`), deleteResponse.url());
   assert.equal(deleteResponse.status(), 200, await deleteResponse.text());
-  await page.getByText('Leave request deleted successfully', { exact: false }).waitFor({ timeout: 10_000 });
+  await page.getByText('Leave request deleted', { exact: false }).waitFor({ timeout: 10_000 });
   assert.equal(await one('SELECT id FROM leaves WHERE id=?', [ownerPendingId]), null);
 
   await page.reload();

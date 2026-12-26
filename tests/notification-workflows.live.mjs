@@ -157,6 +157,15 @@ async function selectOption(page, trigger, option) {
   await trigger.click();
   await page.getByRole('option', { name: option, exact: false }).first().click();
 }
+// Picks a day in the shared date picker.
+async function pickDate(page, trigger, iso) {
+  const [year, month, day] = iso.split('-').map(Number);
+  await trigger.click();
+  const calendar = page.getByRole('dialog').last();
+  await calendar.locator('select[name=years]').selectOption(String(year));
+  await calendar.locator('select[name=months]').selectOption(String(month - 1));
+  await calendar.locator('button[name=day]:not(.day-outside)').getByText(String(day), { exact: true }).first().click();
+}
 async function cleanup() {
   if (created.seedNotificationId) await db.execute('DELETE FROM notifications WHERE id=?', [created.seedNotificationId]);
   const entities = [
@@ -247,15 +256,15 @@ try {
   console.log('LIVE REV5 B: Loan submission, sequential review and rejection outcome');
   await login(actor, 'test-employee@gmail.com');
   await goto(actor, '/employee-cooperative', 'Cooperative / thrift and loans');
-  await actor.getByRole('button', { name: 'Initiate new request' }).click();
+  await actor.getByRole('button', { name: 'New loan request' }).click();
   const loanDialog = actor.getByRole('dialog');
   await loanDialog.waitFor();
   await selectOption(actor, loanDialog.getByRole('combobox').first(), 'Personal');
-  await loanDialog.getByLabel('Loan Amount').fill('54321');
-  await loanDialog.getByLabel('Tenure (Months)').fill('2');
-  await loanDialog.getByLabel('Date Needed').fill(tomorrow);
-  await loanDialog.getByLabel('Note (Optional)').fill(tag);
-  await loanDialog.getByRole('button', { name: 'Create Loan' }).click();
+  await loanDialog.getByLabel(/^Loan amount/).fill('54321');
+  await loanDialog.getByLabel(/^Tenure/).fill('2');
+  await pickDate(actor, loanDialog.locator('#startDate'), tomorrow);
+  await loanDialog.getByLabel('Note').fill(tag);
+  await loanDialog.getByRole('button', { name: 'Submit request' }).click();
   const loan = await waitRow(
     'SELECT id,status FROM loans WHERE employee_id=? AND employee_note=? ORDER BY id DESC LIMIT 1',
     [employee.employeeId, tag],
@@ -298,13 +307,17 @@ try {
   console.log('LIVE REV5 B: Exit submission and rejection outcome');
   await login(actor, 'test-employee@gmail.com');
   await goto(actor, '/exit-management', 'Exit management');
-  await actor.getByRole('button', { name: 'Initiate Exit Process' }).click();
-  const exitDialog = actor.getByRole('dialog');
-  await exitDialog.locator('#last_working_date').fill(tomorrow);
-  await exitDialog.getByPlaceholder(/Please list all company assets/).fill(`No assets assigned - ${tag}`);
-  await exitDialog.getByRole('button', { name: 'Submit Exit Form' }).click();
-  const exitConfirmDialog = actor.getByRole('dialog').filter({ hasText: 'Confirm Resignation Submission' });
-  await exitConfirmDialog.getByRole('button', { name: 'Confirm Submission' }).click();
+  await actor.getByRole('button', { name: 'Start exit request' }).click();
+  const exitDialog = actor.getByRole('dialog', { name: 'Exit request', exact: true });
+  const nextStep = exitDialog.getByRole('button', { name: 'Continue' });
+  await pickDate(actor, exitDialog.locator('#last_working_date'), tomorrow);
+  await nextStep.click();
+  await nextStep.click();
+  await exitDialog.locator('#assets_to_return').fill(`No assets assigned - ${tag}`);
+  await nextStep.click();
+  await exitDialog.getByRole('button', { name: 'Submit exit request' }).click();
+  const exitConfirmDialog = actor.getByRole('dialog', { name: 'Submit your exit request?' });
+  await exitConfirmDialog.getByRole('button', { name: 'Submit exit request' }).click();
   const exit = await waitRow(
     'SELECT id,status FROM exits WHERE employee_id=? AND assets_to_return LIKE ? ORDER BY created_at DESC LIMIT 1',
     [employee.employeeId, `%${tag}%`],
@@ -345,8 +358,8 @@ try {
   const complaintDialog = actor.getByRole('dialog');
   await selectOption(actor, complaintDialog.getByRole('combobox').nth(0), 'Safety');
   await complaintDialog.getByLabel('Subject').fill(tag);
-  await complaintDialog.getByLabel('Detailed Description').fill('Synthetic live complaint used to verify confidential reviewer notification delivery.');
-  await complaintDialog.getByRole('button', { name: 'Submit Complaint' }).click();
+  await complaintDialog.getByLabel('Description').fill('Synthetic live complaint used to verify confidential reviewer notification delivery.');
+  await complaintDialog.getByRole('button', { name: 'Submit complaint' }).click();
   const complaint = await waitRow(
     'SELECT id,status FROM complaints WHERE employee_id=? AND title=? ORDER BY id DESC LIMIT 1',
     [employee.employeeId, tag],
@@ -369,11 +382,11 @@ try {
 
   await goto(reviewer, '/complaint-management', 'Staff complaints');
   const complaintRow = reviewer.locator('tbody tr').filter({ hasText: tag }).first();
-  await complaintRow.getByRole('button', { name: 'Review' }).click();
+  await complaintRow.click();
   const complaintReviewDialog = reviewer.getByRole('dialog');
   await selectOption(reviewer, complaintReviewDialog.getByRole('combobox'), 'Reject');
-  await complaintReviewDialog.getByLabel('Reason for rejection').fill('Revision 5 confidential rejection outcome');
-  await complaintReviewDialog.getByRole('button', { name: 'Submit Decision' }).click();
+  await complaintReviewDialog.getByLabel(/^Reason for rejection/).fill('Revision 5 confidential rejection outcome');
+  await complaintReviewDialog.getByRole('button', { name: 'Submit decision' }).click();
   await waitRow('SELECT id FROM complaints WHERE id=? AND status="REJECTED_BY_REVIEWER"', [created.complaintId], 'rejected complaint');
   await waitEvent('COMPLAINT_REJECTED', created.complaintId, employee.userId);
 
@@ -402,20 +415,19 @@ try {
     });
     window.__rev5ToastObserver.observe(document.body, { childList: true, subtree: true });
   });
-  await actor.getByRole('button', { name: 'Request Training' }).click();
+  await actor.getByRole('button', { name: 'New training request' }).click();
   const trainingDialog = actor.getByRole('dialog');
-  const trainingCombos = trainingDialog.getByRole('combobox');
-  await selectOption(actor, trainingCombos.nth(0), 'Technical Skills');
+  await selectOption(actor, trainingDialog.locator('#trainingType'), 'Technical skills');
   await trainingDialog.locator('#trainingTitle').fill(tag);
   await trainingDialog.locator('#trainingDescription').fill('Live direct-action toast suppression verification');
   await trainingDialog.locator('#businessJustification').fill('Revision 5 notification acceptance');
   await trainingDialog.locator('#skillsToGain').fill('Notification verification');
-  await selectOption(actor, trainingCombos.nth(3), 'Online');
-  await selectOption(actor, trainingCombos.nth(4), 'Within 1 Month');
+  await selectOption(actor, trainingDialog.locator('#deliveryMethod'), 'Online');
+  await selectOption(actor, trainingDialog.locator('#preferredTimeframe'), 'Within 1 month');
   await trainingDialog.locator('#estimatedDuration').fill('4 hours');
   await trainingDialog.locator('#estimatedCost').fill('500');
   await trainingDialog.locator('#trainingProvider').fill('Synthetic provider');
-  await trainingDialog.getByRole('button', { name: 'Submit Request' }).click();
+  await trainingDialog.getByRole('button', { name: 'Submit request' }).click();
   const training = await waitRow(
     'SELECT id FROM training_requests WHERE employee_id=? AND training_title=? ORDER BY created_at DESC LIMIT 1',
     [employee.employeeId, tag],

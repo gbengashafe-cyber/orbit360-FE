@@ -1,6 +1,6 @@
 import { apiClient } from '@/api/apiClient';
 import { notificationService } from '@/api/notification.service';
-import { PageHeader, StatCard, StatusBadge, formatDate, formatDateTime } from '@/components/system';
+import { PageHeader, StatCard, StatusBadge, formatDate, formatDateTime, formatPeriod } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,7 +73,7 @@ export function PersonalDashboard() {
   const employee = summary?.employee;
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const cards = [['Available annual leave', summary?.leaveBalance == null ? 'Unavailable' : `${summary.leaveBalance} days`, '/leave-management'], ['Pending requests', summary?.pendingRequests ?? 'Unavailable', '#recent-requests'], ['Active loans', summary?.activeLoans ?? 'Unavailable', '/employee-cooperative'], ['Latest payslip', summary?.latestPayslip ?? '—', '/my-payslips']];
+  const cards = [['Available annual leave', summary?.leaveBalance == null ? 'Unavailable' : `${summary.leaveBalance} days`, '/leave-management'], ['Pending requests', summary?.pendingRequests ?? 'Unavailable', '#recent-requests'], ['Active loans', summary?.activeLoans ?? 'Unavailable', '/employee-cooperative'], ['Latest payslip', formatPeriod(summary?.latestPayslip), '/my-payslips']];
   return <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
     <PageHeader title={`${greeting}${employee?.firstName ? `, ${employee.firstName}` : ''}`} description={`Your personal HR workspace · ${formatDate(new Date())}`} />
     {summaryState === 'loading' ? <Skeleton className="h-36 w-full" aria-label="Loading dashboard summary" /> : summaryState === 'error' ? <ErrorState message="Your dashboard could not be loaded." onRetry={loadSummary} /> : !employee ? <p>No employee profile is linked to your account.</p> : <>

@@ -14,6 +14,7 @@ import {
   StatusBadge,
   formatDate,
   formatDateRange,
+  rowOpenProps,
 } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -187,13 +188,7 @@ export default function LeaveApprovalsPage() {
               </TableHeader>
               <TableBody>
                 {filteredRequests.map((request) => (
-                  <TableRow
-                    key={request.id}
-                    className="cursor-pointer"
-                    tabIndex={0}
-                    onClick={() => openDetails(request)}
-                    onKeyDown={(event) => event.key === 'Enter' && openDetails(request)}
-                  >
+                  <TableRow key={request.id} {...rowOpenProps(() => openDetails(request))}>
                     <TableCell className="font-medium">{employeeName(request)}</TableCell>
                     <TableCell className="capitalize">{String(request.type || '').replaceAll('_', ' ')}</TableCell>
                     <TableCell>{formatDateRange(request.startDate, request.endDate)}</TableCell>

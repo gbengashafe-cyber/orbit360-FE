@@ -1,93 +1,85 @@
 import { apiClient, apiRoutes } from '@/api';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog, DataPanel, DetailList, PageHeader, StatusBadge, formatDate } from '@/components/system';
 import { Button } from '@/components/ui/button';
-import { DataPanel, PageHeader } from '@/components/system';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
 import { useLoad } from '@/hooks/use-load';
-import { showToast } from '@/utils/toast';
-import {
-  AlertCircle,
-  AlertTriangle,
-  Briefcase,
-  Calendar,
-  Hand,
-  Landmark,
-  Shield,
-  Star,
-  User as UserIcon,
-  XCircle,
-} from 'lucide-react';
+import { logger } from '@/utils';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
-import { FormSubmitErrorV1 } from '../shared/submit-error';
+import { ExitForm } from './ExitForm';
+import { ASSET_RETURN_LABELS, HANDOVER_LABELS } from './exit.constants';
 
-const FormSection = ({ title, icon, children }) => (
-  <Card>
-    <CardHeader className="bg-gray-50 p-4 rounded-t-lg">
-      <CardTitle className="flex items-center gap-2 text-base">
-        {icon}
-        {title}
-      </CardTitle>
-    </CardHeader>
-    <CardContent className="p-4 space-y-4">{children}</CardContent>
-  </Card>
-);
+const CLEARANCES = [
+  ['itAdminClearance', 'IT/Admin'],
+  ['supervisorClearance', 'Supervisor'],
+  ['financeClearance', 'Finance'],
+  ['hrClearance', 'HR'],
+];
 
-const ApprovalStatusDisplay = ({ title, status, date, comments }) => {
-  return (
-    <div>
-      <h4 className="font-semibold">{title}</h4>
-      <div className="mt-2 p-3 bg-gray-50 rounded-lg border">
-        <div className="flex justify-between items-center">
-          <p>Status:</p>
-          <Badge className={getStatusColor(status)}>{status?.replace('_', ' ').toUpperCase() || 'PENDING'}</Badge>
-        </div>
-        {date && <p className="text-sm text-gray-500 mt-1">Date: {new Date(date).toLocaleDateString()}</p>}
-        {comments && <p className="text-sm text-gray-600 mt-2 border-t pt-2">Comments: {comments}</p>}
-      </div>
-    </div>
-  );
+const normalizeStatus = (value) => (value || '').toString().toLowerCase();
+const isDecided = (value) => ['approved', 'rejected'].includes(normalizeStatus(value));
+
+const decisionStatus = (request, recorded) => {
+  if (recorded) return recorded;
+  return isDecided(request.status) ? normalizeStatus(request.status) : 'pending';
 };
+
+const itStatus = (request) => {
+  if (request.itClearanceStatus) return request.itClearanceStatus;
+  if (CLEARANCES.every(([field]) => request[field]) || normalizeStatus(request.status) === 'approved') return 'cleared';
+  return normalizeStatus(request.status) === 'rejected' ? 'rejected' : 'pending';
+};
+
+// HR decision, IT clearance and final approval, each with the date it was recorded.
+const getApprovals = (request) => {
+  const hr = decisionStatus(request, request.hrApprovalStatus);
+  const it = itStatus(request);
+  const final = decisionStatus(request, request.finalApprovalStatus);
+  return [
+    {
+      title: 'HR department',
+      status: hr,
+      date: request.hrApprovalDate || (isDecided(hr) ? request.updatedAt : null),
+      note: request.hrComments,
+    },
+    {
+      title: 'IT and assets',
+      status: it,
+      date: request.itClearanceDate || (normalizeStatus(it) === 'cleared' ? request.updatedAt : null),
+      note: request.itComments,
+    },
+    {
+      title: 'Final approval',
+      status: final,
+      date: request.finalApprovalDate || (isDecided(final) ? request.updatedAt : null),
+      note: request.finalApprovalBy ? `By ${request.finalApprovalBy}` : null,
+    },
+  ];
+};
+
+function StatusSelect({ label, value, options, onChange }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(options).map(([key, optionLabel]) => (
+          <SelectItem key={key} value={key}>
+            {optionLabel}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }) {
   const [showForm, setShowForm] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [pendingSubmitData, setPendingSubmitData] = useState(null);
-  const [showHandoverWarning, setShowHandoverWarning] = useState(false);
-  const [pendingHandoverStatus, setPendingHandoverStatus] = useState(null);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [showDelete, setShowDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [submitError, setSubmitError] = useState(null);
-
-  const [formData, setFormData] = useState({
-    last_working_date: '',
-    handover_status: 'in_progress',
-    handover_details: '',
-    handover_recipient_name: '',
-    handover_recipient_contact: '',
-    outstanding_tasks: '',
-    outstanding_approvals: '',
-    assets_to_return: '',
-    asset_return_status: 'pending_return',
-    salary_balance_notes: '',
-    loan_deduction_notes: '',
-    leave_encashment_request: false,
-    pension_processing_notes: '',
-    overall_experience_rating: 3,
-    positive_experience: '',
-    areas_for_improvement_org: '',
-    would_recommend_org: false,
-  });
+  const [pendingHandoverStatus, setPendingHandoverStatus] = useState(null);
 
   const {
     data: exitsData,
@@ -95,689 +87,149 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     error: loadError,
     reload,
   } = useLoad(useCallback(() => apiClient.get(apiRoutes.GetExitsByEmployee(employee.id)), [employee.id]));
-  const resignationRequests = Array.isArray(exitsData?.data) ? exitsData.data : [];
-  // Keeps the form and checklist in place while an update is confirmed.
+  const requests = Array.isArray(exitsData?.data) ? exitsData.data : [];
+  const activeRequest = requests.find((request) => !['completed', 'withdrawn', 'rejected'].includes(request.status));
+  // Keeps the checklist in place while an update is confirmed.
   const loadData = () => reload({ silent: true });
 
-  const handleDelete = (requestId) => {
-    setPendingDeleteId(requestId);
-    setShowDeleteModal(true);
-  };
-
   const confirmDelete = async () => {
-    if (!pendingDeleteId) return;
-
     setIsDeleting(true);
     try {
-      await apiClient.delete(apiRoutes.DeleteExit(pendingDeleteId));
-      showToast.success('Exit request deleted successfully');
-      setShowDeleteModal(false);
-      setPendingDeleteId(null);
+      await apiClient.delete(apiRoutes.DeleteExit(activeRequest.id));
+      toast('Exit request deleted');
+      setShowDelete(false);
       loadData();
-      if (onUpdate) onUpdate();
+      onUpdate?.();
     } catch (error) {
-      console.error('Error deleting exit request:', error);
-      showToast.error('Failed to delete exit request. Please try again.');
+      logger.error({ caller: 'Delete exit request', payload: error });
+      toast.error("Couldn't delete the exit request", { description: error?.message });
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const calculateNoticePeriod = (resignationDate, lastWorkingDate) => {
-    if (!resignationDate || !lastWorkingDate) return 0;
-    const start = new Date(resignationDate);
-    const end = new Date(lastWorkingDate);
-    const diffTime = Math.abs(end - start);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    setSubmitError(null);
-
-    if (!formData.last_working_date) {
-      setSubmitError('Last Working Date is required');
-      return;
-    }
-    if (!formData.assets_to_return || formData.assets_to_return.trim() === '') {
-      setSubmitError('Please list your assets or write "None" if no assets assigned');
-      return;
-    }
-
-    const resignationDate = new Date().toISOString().split('T')[0];
-    const noticePeriod = formData.last_working_date ? calculateNoticePeriod(resignationDate, formData.last_working_date) : 0;
-
-    const resignationData = {
-      employeeId: employee.id,
-      employeeName: `${employee.firstName} ${employee.lastName}`,
-      employeeDepartment: employee.departmentName,
-      employeeEmail: employee.email,
-      position: typeof employee.jobRole === 'object' ? employee.jobRole?.title : employee.jobRole,
-      resignationDate: resignationDate,
-      lastWorkingDate: formData.last_working_date,
-      noticePeriod: noticePeriod,
-      handoverStatus: formData.handover_status,
-      handoverDetails: formData.handover_details,
-      handoverRecipientName: formData.handover_recipient_name,
-      handoverRecipientContact: formData.handover_recipient_contact,
-      outstandingTasks: formData.outstanding_tasks,
-      outstandingApprovals: formData.outstanding_approvals,
-      assetsToReturn: formData.assets_to_return,
-      assetReturnStatus: formData.asset_return_status,
-      salaryBalanceNotes: formData.salary_balance_notes,
-      loanDeductionNotes: formData.loan_deduction_notes,
-      leaveEncashmentRequest: formData.leave_encashment_request,
-      pensionProcessingNotes: formData.pension_processing_notes,
-      overallExperienceRating: formData.overall_experience_rating,
-      positiveExperience: formData.positive_experience,
-      areasForImprovementOrg: formData.areas_for_improvement_org,
-      wouldRecommendOrg: formData.would_recommend_org,
-      status: 'submitted',
-      employeeSignatureDate: new Date().toISOString().split('T')[0],
-    };
-
-    setPendingSubmitData(resignationData);
-    setShowConfirmModal(true);
-  };
-
-  const confirmSubmit = async () => {
-    if (!pendingSubmitData) return;
-
-    setIsSubmitting(true);
+  const updateRequest = async (changes, name) => {
     try {
-      await apiClient.post(apiRoutes.CreateExit, pendingSubmitData);
-      setShowConfirmModal(false);
-      setShowForm(false);
-      resetForm();
+      await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), changes);
+      toast.success(`${name} updated`);
       loadData();
-      toast.success('Resignation submitted successfully. HR will be notified.');
-      if (onUpdate) onUpdate();
     } catch (error) {
-      console.error('Error submitting resignation:', error);
-      const errorMsg = error?.response?.data?.message || error.message || 'Failed to submit resignation';
-      toast.error(errorMsg);
-    } finally {
-      setIsSubmitting(false);
-      setPendingSubmitData(null);
+      logger.error({ caller: 'Update exit request', payload: error });
+      toast.error(`Couldn't update the ${name.toLowerCase()}`, { description: error?.message });
     }
   };
 
-  const resetForm = () => {
-    setFormData({
-      last_working_date: '',
-      handover_status: 'in_progress',
-      handover_details: '',
-      handover_recipient_name: '',
-      handover_recipient_contact: '',
-      outstanding_tasks: '',
-      outstanding_approvals: '',
-      assets_to_return: '',
-      asset_return_status: 'pending_return',
-      salary_balance_notes: '',
-      loan_deduction_notes: '',
-      leave_encashment_request: false,
-      pension_processing_notes: '',
-      overall_experience_rating: 3,
-      positive_experience: '',
-      areas_for_improvement_org: '',
-      would_recommend_org: false,
-    });
-  };
-
-  const handleHandoverStatusChange = (value) => {
-    // Show warning modal for incomplete statuses
-    if (value === 'in_progress' || value === 'no') {
-      setPendingHandoverStatus(value);
-      setShowHandoverWarning(true);
-    } else if (value === 'yes') {
-      // Allow "Completed" status directly
-      setFormData({ ...formData, handover_status: value });
-      showToast.success('Handover status set to Completed');
-    }
+  const handleHandoverStatus = (value) => {
+    if (value === 'yes') updateRequest({ handoverStatus: value }, 'Handover status');
+    else setPendingHandoverStatus(value);
   };
 
   const confirmHandoverStatus = () => {
-    if (pendingHandoverStatus) {
-      setFormData({ ...formData, handover_status: pendingHandoverStatus });
-      const statusLabel = pendingHandoverStatus === 'in_progress' ? 'In Progress' : 'Not Started';
-      showToast.success(`Handover status updated to ${statusLabel}`);
-    }
-    setShowHandoverWarning(false);
+    updateRequest({ handoverStatus: pendingHandoverStatus }, 'Handover status');
     setPendingHandoverStatus(null);
   };
 
-  const handleHandoverStatusChangeInProgress = async (value) => {
-    // Show warning modal for incomplete statuses
-    if (value === 'in_progress' || value === 'no') {
-      setPendingHandoverStatus(value);
-      setShowHandoverWarning(true);
-    } else if (value === 'yes') {
-      // Allow "Completed" status directly and update
-      try {
-        await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
-          handoverStatus: value,
-        });
-        showToast.success('Handover status updated successfully');
-        loadData();
-      } catch (error) {
-        console.error('Error updating handover status:', error);
-        showToast.error('Failed to update handover status');
-      }
-    }
-  };
-
-  const confirmHandoverStatusInProgress = async () => {
-    if (!pendingHandoverStatus || !activeRequest) return;
-
-    try {
-      await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
-        handoverStatus: pendingHandoverStatus,
-      });
-      showToast.success('Handover status updated. Please see your supervisor for completion.');
-      loadData();
-    } catch (error) {
-      console.error('Error updating handover status:', error);
-      showToast.error('Failed to update handover status');
-    } finally {
-      setShowHandoverWarning(false);
-      setPendingHandoverStatus(null);
-    }
-  };
-
-  const handleDepartmentClearanceChange = async (field, checked) => {
-    if (!activeRequest?.id) return;
-
-    try {
-      await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
-        [field]: checked,
-      });
-      showToast.success('Clearance updated successfully');
-      loadData();
-    } catch (error) {
-      console.error('Error updating clearance:', error);
-      showToast.error('Failed to update clearance');
-    }
-  };
-
-  const activeRequest = resignationRequests.find((r) => !['completed', 'withdrawn', 'rejected'].includes(r.status));
-
-  const normalizeStatus = (value) => (value || '').toString().toLowerCase();
-  const isApprovedStatus = (value) => normalizeStatus(value) === 'approved';
-  const isRejectedStatus = (value) => normalizeStatus(value) === 'rejected';
-  const isClearedStatus = (value) => normalizeStatus(value) === 'cleared';
-
-  const deriveHrStatus = (request) => {
-    if (request?.hrApprovalStatus) return request.hrApprovalStatus;
-    if (isApprovedStatus(request?.status)) return 'approved';
-    if (isRejectedStatus(request?.status)) return 'rejected';
-    return 'pending';
-  };
-
-  const deriveItStatus = (request) => {
-    if (request?.itClearanceStatus) return request.itClearanceStatus;
-    const allClearancesCompleted = Boolean(
-      request?.itAdminClearance && request?.supervisorClearance && request?.financeClearance && request?.hrClearance,
-    );
-    if (allClearancesCompleted || isApprovedStatus(request?.status)) return 'cleared';
-    if (isRejectedStatus(request?.status)) return 'rejected';
-    return 'pending';
-  };
-
-  const deriveFinalStatus = (request) => {
-    if (request?.finalApprovalStatus) return request.finalApprovalStatus;
-    if (isApprovedStatus(request?.status)) return 'approved';
-    if (isRejectedStatus(request?.status)) return 'rejected';
-    return 'pending';
-  };
-
-  const hrStatusDisplay = activeRequest ? deriveHrStatus(activeRequest) : 'pending';
-  const itStatusDisplay = activeRequest ? deriveItStatus(activeRequest) : 'pending';
-  const finalStatusDisplay = activeRequest ? deriveFinalStatus(activeRequest) : 'pending';
-
-  const hrStatusDate =
-    activeRequest?.hrApprovalDate ||
-    (['approved', 'rejected'].includes(normalizeStatus(hrStatusDisplay)) ? activeRequest?.updatedAt : null);
-  const itStatusDate = activeRequest?.itClearanceDate || (isClearedStatus(itStatusDisplay) ? activeRequest?.updatedAt : null);
-  const finalStatusDate =
-    activeRequest?.finalApprovalDate ||
-    (['approved', 'rejected'].includes(normalizeStatus(finalStatusDisplay)) ? activeRequest?.updatedAt : null);
+  const handoverStatus = activeRequest?.handoverStatus || 'in_progress';
+  const assetStatus = activeRequest?.assetReturnStatus || 'pending_return';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Exit management" description="Submit and track your offboarding process." />
-        {/* Hidden until the exit records are known, so a failed load can't lead to a second request. */}
-        {exitsData && !activeRequest && (
-          <Dialog open={showForm} onOpenChange={setShowForm}>
-            <DialogTrigger asChild>
-              <Button>
-                Initiate Exit Process
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Exit Process & Offboarding Form</DialogTitle>
-              </DialogHeader>
-              <Alert className="border-orange-200 bg-orange-50">
-                <AlertCircle className="h-4 w-4 text-orange-600" />
-                <AlertDescription className="text-orange-700">
-                  Please complete all sections to the best of your ability. While not mandatory, complete information ensures a
-                  smooth exit process.
-                </AlertDescription>
-              </Alert>
-              <form onSubmit={handleSubmit} className="space-y-6 pt-4">
-                <FormSection title="Personal / Identification Details" icon={<UserIcon className="text-blue-600" />}>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <Label>Full Name:</Label>
-                      <p>
-                        {employee.firstName} {employee.lastName}
-                      </p>
-                    </div>
-                    <div>
-                      <Label>Employee ID:</Label>
-                      <p>{employee.staffId || 'N/A'}</p>
-                    </div>
-                    <div>
-                      <Label>Department:</Label>
-                      <p>{employee.departmentName}</p>
-                    </div>
-                    <div>
-                      <Label>Job Title:</Label>
-                      <p>{typeof employee.jobRole === 'object' ? employee.jobRole?.title : employee.jobRole}</p>
-                    </div>
-                  </div>
-                </FormSection>
-
-                <FormSection title="Resignation Details" icon={<Calendar className="text-blue-600" />}>
-                  <div>
-                    <Label htmlFor="last_working_date">Proposed Last Working Day</Label>
-                    <Input
-                      id="last_working_date"
-                      type="date"
-                      value={formData.last_working_date}
-                      onChange={(e) => setFormData({ ...formData, last_working_date: e.target.value })}
-                    />
-                  </div>
-                </FormSection>
-
-                <FormSection title="Handover & Work Transition" icon={<Hand className="text-blue-600" />}>
-                  <div>
-                    <Label>Handover Status</Label>
-                    <Select value={formData.handover_status} onValueChange={handleHandoverStatusChange}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="in_progress">In Progress</SelectItem>
-                        <SelectItem value="yes">Completed</SelectItem>
-                        <SelectItem value="no">Not Started</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Handover Details (tasks, projects, responsibilities)</Label>
-                    <Textarea
-                      value={formData.handover_details}
-                      onChange={(e) => setFormData({ ...formData, handover_details: e.target.value })}
-                      rows={3}
-                    />
-                  </div>
-                  <div>
-                    <Label>Name of Handover Recipient</Label>
-                    <Input
-                      value={formData.handover_recipient_name}
-                      onChange={(e) => setFormData({ ...formData, handover_recipient_name: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label>Recipient Contact</Label>
-                    <Input
-                      value={formData.handover_recipient_contact}
-                      onChange={(e) => setFormData({ ...formData, handover_recipient_contact: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label>Outstanding Tasks / Projects</Label>
-                    <Textarea
-                      value={formData.outstanding_tasks}
-                      onChange={(e) => setFormData({ ...formData, outstanding_tasks: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div>
-                    <Label>Outstanding Approvals or Deliverables</Label>
-                    <Textarea
-                      value={formData.outstanding_approvals}
-                      onChange={(e) => setFormData({ ...formData, outstanding_approvals: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                </FormSection>
-
-                <FormSection title="Asset & Company Property Return" icon={<Briefcase className="text-blue-600" />}>
-                  <div>
-                    <Label>
-                      List of items to return (laptops, phones, ID cards, etc.) <span className="text-red-500">*</span>
-                    </Label>
-                    <Textarea
-                      value={formData.assets_to_return}
-                      onChange={(e) => setFormData({ ...formData, assets_to_return: e.target.value })}
-                      rows={3}
-                      placeholder="Please list all company assets in your possession. If none, write 'None' or 'No assets assigned'"
-                    />
-                  </div>
-                  <div>
-                    <Label>Asset Return Status</Label>
-                    <Select
-                      value={formData.asset_return_status}
-                      onValueChange={(value) => setFormData({ ...formData, asset_return_status: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="not_applicable">Not Applicable (No Assets Assigned)</SelectItem>
-                        <SelectItem value="pending_return">Pending Return</SelectItem>
-                        <SelectItem value="returned">Returned</SelectItem>
-                        <SelectItem value="not_returned">Not Returned</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </FormSection>
-
-                <FormSection title="Financial & Benefits Clearance" icon={<Landmark className="text-blue-600" />}>
-                  <div>
-                    <Label>Notes on Salary/Allowance Balance</Label>
-                    <Textarea
-                      value={formData.salary_balance_notes}
-                      onChange={(e) => setFormData({ ...formData, salary_balance_notes: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div>
-                    <Label>Notes on Loan or Advance Deductions</Label>
-                    <Textarea
-                      value={formData.loan_deduction_notes}
-                      onChange={(e) => setFormData({ ...formData, loan_deduction_notes: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div>
-                    <Label>Notes on Pension / Gratuity Processing</Label>
-                    <Textarea
-                      value={formData.pension_processing_notes}
-                      onChange={(e) => setFormData({ ...formData, pension_processing_notes: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="leave_encashment_request"
-                      checked={formData.leave_encashment_request}
-                      onCheckedChange={(checked) => setFormData({ ...formData, leave_encashment_request: checked })}
-                    />
-                    <Label htmlFor="leave_encashment_request">Request Leave Balance Encashment (if applicable)</Label>
-                  </div>
-                </FormSection>
-
-                <FormSection title="Feedback & Exit Interview" icon={<Star className="text-blue-600" />}>
-                  <div>
-                    <Label>Overall Work Experience Rating (1=Poor, 5=Excellent)</Label>
-                    <Select
-                      value={formData.overall_experience_rating}
-                      onValueChange={(value) => setFormData({ ...formData, overall_experience_rating: parseInt(value) })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <SelectItem key={n} value={n}>
-                            {n}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Biggest Positive Experience</Label>
-                    <Textarea
-                      value={formData.positive_experience}
-                      onChange={(e) => setFormData({ ...formData, positive_experience: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div>
-                    <Label>Areas for Improvement</Label>
-                    <Textarea
-                      value={formData.areas_for_improvement_org}
-                      onChange={(e) => setFormData({ ...formData, areas_for_improvement_org: e.target.value })}
-                      rows={2}
-                    />
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="would_recommend_org"
-                      checked={formData.would_recommend_org}
-                      onCheckedChange={(checked) => setFormData({ ...formData, would_recommend_org: checked })}
-                    />
-                    <Label htmlFor="would_recommend_org">I would recommend this organization to others</Label>
-                  </div>
-                </FormSection>
-
-                {submitError ? <FormSubmitErrorV1>{submitError}</FormSubmitErrorV1> : null}
-
-                <div className="flex justify-end gap-3 pt-4 border-t">
-                  <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? 'Submitting...' : 'Submit Exit Form'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+      <PageHeader
+        title="Exit management"
+        description="Submit and track your offboarding process."
+        // Hidden until the exit records are known, so a failed load can't lead to a second request.
+        actions={exitsData && !activeRequest ? <Button onClick={() => setShowForm(true)}>Start exit request</Button> : null}
+      />
 
       {activeRequest ? (
-        <Card className="bg-white/90 backdrop-blur-sm">
-          <CardHeader className="flex flex-row justify-between items-center">
-            <CardTitle>Exit Process Status</CardTitle>
-            <div className="flex gap-3">
-              <Badge className={getStatusColor(activeRequest.status)}>
-                {activeRequest.status.replace('_', ' ').toUpperCase()}
-              </Badge>
-              {!['approved', 'completed'].includes(activeRequest.status) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-red-600 border-red-300 hover:bg-red-50"
-                  onClick={() => handleDelete(activeRequest.id)}
-                >
-                  <XCircle className="w-4 h-4 mr-1" />
-                  Delete Request
-                </Button>
-              )}
+        <section className="rounded-lg border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-base font-semibold">Your exit request</h2>
+              <StatusBadge status={activeRequest.status} />
             </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <div className="p-4 border rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">Key Dates</h3>
-                <p>
-                  <strong>Submitted On:</strong> {new Date(activeRequest.resignationDate).toLocaleDateString()}
-                </p>
-                <p>
-                  <strong>Proposed Last Day:</strong> {new Date(activeRequest.lastWorkingDate).toLocaleDateString()}
-                </p>
-                <p>
-                  <strong>Notice Period:</strong> {activeRequest.noticePeriod} days
-                </p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">Handover</h3>
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">
-                      <strong>Status:</strong>
-                    </p>
-                    {isHrAdmin ? (
-                      <Select
-                        value={activeRequest.handoverStatus || 'in_progress'}
-                        onValueChange={handleHandoverStatusChangeInProgress}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="in_progress">In Progress</SelectItem>
-                          <SelectItem value="yes">Completed</SelectItem>
-                          <SelectItem value="no">Not Started</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="p-2 bg-gray-100 rounded border text-gray-700">
-                        {activeRequest.handoverStatus === 'in_progress' && 'In Progress'}
-                        {activeRequest.handoverStatus === 'yes' && 'Completed'}
-                        {activeRequest.handoverStatus === 'no' && 'Not Started'}
-                        {!activeRequest.handoverStatus && 'In Progress'}
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-sm">
-                    <strong>Recipient:</strong> {activeRequest.handoverRecipientName || 'N/A'}
-                  </p>
+            {!['approved', 'completed'].includes(activeRequest.status) ? (
+              <Button variant="secondary" size="sm" onClick={() => setShowDelete(true)}>
+                Delete request…
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="space-y-6 p-4 sm:p-6">
+            <DetailList
+              className="lg:grid-cols-3"
+              items={[
+                { label: 'Submitted', value: formatDate(activeRequest.resignationDate) },
+                { label: 'Proposed last day', value: formatDate(activeRequest.lastWorkingDate) },
+                { label: 'Notice period', value: `${activeRequest.noticePeriod} days` },
+                {
+                  label: 'Handover status',
+                  value: isHrAdmin ? (
+                    <StatusSelect
+                      label="Handover status"
+                      value={handoverStatus}
+                      options={HANDOVER_LABELS}
+                      onChange={handleHandoverStatus}
+                    />
+                  ) : (
+                    HANDOVER_LABELS[handoverStatus]
+                  ),
+                },
+                { label: 'Handover recipient', value: activeRequest.handoverRecipientName },
+                {
+                  label: 'Experience rating',
+                  value: activeRequest.overallExperienceRating ? `${activeRequest.overallExperienceRating} of 5` : null,
+                },
+                {
+                  label: 'Asset return status',
+                  value: isHrAdmin ? (
+                    <StatusSelect
+                      label="Asset return status"
+                      value={assetStatus}
+                      options={ASSET_RETURN_LABELS}
+                      onChange={(value) => updateRequest({ assetReturnStatus: value }, 'Asset return status')}
+                    />
+                  ) : (
+                    ASSET_RETURN_LABELS[assetStatus]
+                  ),
+                },
+                { label: 'Items to return', value: activeRequest.assetsToReturn || 'None listed' },
+              ]}
+            />
+
+            <div className="space-y-4 border-t pt-5">
+              <h3 className="text-sm font-semibold">Approval and clearance</h3>
+              <ul className="grid gap-4 md:grid-cols-3">
+                {getApprovals(activeRequest).map(({ title, status, date, note }) => (
+                  <li key={title} className="space-y-2 rounded-lg border p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">{title}</span>
+                      <StatusBadge status={status} />
+                    </div>
+                    {date ? <p className="text-muted-foreground">{formatDate(date)}</p> : null}
+                    {note ? <p className="whitespace-pre-wrap break-words">{note}</p> : null}
+                  </li>
+                ))}
+              </ul>
+              <fieldset className="rounded-lg border p-4">
+                <legend className="px-1 text-sm font-medium">Clearance departments</legend>
+                <div className="grid gap-3 text-sm sm:grid-cols-2">
+                  {CLEARANCES.map(([field, label]) => (
+                    <label key={field} className="flex items-center gap-2">
+                      <Checkbox
+                        checked={Boolean(activeRequest[field])}
+                        disabled={!isHrAdmin}
+                        onCheckedChange={(checked) => updateRequest({ [field]: Boolean(checked) }, `${label} clearance`)}
+                      />
+                      {label}
+                    </label>
+                  ))}
                 </div>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">Asset Return</h3>
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">
-                      <strong>Status:</strong>
-                    </p>
-                    {isHrAdmin ? (
-                      <Select
-                        value={activeRequest.assetReturnStatus || 'pending_return'}
-                        onValueChange={async (value) => {
-                          try {
-                            await apiClient.put(apiRoutes.UpdateExit(activeRequest.id), {
-                              assetReturnStatus: value,
-                            });
-                            showToast.success('Asset return status updated successfully');
-                            loadData();
-                          } catch (error) {
-                            console.error('Error updating asset return status:', error);
-                            showToast.error('Failed to update asset return status');
-                          }
-                        }}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="not_applicable">Not Applicable (No Assets Assigned)</SelectItem>
-                          <SelectItem value="pending_return">Pending Return</SelectItem>
-                          <SelectItem value="returned">Returned</SelectItem>
-                          <SelectItem value="not_returned">Not Returned</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="p-2 bg-gray-100 rounded border text-gray-700">
-                        {activeRequest.assetReturnStatus === 'not_applicable' && 'Not Applicable (No Assets Assigned)'}
-                        {activeRequest.assetReturnStatus === 'pending_return' && 'Pending Return'}
-                        {activeRequest.assetReturnStatus === 'returned' && 'Returned'}
-                        {activeRequest.assetReturnStatus === 'not_returned' && 'Not Returned'}
-                        {!activeRequest.assetReturnStatus && 'Pending Return'}
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-sm">
-                    <strong>Items:</strong> {activeRequest.assetsToReturn || 'None listed'}
-                  </p>
-                </div>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">Feedback</h3>
-                <p>
-                  <strong>Experience Rating:</strong> {activeRequest.overallExperienceRating}/5
-                </p>
-              </div>
+                {!isHrAdmin ? <p className="mt-3 text-xs text-muted-foreground">HR Officers update clearances.</p> : null}
+              </fieldset>
             </div>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Shield className="w-5 h-5" />
-                  Approval & Clearance Status
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 pt-4">
-                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <ApprovalStatusDisplay
-                    title="HR Department"
-                    status={hrStatusDisplay}
-                    date={hrStatusDate}
-                    comments={activeRequest.hrComments}
-                  />
-                  <ApprovalStatusDisplay
-                    title="IT / Assets"
-                    status={itStatusDisplay}
-                    date={itStatusDate}
-                    comments={activeRequest.itComments}
-                  />
-                  <ApprovalStatusDisplay
-                    title="Final Approval"
-                    status={finalStatusDisplay}
-                    date={finalStatusDate}
-                    comments={`By: ${activeRequest.finalApprovalBy || 'N/A'}`}
-                  />
-                </div>
-                <div className="border rounded-lg p-4">
-                  <p className="text-sm font-semibold mb-3">Clearance Departments</p>
-                  <div className="grid md:grid-cols-2 gap-3 text-sm">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={Boolean(activeRequest.itAdminClearance)}
-                        disabled={!isHrAdmin}
-                        onCheckedChange={(checked) => handleDepartmentClearanceChange('itAdminClearance', Boolean(checked))}
-                      />
-                      IT/Admin
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={Boolean(activeRequest.supervisorClearance)}
-                        disabled={!isHrAdmin}
-                        onCheckedChange={(checked) => handleDepartmentClearanceChange('supervisorClearance', Boolean(checked))}
-                      />
-                      Supervisor
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={Boolean(activeRequest.financeClearance)}
-                        disabled={!isHrAdmin}
-                        onCheckedChange={(checked) => handleDepartmentClearanceChange('financeClearance', Boolean(checked))}
-                      />
-                      Finance
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={Boolean(activeRequest.hrClearance)}
-                        disabled={!isHrAdmin}
-                        onCheckedChange={(checked) => handleDepartmentClearanceChange('hrClearance', Boolean(checked))}
-                      />
-                      HR
-                    </label>
-                  </div>
-                  {!isHrAdmin && <p className="text-xs text-gray-500 mt-2">Clearance updates are managed by HR Officer.</p>}
-                </div>
-              </CardContent>
-            </Card>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ) : (
         <DataPanel
           loading={loading}
@@ -788,106 +240,39 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
         />
       )}
 
-      {/* Handover Warning Modal */}
-      <Dialog open={showHandoverWarning} onOpenChange={setShowHandoverWarning}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-orange-600" />
-              Handover Status Notice
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Alert className="border-orange-200 bg-orange-50">
-              <AlertCircle className="h-4 w-4 text-orange-600" />
-              <AlertDescription className="text-orange-700">
-                {pendingHandoverStatus === 'no'
-                  ? 'You have selected "Not Started" for handover status. Please ensure you meet with your supervisor to complete the handover process before your exit date.'
-                  : 'You have selected "In Progress" for handover status. Please schedule a meeting with your supervisor to complete the handover process.'}
-              </AlertDescription>
-            </Alert>
-            <p className="text-sm text-gray-600">
-              A complete handover ensures a smooth transition and helps maintain continuity of work. Your supervisor will guide
-              you through the remaining steps.
-            </p>
-          </div>
-          <div className="flex gap-3 justify-end">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowHandoverWarning(false);
-                setPendingHandoverStatus(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={activeRequest ? confirmHandoverStatusInProgress : confirmHandoverStatus}
-              className="bg-orange-600 hover:bg-orange-700"
-            >
-              Confirm & Proceed
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {showForm ? (
+        <ExitForm
+          open
+          onOpenChange={setShowForm}
+          onSubmitted={() => {
+            setShowForm(false);
+            loadData();
+            onUpdate?.();
+          }}
+          employee={employee}
+        />
+      ) : null}
 
-      {/* Confirmation Modal */}
-      <Dialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Confirm Resignation Submission</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <p className="text-gray-700">Are you sure you want to submit your resignation? This action cannot be undone.</p>
-            <p className="text-sm text-gray-500">
-              Your resignation will be submitted to HR and relevant approvers will be notified.
-            </p>
-          </div>
-          <div className="flex gap-3 justify-end">
-            <Button variant="outline" onClick={() => setShowConfirmModal(false)} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button onClick={confirmSubmit} disabled={isSubmitting}>
-              {isSubmitting ? 'Submitting...' : 'Confirm Submission'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(pendingHandoverStatus)}
+        onOpenChange={(open) => !open && setPendingHandoverStatus(null)}
+        title={`Set handover to "${HANDOVER_LABELS[pendingHandoverStatus] ?? ''}"?`}
+        description="The handover must be completed with the supervisor before the last working day."
+        confirmLabel="Update status"
+        onConfirm={confirmHandoverStatus}
+      />
 
-      {/* Delete Confirmation Modal */}
-      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-red-600" />
-              Delete Exit Request
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Alert className="border-red-200 bg-red-50">
-              <AlertCircle className="h-4 w-4 text-red-600" />
-              <AlertDescription className="text-red-700">
-                Are you sure you want to delete this exit request? This action cannot be undone.
-              </AlertDescription>
-            </Alert>
-          </div>
-          <div className="flex gap-3 justify-end">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowDeleteModal(false);
-                setPendingDeleteId(null);
-              }}
-              disabled={isDeleting}
-            >
-              Cancel
-            </Button>
-            <Button onClick={confirmDelete} disabled={isDeleting} variant="destructive">
-              {isDeleting ? 'Deleting...' : 'Delete'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={showDelete}
+        onOpenChange={setShowDelete}
+        title="Delete this exit request?"
+        description="Your resignation will be withdrawn from review. This can't be undone."
+        cancelLabel="Keep request"
+        confirmLabel="Delete request"
+        destructive
+        loading={isDeleting}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

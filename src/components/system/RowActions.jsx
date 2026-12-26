@@ -10,6 +10,21 @@ import {
 import { MoreHorizontal } from 'lucide-react';
 
 /**
+ * Makes a table row open its details by click or Enter: <TableRow {...rowOpenProps(() => open(row))}>.
+ * Enter pressed on a control inside the row (the ⋯ menu, a link) is left to that control.
+ */
+export const rowOpenProps = (onOpen) => ({
+  tabIndex: 0,
+  className: 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
+  onClick: onOpen,
+  onKeyDown: (event) => {
+    if (event.key !== 'Enter' || event.target !== event.currentTarget) return;
+    event.preventDefault(); // otherwise the same key press activates the dialog's first button and closes it
+    onOpen();
+  },
+});
+
+/**
  * The ⋯ menu for table rows (DESIGN.md §6 Dropdown menu).
  * - Any table where rows can have more than one action uses this on every row, so the column lines up.
  * - Items that don't apply to a row are passed with `hidden: true` (or left out).

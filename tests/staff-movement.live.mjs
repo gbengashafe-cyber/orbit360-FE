@@ -286,6 +286,15 @@ async function choose(selector, optionText) {
   await page.locator(selector).click();
   await page.getByRole('option', { name: new RegExp(optionText, 'i') }).click();
 }
+// Picks a day in the shared date picker.
+async function pickDate(page, trigger, iso) {
+  const [year, month, day] = iso.split('-').map(Number);
+  await trigger.click();
+  const calendar = page.getByRole('dialog').last();
+  await calendar.locator('select[name=years]').selectOption(String(year));
+  await calendar.locator('select[name=months]').selectOption(String(month - 1));
+  await calendar.locator('button[name=day]:not(.day-outside)').getByText(String(day), { exact: true }).first().click();
+}
 async function createPendingSupervisorApprovals() {
   const subject = await fixturePerson('subject.same');
   await login('subject.same');
@@ -293,10 +302,10 @@ async function createPendingSupervisorApprovals() {
   await page.getByRole('button', { name: 'New leave request' }).click();
   await page.getByRole('dialog').waitFor();
   await choose('#leave_type', 'Unpaid Leave');
-  await page.locator('#start_date').fill(tomorrowDate);
-  await page.locator('#end_date').fill(tomorrowDate);
+  await pickDate(page, page.locator('#start_date'), tomorrowDate);
+  await pickDate(page, page.locator('#end_date'), tomorrowDate);
   await page.locator('#reason').fill('Revision 5 pending approval reassignment');
-  await page.getByRole('dialog').getByRole('button', { name: 'Submit Request' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit request' }).click();
   let leave;
   for (let attempt = 0; attempt < 50 && !leave; attempt += 1) {
     leave = await one("SELECT id FROM leaves WHERE employee_id=? AND status='PENDING_APPROVAL' ORDER BY id DESC LIMIT 1", [subject.employeeId]);
@@ -305,21 +314,20 @@ async function createPendingSupervisorApprovals() {
   assert.ok(leave?.id, 'Pending leave request was not created through the UI');
 
   await goto('/request-training', 'Training requests');
-  await page.getByRole('button', { name: 'Request Training' }).click();
+  await page.getByRole('button', { name: 'New training request' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
-  const combos = dialog.getByRole('combobox');
-  await combos.nth(0).click(); await page.getByRole('option', { name: 'Technical Skills' }).click();
+  await dialog.locator('#trainingType').click(); await page.getByRole('option', { name: 'Technical skills' }).click();
   await dialog.locator('#trainingTitle').fill('Revision 5 reassignment training');
   await dialog.locator('#trainingDescription').fill('Real workflow request for notification acceptance');
   await dialog.locator('#businessJustification').fill('Verify current-supervisor authorization');
   await dialog.locator('#skillsToGain').fill('Workflow verification');
-  await combos.nth(3).click(); await page.getByRole('option', { name: 'Online' }).click();
-  await combos.nth(4).click(); await page.getByRole('option', { name: 'Within 1 Month' }).click();
+  await dialog.locator('#deliveryMethod').click(); await page.getByRole('option', { name: 'Online' }).click();
+  await dialog.locator('#preferredTimeframe').click(); await page.getByRole('option', { name: 'Within 1 month' }).click();
   await dialog.locator('#estimatedDuration').fill('8 hours');
   await dialog.locator('#estimatedCost').fill('1000');
   await dialog.locator('#trainingProvider').fill('Synthetic provider');
-  await dialog.getByRole('button', { name: 'Submit Request' }).click();
+  await dialog.getByRole('button', { name: 'Submit request' }).click();
   let training;
   for (let attempt = 0; attempt < 50 && !training; attempt += 1) {
     training = await one("SELECT id FROM training_requests WHERE employee_id=? AND status='PENDING_SUPERVISOR_APPROVAL' ORDER BY created_at DESC LIMIT 1", [subject.employeeId]);

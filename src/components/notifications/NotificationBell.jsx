@@ -1,4 +1,5 @@
 import { notificationService } from '@/api/notification.service';
+import { formatDateTime } from '@/components/system';
 import { useNotificationCenter } from '@/context/NotificationCenterContext';
 import { notificationDestination } from '@/notifications/destination';
 import { useGlobalContext } from '@/state/context';
@@ -6,7 +7,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-const dateText = (value) => new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }).format(new Date(value));
+const dateText = (value) => formatDateTime(value);
 
 export default function NotificationBell() {
   const { unread, refreshUnread } = useNotificationCenter();

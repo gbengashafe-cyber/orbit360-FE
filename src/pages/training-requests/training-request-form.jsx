@@ -1,255 +1,182 @@
 import { trainingService } from '@/api';
-import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
-import { useNotificationCenter } from '@/context/NotificationCenterContext';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FormField, FormSection, FormSheet, fieldAria } from '@/components/system';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useNotificationCenter } from '@/context/NotificationCenterContext';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import {
+  DELIVERY_METHOD_LABELS,
+  PRIORITY_LABELS,
+  SCOPE_LABELS,
+  TIMEFRAME_LABELS,
+  TRAINING_TYPE_LABELS,
+} from './training.constants';
 
-export const TrainingRequestForm = ({ showForm, onOpenChange }) => {
+const INITIAL_VALUES = {
+  trainingType: '',
+  trainingTitle: '',
+  trainingDescription: '',
+  businessJustification: '',
+  skillsToGain: '',
+  deliveryMethod: '',
+  preferredTimeframe: '',
+  estimatedDuration: '',
+  estimatedCost: '',
+  trainingProvider: '',
+  priority: 'MEDIUM',
+  requestScope: 'SELF',
+};
+
+// Matches what the API requires, so each problem is shown under its field before anything is sent.
+const validate = (values) => {
+  const errors = {};
+  if (!values.trainingType) errors.trainingType = 'Select a training type';
+  if (values.requestScope === 'TEAM' && !(Number(values.numberOfTeamMembers) >= 1)) {
+    errors.numberOfTeamMembers = 'Enter the number of team members';
+  }
+  if (!values.trainingTitle.trim()) errors.trainingTitle = 'Enter the training title';
+  if (!values.trainingDescription.trim()) errors.trainingDescription = 'Describe the training';
+  if (!values.deliveryMethod) errors.deliveryMethod = 'Select a delivery method';
+  if (!(Number(values.estimatedCost) > 0)) errors.estimatedCost = 'Enter a cost greater than 0';
+  return errors;
+};
+
+export const TrainingRequestForm = ({ open, onOpenChange, onSubmitted }) => {
   const { suppressRealtimeAlert } = useNotificationCenter();
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    trainingType: '',
-    trainingTitle: '',
-    trainingDescription: '',
-    businessJustification: '',
-    skillsToGain: '',
-    deliveryMethod: '',
-    preferredTimeframe: '',
-    estimatedDuration: '',
-    estimatedCost: '',
-    trainingProvider: '',
-    priority: 'MEDIUM',
-    requestScope: 'SELF',
-  });
+  const [errors, setErrors] = useState({});
+  const [formData, setFormData] = useState(INITIAL_VALUES);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const change = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
+  const save = async () => {
     setSubmitting(true);
-    setError('');
-
+    setError(null);
     try {
       const response = await trainingService.submitRequest(formData);
       const requestId = response?.data?.id;
       if (requestId) {
         suppressRealtimeAlert({ eventType: 'TRAINING_APPLIED', entityType: 'training_request', entityId: requestId });
       }
-      toast.success('Success', {
-        description: response?.data?.message || 'Your training request has been submitted successfully!',
-      });
-
-      onOpenChange();
-    } catch (error) {
-      const errorMessage = error?.message || 'Failed to submit training request. Please try again.';
-      setError(errorMessage);
+      toast.success('Training request submitted');
+      onSubmitted();
+    } catch (err) {
+      setError(err?.message || "Couldn't submit the training request. Try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleSubmit = () => {
+    const found = validate(formData);
+    setErrors(found);
+    if (Object.keys(found).length) return false;
+    save();
   };
 
+  const text = (field, props) => (
+    <Input
+      {...fieldAria(field, errors[field])}
+      value={formData[field] ?? ''}
+      onChange={(event) => change(field, event.target.value)}
+      {...props}
+    />
+  );
+  const area = (field, props) => (
+    <Textarea
+      {...fieldAria(field, errors[field])}
+      value={formData[field]}
+      onChange={(event) => change(field, event.target.value)}
+      {...props}
+    />
+  );
+  const select = (field, labels, placeholder) => (
+    <Select value={formData[field]} onValueChange={(value) => change(field, value)}>
+      <SelectTrigger {...fieldAria(field, errors[field])}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(labels).map(([value, label]) => (
+          <SelectItem key={value} value={value}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   return (
-    <Dialog open={showForm} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Submit Training Request</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="training_type">Training Type *</Label>
-              <Select
-                value={formData.trainingType?.toUpperCase()}
-                onValueChange={(value) => handleInputChange('trainingType', value?.toUpperCase())}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select training type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="TECHNICAL SKILLS">Technical Skills</SelectItem>
-                  <SelectItem value="SOFT SKILLS">Soft Skills</SelectItem>
-                  <SelectItem value="LEADERSHIP">Leadership</SelectItem>
-                  <SelectItem value="COMPLIANCE">Compliance</SelectItem>
-                  <SelectItem value="CERTIFICATION">Certification</SelectItem>
-                  <SelectItem value="PROFESSIONAL DEVELOPMENT">Professional Development</SelectItem>
-                  <SelectItem value="OTHER">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="priority">Priority Level</Label>
-              <Select value={formData.priority} onValueChange={(value) => handleInputChange('priority', value)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="LOW">Low</SelectItem>
-                  <SelectItem value="MEDIUM">Medium</SelectItem>
-                  <SelectItem value="HIGH">High</SelectItem>
-                  <SelectItem value="CRITICAL">Critical</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+    <FormSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="New training request"
+      description="Your supervisor reviews the request first, then HR."
+      submitLabel="Submit request"
+      submitting={submitting}
+      error={error}
+      onSubmit={handleSubmit}
+    >
+      <FormSection title="Training">
+        <FormField label="Training title" htmlFor="trainingTitle" error={errors.trainingTitle} required className="sm:col-span-2">
+          {text('trainingTitle', { placeholder: 'e.g. Advanced Excel' })}
+        </FormField>
+        <FormField label="Training type" htmlFor="trainingType" error={errors.trainingType} required>
+          {select('trainingType', TRAINING_TYPE_LABELS, 'Select training type')}
+        </FormField>
+        <FormField label="Priority" htmlFor="priority">
+          {select('priority', PRIORITY_LABELS)}
+        </FormField>
+        <FormField label="Who is it for?" htmlFor="requestScope">
+          {select('requestScope', SCOPE_LABELS)}
+        </FormField>
+        {formData.requestScope === 'TEAM' ? (
+          <FormField label="Number of team members" htmlFor="numberOfTeamMembers" error={errors.numberOfTeamMembers} required>
+            {text('numberOfTeamMembers', { type: 'number', min: 1, inputMode: 'numeric' })}
+          </FormField>
+        ) : null}
+        <FormField
+          label="Description"
+          htmlFor="trainingDescription"
+          error={errors.trainingDescription}
+          required
+          className="sm:col-span-2"
+        >
+          {area('trainingDescription', { placeholder: 'What the training covers' })}
+        </FormField>
+      </FormSection>
 
-          <div className="space-y-2">
-            <Label htmlFor="requestScope">Request Scope</Label>
-            <Select value={formData.requestScope} onValueChange={(value) => handleInputChange('requestScope', value)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="SELF">Self</SelectItem>
-                <SelectItem value="TEAM">Team</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      <FormSection title="Benefit">
+        <FormField label="Business justification" htmlFor="businessJustification" className="sm:col-span-2">
+          {area('businessJustification', { placeholder: 'How it helps your work or team' })}
+        </FormField>
+        <FormField label="Skills to gain" htmlFor="skillsToGain" className="sm:col-span-2">
+          {area('skillsToGain')}
+        </FormField>
+      </FormSection>
 
-          {formData.requestScope === 'TEAM' && (
-            <div className="space-y-2">
-              <Label htmlFor="numberOfTeamMembers">Number of Team Members *</Label>
-              <Input
-                id="numberOfTeamMembers"
-                type="number"
-                min="1"
-                value={formData.numberOfTeamMembers}
-                onChange={(e) => handleInputChange('numberOfTeamMembers', e.target.value)}
-                placeholder="Enter number of team members"
-              />
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="trainingTitle">Training Title *</Label>
-            <Input
-              id="trainingTitle"
-              value={formData.trainingTitle}
-              onChange={(value) => handleInputChange('trainingTitle', value.target.value)}
-              placeholder="e.g., Advanced Excel Training"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="trainingDescription">Training Description *</Label>
-            <Textarea
-              id="trainingDescription"
-              value={formData.trainingDescription}
-              onChange={(e) => handleInputChange('trainingDescription', e.target.value)}
-              placeholder="Describe the training content..."
-              className="h-24"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="businessJustification">Business Justification</Label>
-            <Textarea
-              id="businessJustification"
-              value={formData.businessJustification}
-              onChange={(e) => handleInputChange('businessJustification', e.target.value)}
-              placeholder="Explain how this benefits..."
-              className="h-20"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="skillsToGain">Skills to Gain</Label>
-            <Textarea
-              id="skillsToGain"
-              value={formData.skillsToGain}
-              onChange={(e) => handleInputChange('skillsToGain', e.target.value)}
-              placeholder="List expected skills..."
-              className="h-20"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="deliveryMethod">Delivery Method</Label>
-              <Select value={formData.deliveryMethod} onValueChange={(value) => handleInputChange('deliveryMethod', value)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ONLINE">Online</SelectItem>
-                  <SelectItem value="IN_PERSON">In-Person</SelectItem>
-                  <SelectItem value="HYBRID">Hybrid</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="preferredTimeframe">Preferred Timeframe</Label>
-              <Select
-                value={formData.preferredTimeframe}
-                onValueChange={(value) => handleInputChange('preferredTimeframe', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="When?" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="immediate">Immediate</SelectItem>
-                  <SelectItem value="within_month">Within 1 Month</SelectItem>
-                  <SelectItem value="within_quarter">Within 3 Months</SelectItem>
-                  <SelectItem value="within_6_months">Within 6 Months</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="estimatedDuration">Duration</Label>
-              <Input
-                id="estimatedDuration"
-                value={formData.estimatedDuration}
-                onChange={(e) => handleInputChange('estimatedDuration', e.target.value)}
-                placeholder="e.g., 8 hours"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="estimatedCost">Cost (₦)</Label>
-              <Input
-                id="estimatedCost"
-                type="number"
-                value={formData.estimatedCost}
-                onChange={(e) => handleInputChange('estimatedCost', e.target.value)}
-                placeholder="0"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="trainingProvider">Provider</Label>
-              <Input
-                id="trainingProvider"
-                value={formData.trainingProvider}
-                onChange={(e) => handleInputChange('trainingProvider', e.target.value)}
-                placeholder="e.g., Udemy"
-              />
-            </div>
-          </div>
-
-          {error ? <FormSubmitErrorV1>{error}</FormSubmitErrorV1> : null}
-
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onOpenChange}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? 'Submitting...' : 'Submit Request'}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <FormSection title="Delivery and cost">
+        <FormField label="Delivery method" htmlFor="deliveryMethod" error={errors.deliveryMethod} required>
+          {select('deliveryMethod', DELIVERY_METHOD_LABELS, 'Select delivery method')}
+        </FormField>
+        <FormField label="Preferred timeframe" htmlFor="preferredTimeframe">
+          {select('preferredTimeframe', TIMEFRAME_LABELS, 'Select timeframe')}
+        </FormField>
+        <FormField label="Estimated cost (₦)" htmlFor="estimatedCost" error={errors.estimatedCost} required>
+          {text('estimatedCost', { type: 'number', min: 0, step: '0.01', inputMode: 'decimal' })}
+        </FormField>
+        <FormField label="Duration" htmlFor="estimatedDuration">
+          {text('estimatedDuration', { placeholder: 'e.g. 8 hours' })}
+        </FormField>
+        <FormField label="Provider" htmlFor="trainingProvider">
+          {text('trainingProvider', { placeholder: 'e.g. Udemy' })}
+        </FormField>
+      </FormSection>
+    </FormSheet>
   );
 };

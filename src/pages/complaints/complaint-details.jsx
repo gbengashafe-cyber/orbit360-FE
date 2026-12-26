@@ -1,42 +1,30 @@
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import { StatusBadge } from '@/components/system';
-import { FieldDisplay } from '@/pages/authorization-center/request-details-view/shared/field-display';
-import { format } from 'date-fns';
+import { DetailList, PriorityBadge, StatusBadge, formatDate, formatDateTime } from '@/components/system';
 import {
   complaintTypeLabel,
   EMPLOYEE_STATUS_LABELS,
   HR_STATUS_LABELS,
   statusLabel,
   submitterName,
-  urgencyOption,
 } from './complaint.constants';
 
-const formatDate = (value, pattern = 'dd-MMM-yyyy') => (value ? format(new Date(value), pattern) : '—');
 const personName = (person) => (person ? `${person.firstName} ${person.lastName}` : '—');
 
 export function ComplaintStatusBadge({ status, audience = 'hr' }) {
   return (
-    <StatusBadge className="whitespace-nowrap" status={status} label={statusLabel(status, audience === 'employee' ? EMPLOYEE_STATUS_LABELS : HR_STATUS_LABELS)} />
+    <StatusBadge
+      className="whitespace-nowrap"
+      status={status}
+      label={statusLabel(status, audience === 'employee' ? EMPLOYEE_STATUS_LABELS : HR_STATUS_LABELS)}
+    />
   );
 }
 
-export function UrgencyBadge({ value }) {
-  const option = urgencyOption(value);
+function Section({ title, items }) {
   return (
-    <Badge className={`whitespace-nowrap ${option?.className ?? 'bg-gray-100 text-gray-700'}`}>
-      {option?.label ?? value ?? '—'}
-    </Badge>
-  );
-}
-
-function Section({ title, children }) {
-  return (
-    <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
-      <Separator />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-2">{children}</div>
-    </div>
+    <section className="space-y-4 border-t pt-5 first:border-t-0 first:pt-0">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <DetailList items={items} />
+    </section>
   );
 }
 
@@ -58,57 +46,48 @@ export function ComplaintDetails({ complaint, audience = 'hr' }) {
 
   return (
     <div className="space-y-6">
-      <Section title="Complaint">
-        <FieldDisplay label="Complaint ID" value={complaint.reference ?? '—'} />
-        <FieldDisplay label="Status" value={<ComplaintStatusBadge status={complaint.status} audience={audience} />} />
-        <FieldDisplay label="Complaint Type" value={complaintTypeLabel(complaint.complaintType)} />
-        <FieldDisplay label="Urgency" value={<UrgencyBadge value={complaint.severity} />} />
-        <FieldDisplay label="Subject" value={complaint.title} fullWidth />
-        <FieldDisplay
-          label="Detailed Description"
-          value={<p className="whitespace-pre-wrap break-words">{complaint.description}</p>}
-          fullWidth
-        />
-        <FieldDisplay label="Incident Date" value={formatDate(complaint.incidentDate)} />
-        <FieldDisplay label="Date Submitted" value={formatDate(complaint.submittedAt)} />
-        <FieldDisplay
-          label="Witnesses"
-          value={<p className="whitespace-pre-wrap break-words">{complaint.witnesses || '—'}</p>}
-          fullWidth
-        />
-      </Section>
+      <Section
+        title="Complaint"
+        items={[
+          { label: 'Complaint ID', value: complaint.reference },
+          { label: 'Status', value: <ComplaintStatusBadge status={complaint.status} audience={audience} /> },
+          { label: 'Complaint type', value: complaintTypeLabel(complaint.complaintType) },
+          { label: 'Urgency', value: <PriorityBadge value={complaint.severity} /> },
+          { label: 'Subject', value: complaint.title, wide: true },
+          { label: 'Description', value: complaint.description, wide: true },
+          { label: 'Incident date', value: formatDate(complaint.incidentDate) },
+          { label: 'Submitted', value: formatDate(complaint.submittedAt) },
+          { label: 'Witnesses', value: complaint.witnesses, wide: true },
+          !isHr && { label: 'Submitted anonymously', value: complaint.isAnonymous ? 'Yes' : 'No' },
+        ]}
+      />
 
       {isHr ? (
-        <Section title="Submitted By">
-          <FieldDisplay label="Employee" value={submitterName(complaint)} />
-          {complaint.submittedBy ? (
-            <>
-              <FieldDisplay label="Staff ID" value={complaint.submittedBy.staffId ?? '—'} />
-              <FieldDisplay label="Department" value={complaint.submittedBy.department ?? '—'} />
-            </>
-          ) : (
-            <FieldDisplay label="Note" value="The employee chose to submit this complaint anonymously." />
-          )}
-        </Section>
-      ) : (
-        <Section title="Submission">
-          <FieldDisplay label="Submitted Anonymously" value={complaint.isAnonymous ? 'Yes' : 'No'} />
-        </Section>
-      )}
+        <Section
+          title="Submitted by"
+          items={[
+            { label: 'Employee', value: submitterName(complaint) },
+            complaint.submittedBy && { label: 'Staff ID', value: complaint.submittedBy.staffId },
+            complaint.submittedBy && { label: 'Department', value: complaint.submittedBy.department },
+            !complaint.submittedBy && { label: 'Note', value: 'The employee chose to submit this complaint anonymously.' },
+          ]}
+        />
+      ) : null}
 
       {isHr ? (
-        <Section title="Approval History">
-          <FieldDisplay label="HR Officer" value={personName(complaint.reviewer)} />
-          <FieldDisplay label="HR Officer Decision Date" value={formatDate(complaint.reviewedDate, 'dd-MMM-yyyy HH:mm')} />
-          <FieldDisplay label="HR Officer Note" value={complaint.reviewerNote || '—'} fullWidth />
-          <FieldDisplay label="HR Manager" value={personName(complaint.approver)} />
-          <FieldDisplay label="HR Manager Decision Date" value={formatDate(complaint.approvedDate, 'dd-MMM-yyyy HH:mm')} />
-          <FieldDisplay label="HR Manager Note" value={complaint.approverNote || '—'} fullWidth />
-        </Section>
+        <Section
+          title="Approval history"
+          items={[
+            { label: 'HR Officer', value: personName(complaint.reviewer) },
+            { label: 'HR Officer decision date', value: formatDateTime(complaint.reviewedDate) },
+            { label: 'HR Officer note', value: complaint.reviewerNote, wide: true },
+            { label: 'HR Manager', value: personName(complaint.approver) },
+            { label: 'HR Manager decision date', value: formatDateTime(complaint.approvedDate) },
+            { label: 'HR Manager note', value: complaint.approverNote, wide: true },
+          ]}
+        />
       ) : rejectionReason ? (
-        <Section title="Decision">
-          <FieldDisplay label="Reason for Rejection" value={rejectionReason} fullWidth />
-        </Section>
+        <Section title="Decision" items={[{ label: 'Reason for rejection', value: rejectionReason, wide: true }]} />
       ) : null}
     </div>
   );

@@ -5,17 +5,16 @@ import { ProfileLoadError } from '@/components/shared/profile-load-error';
 import { FilterSelect } from '@/components/shared/filter-select';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { AccessDenied, DataPanel, PageHeader } from '@/components/system';
+import { AccessDenied, DataPanel, PageHeader, PriorityBadge, formatDate, rowOpenProps } from '@/components/system';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGlobalContext } from '@/state/context';
 import { useLoad } from '@/hooks/use-load';
-import { format } from 'date-fns';
-import { Eye, FilterX, RefreshCw } from 'lucide-react';
+import { FilterX, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { COMPLAINT_URGENCY, complaintTypeLabel, HR_STATUS_LABELS, submitterName } from './complaint.constants';
-import { ComplaintStatusBadge, UrgencyBadge } from './complaint-details';
+import { ComplaintStatusBadge } from './complaint-details';
 import { ComplaintReviewDialog } from './complaint-review-dialog';
 
 const VIEWS = [
@@ -226,18 +225,17 @@ export default function ComplaintManagement() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Complaint ID</TableHead>
-                    <TableHead>Submitted By</TableHead>
-                    <TableHead>Complaint Type</TableHead>
+                    <TableHead>Submitted by</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Subject</TableHead>
                     <TableHead>Urgency</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Date Submitted</TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>Submitted</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {complaints.map((complaint) => (
-                    <TableRow key={complaint.id}>
+                    <TableRow key={complaint.id} {...rowOpenProps(() => setSelected(complaint))}>
                       <TableCell className="font-medium whitespace-nowrap">{complaint.reference}</TableCell>
                       <TableCell className={complaint.isAnonymous ? 'italic text-gray-500' : ''}>
                         {submitterName(complaint)}
@@ -245,19 +243,13 @@ export default function ComplaintManagement() {
                       <TableCell>{complaintTypeLabel(complaint.complaintType)}</TableCell>
                       <TableCell className="max-w-56 truncate">{complaint.title}</TableCell>
                       <TableCell>
-                        <UrgencyBadge value={complaint.severity} />
+                        <PriorityBadge value={complaint.severity} />
                       </TableCell>
                       <TableCell>
                         <ComplaintStatusBadge status={complaint.status} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        {complaint.submittedAt ? format(new Date(complaint.submittedAt), 'dd-MMM-yyyy') : '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Button variant="outline" size="sm" onClick={() => setSelected(complaint)}>
-                          <Eye className="w-4 h-4 mr-1" />
-                          {canReview && complaint.status === 'PENDING_REVIEW' && !complaint.isOwnComplaint ? 'Review' : 'View'}
-                        </Button>
+                        {formatDate(complaint.submittedAt)}
                       </TableCell>
                     </TableRow>
                   ))}

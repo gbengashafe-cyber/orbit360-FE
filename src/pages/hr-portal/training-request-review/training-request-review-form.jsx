@@ -1,14 +1,18 @@
 import { trainingService } from '@/api';
-import { Badge } from '@/components/ui/badge';
+import { PriorityBadge, StatusBadge, formatCurrency, formatDateTime } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
 import { FieldDisplay } from '@/pages/authorization-center/request-details-view/shared/field-display';
+import {
+  DELIVERY_METHOD_LABELS,
+  REVIEW_SCOPE_LABELS,
+  TIMEFRAME_LABELS,
+  TRAINING_TYPE_LABELS,
+} from '@/pages/training-requests/training.constants';
 import { logger } from '@/utils';
-import { format } from 'date-fns';
 import { Save } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -82,22 +86,22 @@ export const TrainingRequestReviewForm = ({ showForm, setShowForm, onCancel, tra
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-10">
               <FieldDisplay
                 label="Status"
-                value={<Badge className={getStatusColor(trainingRequest.status?.toLowerCase())}>{trainingRequest.status}</Badge>}
+                value={<StatusBadge status={trainingRequest.status} />}
               />
               <FieldDisplay
                 label="Employee"
                 value={`${trainingRequest?.employee.firstName} ${trainingRequest?.employee?.lastName}`}
               />
               <FieldDisplay label="Staff ID" value={trainingRequest?.employee?.staffId} />
-              <FieldDisplay label="Type" value={trainingRequest?.trainingType} />
-              <FieldDisplay label="Request Scope" value={trainingRequest?.requestScope} />
+              <FieldDisplay label="Type" value={TRAINING_TYPE_LABELS[trainingRequest?.trainingType] ?? trainingRequest?.trainingType} />
+              <FieldDisplay label="Request Scope" value={REVIEW_SCOPE_LABELS[trainingRequest?.requestScope] ?? trainingRequest?.requestScope} />
               <FieldDisplay label="Title" value={trainingRequest?.trainingTitle} />
-              <FieldDisplay label="Priority" value={trainingRequest?.priority} />
-              <FieldDisplay label="Estimated Cost" value={`#${trainingRequest?.estimatedCost?.toLocaleString()}`} />
-              <FieldDisplay label="Delivery Method" value={trainingRequest?.deliveryMethod} />
+              <FieldDisplay label="Priority" value={<PriorityBadge value={trainingRequest?.priority} />} />
+              <FieldDisplay label="Estimated Cost" value={formatCurrency(trainingRequest?.estimatedCost)} />
+              <FieldDisplay label="Delivery Method" value={DELIVERY_METHOD_LABELS[trainingRequest?.deliveryMethod] ?? trainingRequest?.deliveryMethod} />
               <FieldDisplay label="Training Provider" value={trainingRequest?.trainingProvider} />
-              <FieldDisplay label="Preferred Timeframe" value={trainingRequest?.preferredTimeframe} />
-              <FieldDisplay label="Date Initiated" value={format(trainingRequest?.createdAt, 'dd-MMM-yyyy hh:mm a')} />
+              <FieldDisplay label="Preferred Timeframe" value={TIMEFRAME_LABELS[trainingRequest?.preferredTimeframe] ?? trainingRequest?.preferredTimeframe} />
+              <FieldDisplay label="Date Initiated" value={formatDateTime(trainingRequest?.createdAt)} />
               <FieldDisplay label="Skill To Gain" value={trainingRequest?.skillsToGain} />
               <FieldDisplay label="Description" value={trainingRequest?.trainingDescription} />
               <FieldDisplay label="Business Justification" value={trainingRequest?.businessJustification} />

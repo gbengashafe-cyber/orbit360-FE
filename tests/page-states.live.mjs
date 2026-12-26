@@ -266,7 +266,7 @@ async function employeeChecks(page) {
       await alert(page).waitFor();
       page.off('request', record);
       assert.deepEqual(lookups, []);
-      assert.equal(await page.getByRole('button', { name: 'Initiate Exit Process' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Start exit request' }).count(), 0);
     }));
 
   await step('/exit-management an account without an employee record says so', () =>
@@ -279,14 +279,14 @@ async function employeeChecks(page) {
     intercept(page, ownExits, failed, async () => {
       await open(page, '/exit-management');
       await alert(page).waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Initiate Exit Process' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Start exit request' }).count(), 0);
     }));
 
   await step('/employee-cooperative failed loan types are explained', () =>
     intercept(page, at('/loans/types'), failed, async () => {
       await open(page, '/employee-cooperative');
       await page.getByText(/Loan types couldn.t load/).waitFor();
-      assert.ok(await page.getByRole('button', { name: 'Initiate new request' }).isDisabled());
+      assert.ok(await page.getByRole('button', { name: 'New loan request' }).isDisabled());
     }));
 }
 

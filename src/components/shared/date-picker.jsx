@@ -77,7 +77,7 @@ function SharedCalendar({ minDate, maxDate, fromYear, toYear, workingDaysOnly, h
   );
 }
 
-function TriggerButton({ id, label, placeholder, disabled, className, onClear, showClear, compact }) {
+function TriggerButton({ id, label, placeholder, disabled, className, onClear, showClear, compact, ...aria }) {
   return (
     <div className={cn('relative', className)}>
       <PopoverTrigger asChild>
@@ -86,8 +86,9 @@ function TriggerButton({ id, label, placeholder, disabled, className, onClear, s
           type="button"
           variant="outline"
           disabled={disabled}
+          {...aria}
           className={cn(
-            'w-full justify-start px-2.5 text-left font-normal',
+            'w-full justify-start px-2.5 text-left font-normal aria-[invalid=true]:border-destructive',
             showClear && 'pr-9',
             compact
               ? label
@@ -129,6 +130,8 @@ export function DatePicker({
   workingDaysOnly = false,
   holidays = [],
   className,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }) {
   const [open, setOpen] = useState(false);
   const selected = toDate(value);
@@ -137,6 +140,8 @@ export function DatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <TriggerButton
         id={id}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         label={selected ? formatDate(toIso(selected)) : ''}
         placeholder={placeholder}
         disabled={disabled}
@@ -148,7 +153,7 @@ export function DatePicker({
         <SharedCalendar
           mode="single"
           selected={selected}
-          defaultMonth={selected ?? toDate(maxDate)}
+          defaultMonth={selected ?? toDate(maxDate) ?? toDate(minDate)}
           minDate={minDate}
           maxDate={maxDate}
           fromYear={fromYear}

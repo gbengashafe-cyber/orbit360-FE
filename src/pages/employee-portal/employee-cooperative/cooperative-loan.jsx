@@ -2,7 +2,18 @@ import { loanService } from '@/api/loan.service';
 import { LoanUtil } from '@/components/cooperative/loan.utils';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { DataPanel, PageHeader, StatusBadge, formatCurrency, formatDate } from '@/components/system';
+import {
+  DataPanel,
+  DetailList,
+  PageHeader,
+  RowActions,
+  StatusBadge,
+  formatCurrency,
+  formatDate,
+  formatDateRange,
+  rowOpenProps,
+} from '@/components/system';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLoad } from '@/hooks/use-load';
 import { describeLoadError } from '@/utils/load-error';
@@ -11,10 +22,16 @@ import { useCallback, useMemo, useState } from 'react';
 import LoanRequestCancellationDialog from './loan-cancellation-dialog';
 import EmployeeLoanForm from './loan-request-form';
 
+const hasStatus = (loan, ...statuses) => statuses.includes(loan?.status?.toUpperCase());
+
+// The API only accepts edits while a request is awaiting review.
+const canEdit = (loan) => hasStatus(loan, 'PENDING_REVIEW');
+
 const fetchLoanTypes = () => loanService.getLoanTypes();
 
 export function EmployeeCooperative() {
   const [selectedLoan, setSelectedLoan] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [showLoanForm, setShowLoanForm] = useState(false);
   const [showCancellationModal, setShowCancellationModal] = useState(false);
   const [rows, setRows] = useState(25);
@@ -81,7 +98,7 @@ export function EmployeeCooperative() {
 
     const loanDetails = [
       `Employee: ${employeeName}`,
-      `Loan Type: ${loan.loanType.replace('_', ' ')}`,
+      `Loan Type: ${loan.loanType?.name ?? '—'}`,
       `Principal Amount: ₦${principal.toLocaleString()}`,
       `Interest Rate: ${loan.interestRate}% per annum`,
       `Tenure: ${months} months`,
@@ -126,19 +143,46 @@ export function EmployeeCooperative() {
     window.URL.revokeObjectURL(url);
   };
 
-  const handleCreate = () => {
+  const openEdit = (loan) => {
+    setViewing(null);
+    setSelectedLoan(loan);
     setShowLoanForm(true);
+  };
+
+  const openCancellation = (loan) => {
+    setViewing(null);
+    setSelectedLoan(loan);
+    setShowCancellationModal(true);
+  };
+
+  const closeDialogs = () => {
+    setShowLoanForm(false);
+    setShowCancellationModal(false);
+    setSelectedLoan(null);
+  };
+
+  const handleSaved = () => {
+    closeDialogs();
+    loadData();
   };
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
-        <PageHeader title="Cooperative / thrift and loans" description="View and make loan requests." actions={<div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={() => loadData()} aria-label="Refresh loan requests" title="Refresh loan requests">
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </Button>
-            <Button onClick={handleCreate} disabled={Boolean(loanTypesError)}>Initiate new request</Button>
-          </div>} />
+        <PageHeader
+          title="Cooperative / thrift and loans"
+          description="View and make loan requests."
+          actions={
+            <>
+              <Button variant="outline" size="icon" onClick={() => loadData()} aria-label="Refresh loan requests" title="Refresh loan requests">
+                <RefreshCw className={loading ? 'animate-spin' : ''} />
+              </Button>
+              <Button onClick={() => setShowLoanForm(true)} disabled={Boolean(loanTypesError)}>
+                New loan request
+              </Button>
+            </>
+          }
+        />
         {loanTypesError ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
             <p>Loan types couldn&apos;t load, so a new request can&apos;t be started. {describeLoadError(loanTypesError)}</p>
@@ -148,34 +192,11 @@ export function EmployeeCooperative() {
           </div>
         ) : null}
         {showLoanForm ? (
-          <EmployeeLoanForm
-            loan={selectedLoan}
-            loanTypes={loanTypes}
-            open={showLoanForm}
-            onOpenChange={() => {
-              setShowLoanForm(false);
-              setSelectedLoan(null);
-            }}
-            onSuccess={() => {
-              setSelectedLoan();
-              loadData();
-            }}
-          />
+          <EmployeeLoanForm loan={selectedLoan} loanTypes={loanTypes} open onOpenChange={closeDialogs} onSuccess={handleSaved} />
         ) : null}
 
         {showCancellationModal ? (
-          <LoanRequestCancellationDialog
-            loan={selectedLoan}
-            open={showCancellationModal}
-            onOpenChange={() => {
-              setShowCancellationModal(false);
-              setSelectedLoan(null);
-            }}
-            onSuccess={() => {
-              setShowCancellationModal(false);
-              loadData();
-            }}
-          />
+          <LoanRequestCancellationDialog loan={selectedLoan} open onOpenChange={closeDialogs} onSuccess={handleSaved} />
         ) : null}
 
         <DataPanel
@@ -200,53 +221,48 @@ export function EmployeeCooperative() {
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>
-                <TableHead>Principal</TableHead>
-                <TableHead>Monthly Deduction</TableHead>
-                <TableHead>Request Date</TableHead>
-                <TableHead>Start Date</TableHead>
-                <TableHead>End Date</TableHead>
+                <TableHead className="text-right">Principal</TableHead>
+                <TableHead className="text-right">Monthly deduction</TableHead>
+                <TableHead>Requested</TableHead>
+                <TableHead>Start date</TableHead>
+                <TableHead>End date</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead className="w-12">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loans.map((loan) => (
-                <TableRow key={loan.id}>
-                  <TableCell className="capitalize">{loan.loanType?.name?.toUpperCase()}</TableCell>
+                <TableRow key={loan.id} {...rowOpenProps(() => setViewing(loan))}>
+                  <TableCell className="font-medium">{loan.loanType?.name ?? '—'}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatCurrency(loan.principalAmount)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatCurrency(loan.monthlyDeduction)}</TableCell>
-                  <TableCell>{formatDate(loan?.createdAt)}</TableCell>
-                  <TableCell>{formatDate(loan.startDate)}</TableCell>
-                  <TableCell>{formatDate(loan.endDate)}</TableCell>
-                  <TableCell><StatusBadge status={loan.status} /></TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(loan.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(loan.startDate)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(loan.endDate)}</TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedLoan(loan);
-                          setShowLoanForm(true);
-                        }}
-                      >
-                        View
-                      </Button>
-                      {['PENDING_APPROVAL', 'PENDING_REVIEW'].includes(loan?.status?.toUpperCase()) ? (
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedLoan(loan);
-                            setShowCancellationModal(true);
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                      ) : null}
-                      {['ACTIVE'].includes(loan?.status?.toUpperCase()) ? (
-                        <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>Schedule</Button>
-                      ) : null}
-                    </div>
+                    <StatusBadge status={loan.status} />
+                  </TableCell>
+                  <TableCell>
+                    <RowActions
+                      ariaLabel={`Actions for ${loan.loanType?.name ?? 'loan'}, ${formatCurrency(loan.principalAmount)}`}
+                      items={[
+                        { label: 'View details', onSelect: () => setViewing(loan) },
+                        { label: 'Edit request', onSelect: () => openEdit(loan), hidden: !canEdit(loan) },
+                        {
+                          label: 'Download schedule',
+                          onSelect: () => downloadRepaymentSchedule(loan),
+                          hidden: !hasStatus(loan, 'ACTIVE'),
+                        },
+                        {
+                          label: 'Cancel request…',
+                          onSelect: () => openCancellation(loan),
+                          hidden: !hasStatus(loan, 'PENDING_APPROVAL', 'PENDING_REVIEW'),
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
@@ -254,6 +270,44 @@ export function EmployeeCooperative() {
           </Table>
         </DataPanel>
       </div>
+
+      <Dialog open={Boolean(viewing)} onOpenChange={(open) => !open && setViewing(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          {viewing ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Loan request details</DialogTitle>
+                <DialogDescription>{viewing.loanType?.name ?? 'Loan'}</DialogDescription>
+              </DialogHeader>
+              <DetailList
+                items={[
+                  { label: 'Status', value: <StatusBadge status={viewing.status} /> },
+                  { label: 'Requested', value: formatDate(viewing.createdAt) },
+                  { label: 'Principal', value: formatCurrency(viewing.principalAmount) },
+                  { label: 'Interest rate', value: `${viewing.interestRate}%` },
+                  { label: 'Monthly deduction', value: formatCurrency(viewing.monthlyDeduction) },
+                  { label: 'Total repayment', value: formatCurrency(viewing.totalRepayment) },
+                  { label: 'Tenure', value: `${viewing.tenureMonths} month${viewing.tenureMonths === 1 ? '' : 's'}` },
+                  { label: 'Repayment dates', value: formatDateRange(viewing.startDate, viewing.endDate) },
+                  { label: 'Note', value: viewing.employeeNote, wide: true },
+                  // As before, notes stay hidden while the request is with the approver.
+                  !hasStatus(viewing, 'PENDING_APPROVAL') &&
+                    viewing.reviewerNote && { label: 'Reviewer note', value: viewing.reviewerNote, wide: true },
+                  !hasStatus(viewing, 'PENDING_APPROVAL') &&
+                    viewing.approverNote && { label: 'Approver note', value: viewing.approverNote, wide: true },
+                ]}
+              />
+              {canEdit(viewing) ? (
+                <div className="flex justify-end border-t pt-4">
+                  <Button variant="secondary" onClick={() => openEdit(viewing)}>
+                    Edit request
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

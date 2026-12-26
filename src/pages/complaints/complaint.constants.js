@@ -3,17 +3,17 @@
 export const COMPLAINT_TYPES = [
   { value: 'harassment', label: 'Harassment' },
   { value: 'discrimination', label: 'Discrimination' },
-  { value: 'safety', label: 'Health & Safety' },
-  { value: 'wage_dispute', label: 'Wage Dispute' },
-  { value: 'working_conditions', label: 'Working Conditions' },
+  { value: 'safety', label: 'Health and safety' },
+  { value: 'wage_dispute', label: 'Wage dispute' },
+  { value: 'working_conditions', label: 'Working conditions' },
   { value: 'other', label: 'Other' },
 ];
 
 export const COMPLAINT_URGENCY = [
-  { value: 'low', label: 'Low', className: 'bg-green-100 text-green-800' },
-  { value: 'medium', label: 'Medium', className: 'bg-yellow-100 text-yellow-800' },
-  { value: 'high', label: 'High', className: 'bg-orange-100 text-orange-800' },
-  { value: 'critical', label: 'Critical', className: 'bg-red-100 text-red-800' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'critical', label: 'Critical' },
 ];
 
 // Labels shown to the employee who submitted the complaint.
