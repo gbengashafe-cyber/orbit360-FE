@@ -30,6 +30,8 @@ export default function AuthorizationCenter() {
     rows,
     setRows,
     statsLoading,
+    statsError,
+    itemsError,
     tabIsLoading,
     refresh,
   } = usePendingAuthorizations();
@@ -69,11 +71,20 @@ export default function AuthorizationCenter() {
       <div className="space-y-6">
         <PageHeader title="Authorization center" description="Review authorizations and approvals." />
         <div className="grid md:grid-flow-col gap-4 md:justify-between items-end">
-          <StatCard label="Pending authorization" value={statsLoading && !modules.length ? '–' : stats.total} tone="pending" />
+          <StatCard label="Pending authorization" value={!modules.length ? '–' : stats.total} tone="pending" />
           <Button variant="outline" size="icon" onClick={refresh} title="Refresh" aria-label="Refresh">
             <RefreshCw className={`w-4 h-4 ${statsLoading ? 'animate-spin' : ''}`} />
           </Button>
         </div>
+        {!modules.length ? (
+          <DataPanel
+            loading={statsLoading}
+            error={statsError}
+            onRetry={refresh}
+            isEmpty
+            empty={{ title: 'Nothing to authorize', description: 'Requests awaiting your authorization will appear here.' }}
+          />
+        ) : (
         <Card>
           <CardContent className="pt-6">
             <Tabs value={activeModule} onValueChange={setActiveModule}>
@@ -88,6 +99,8 @@ export default function AuthorizationCenter() {
                 {activeModule === 'staffMovement' ? (
                   <DataPanel
                     loading={tabIsLoading}
+                    error={itemsError}
+                    onRetry={refresh}
                     isEmpty={!items.length}
                     empty={{ title: 'No Staff Movement authorizations', description: 'Requests requiring your authorization will appear here.' }}
                   >
@@ -117,26 +130,32 @@ export default function AuthorizationCenter() {
                     </div>
                   </DataPanel>
                 ) : (
-                <TransactionsTable
-                  moduleName={activeModule}
-                  transactions={items}
-                  setViewingItem={openItem}
-                  isLoading={tabIsLoading}
-                />
+                  <DataPanel
+                    loading={tabIsLoading}
+                    error={itemsError}
+                    onRetry={refresh}
+                    isEmpty={!items.length}
+                    empty={{ title: 'Nothing to authorize', description: 'Requests awaiting your authorization will appear here.' }}
+                  >
+                    <TransactionsTable moduleName={activeModule} transactions={items} setViewingItem={openItem} />
+                  </DataPanel>
                 )}
-                <div className="my-6 mt-14">
-                  <PaginationIconsOnly
-                    currentPage={page}
-                    pages={pagination?.pages || 1}
-                    setRows={setRows}
-                    setCurrentPage={setPage}
-                    rows={rows}
-                  />
-                </div>
+                {tabIsLoading || itemsError || !items.length ? null : (
+                  <div className="my-6 mt-14">
+                    <PaginationIconsOnly
+                      currentPage={page}
+                      pages={pagination?.pages || 1}
+                      setRows={setRows}
+                      setCurrentPage={setPage}
+                      rows={rows}
+                    />
+                  </div>
+                )}
               </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
+        )}
 
         {viewing ? (
           <AuthorizationViewDialog

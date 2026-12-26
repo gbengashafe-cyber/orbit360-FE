@@ -175,7 +175,7 @@ try {
     await page.waitForTimeout(150);
     await next.click();
     await page.waitForTimeout(150);
-    assert.ok(await page.getByText('Loading', { exact: true }).isVisible(), 'loading ended before the last request');
+    assert.ok(await page.locator('main [aria-busy=true]').isVisible(), 'loading ended before the last request');
     await expectPage(3, total);
     assert.equal(await page.locator('[data-sonner-toast]').count(), 0);
   });

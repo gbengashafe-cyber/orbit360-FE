@@ -2,33 +2,37 @@ import { loanService } from '@/api/loan.service';
 import { LoanUtil } from '@/components/cooperative/loan.utils';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { PageHeader, StatusBadge, formatCurrency, formatDate } from '@/components/system';
+import { DataPanel, PageHeader, StatusBadge, formatCurrency, formatDate } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { logger } from '@/utils';
+import { useLoad } from '@/hooks/use-load';
+import { describeLoadError } from '@/utils/load-error';
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useMemo, useState } from 'react';
 import LoanRequestCancellationDialog from './loan-cancellation-dialog';
 import EmployeeLoanForm from './loan-request-form';
 
+const fetchLoanTypes = () => loanService.getLoanTypes();
+
 export function EmployeeCooperative() {
-  const [loans, setLoans] = useState([]);
   const [selectedLoan, setSelectedLoan] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [showLoanForm, setShowLoanForm] = useState(false);
   const [showCancellationModal, setShowCancellationModal] = useState(false);
   const [rows, setRows] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [loanTypes, setLoanTypes] = useState([]);
 
-  const loadData = useCallback(async () => {
-    try {
-      const response = await loanService.getMyLoans({ rows, page: currentPage });
-      setPages(response?.pagination?.pages);
+  const {
+    data,
+    loading,
+    error,
+    reload: loadData,
+  } = useLoad(useCallback(() => loanService.getMyLoans({ rows, page: currentPage }), [currentPage, rows]));
+  const { data: loanTypesData, error: loanTypesError, reload: loadLoanTypes } = useLoad(fetchLoanTypes);
+  const loanTypes = loanTypesData?.data ?? [];
+  const pages = data?.pagination?.pages || 1;
 
-      const enrichedLoans = response?.data?.map((loan) => {
+  const loans = useMemo(
+    () =>
+      (data?.data ?? []).map((loan) => {
         const { monthlyDeduction, totalRepayment } = LoanUtil.calculations(loan);
         return {
           ...loan,
@@ -37,35 +41,9 @@ export function EmployeeCooperative() {
           monthlyDeduction,
           totalRepayment,
         };
-      });
-      setLoans(enrichedLoans);
-    } catch (error) {
-      logger.error({ caller: 'Load employee loan data', payload: error });
-      toast.error('Error', {
-        description: error.message || 'Unable to load your loan history. Kindly contact the administrator.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [currentPage, rows]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const loadLoanTypes = useCallback(async () => {
-    try {
-      const response = await loanService.getLoanTypes();
-      setLoanTypes(response.data || []);
-    } catch (error) {
-      logger.error({ caller: 'Load loan types', payload: error });
-      toast.error('Error', { description: error.message ?? 'Unable to load loan types' });
-    }
-  }, []);
-
-  useEffect(() => {
-    loadLoanTypes();
-  }, [loadLoanTypes]);
+      }),
+    [data],
+  );
 
   const downloadRepaymentSchedule = (loan) => {
     const employeeName = loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : 'Unknown';
@@ -152,19 +130,23 @@ export function EmployeeCooperative() {
     setShowLoanForm(true);
   };
 
-  if (loading) {
-    return <div className="p-8 text-center text-muted-foreground">Loading loan requests…</div>;
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Cooperative / thrift and loans" description="View and make loan requests." actions={<div className="flex gap-2">
-            <Button variant="outline" size="icon" onClick={loadData} aria-label="Refresh loan requests" title="Refresh loan requests">
+            <Button variant="outline" size="icon" onClick={() => loadData()} aria-label="Refresh loan requests" title="Refresh loan requests">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
-            <Button onClick={handleCreate}>Initiate new request</Button>
+            <Button onClick={handleCreate} disabled={Boolean(loanTypesError)}>Initiate new request</Button>
           </div>} />
+        {loanTypesError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
+            <p>Loan types couldn&apos;t load, so a new request can&apos;t be started. {describeLoadError(loanTypesError)}</p>
+            <Button variant="secondary" size="sm" onClick={() => loadLoanTypes()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
         {showLoanForm ? (
           <EmployeeLoanForm
             loan={selectedLoan}
@@ -196,85 +178,81 @@ export function EmployeeCooperative() {
           />
         ) : null}
 
-        <Card>
-          <CardContent className="pt-6">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Principal</TableHead>
-                  <TableHead>Monthly Deduction</TableHead>
-                  <TableHead>Request Date</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loans.map((loan) => (
-                  <TableRow key={loan.id}>
-                    <TableCell className="capitalize">{loan.loanType?.name?.toUpperCase()}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatCurrency(loan.principalAmount)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatCurrency(loan.monthlyDeduction)}</TableCell>
-                    <TableCell>{formatDate(loan?.createdAt)}</TableCell>
-                    <TableCell>{formatDate(loan.startDate)}</TableCell>
-                    <TableCell>{formatDate(loan.endDate)}</TableCell>
-                    <TableCell><StatusBadge status={loan.status} /></TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
+        <DataPanel
+          loading={loading}
+          error={error}
+          onRetry={loadData}
+          isEmpty={!loans.length}
+          empty={{ title: 'No loan requests yet', description: 'Loans you request will appear here with their status.' }}
+          footer={
+            <div className="px-4 py-6">
+              <PaginationIconsOnly
+                setCurrentPage={setCurrentPage}
+                setRows={setRows}
+                rows={rows}
+                pages={pages}
+                currentPage={currentPage}
+              />
+            </div>
+          }
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Type</TableHead>
+                <TableHead>Principal</TableHead>
+                <TableHead>Monthly Deduction</TableHead>
+                <TableHead>Request Date</TableHead>
+                <TableHead>Start Date</TableHead>
+                <TableHead>End Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loans.map((loan) => (
+                <TableRow key={loan.id}>
+                  <TableCell className="capitalize">{loan.loanType?.name?.toUpperCase()}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatCurrency(loan.principalAmount)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatCurrency(loan.monthlyDeduction)}</TableCell>
+                  <TableCell>{formatDate(loan?.createdAt)}</TableCell>
+                  <TableCell>{formatDate(loan.startDate)}</TableCell>
+                  <TableCell>{formatDate(loan.endDate)}</TableCell>
+                  <TableCell><StatusBadge status={loan.status} /></TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedLoan(loan);
+                          setShowLoanForm(true);
+                        }}
+                      >
+                        View
+                      </Button>
+                      {['PENDING_APPROVAL', 'PENDING_REVIEW'].includes(loan?.status?.toUpperCase()) ? (
                         <Button
-                          variant="outline"
+                          variant="destructive"
                           size="sm"
                           onClick={() => {
                             setSelectedLoan(loan);
-                            setShowLoanForm(true);
+                            setShowCancellationModal(true);
                           }}
                         >
-                          View
+                          Cancel
                         </Button>
-                        {['PENDING_APPROVAL', 'PENDING_REVIEW'].includes(loan?.status?.toUpperCase()) ? (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedLoan(loan);
-                              setShowCancellationModal(true);
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                        ) : null}
-                        {['ACTIVE'].includes(loan?.status?.toUpperCase()) ? (
-                          <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>Schedule</Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {loans.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center h-24">
-                      No loans found.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-
-            {loans?.length ? (
-              <div className="my-10">
-                <PaginationIconsOnly
-                  setCurrentPage={setCurrentPage}
-                  setRows={setRows}
-                  rows={rows}
-                  pages={pages}
-                  currentPage={currentPage}
-                />
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+                      ) : null}
+                      {['ACTIVE'].includes(loan?.status?.toUpperCase()) ? (
+                        <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>Schedule</Button>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </DataPanel>
       </div>
     </div>
   );

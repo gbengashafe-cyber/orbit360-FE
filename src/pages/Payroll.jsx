@@ -4,6 +4,7 @@ import { PayrollOverwriteAlert } from '@/components/payroll/OverwriteAlert';
 import { generatePayrollCSV } from '@/components/payroll/payroll-csv';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { FormSubmitErrorV1 } from '@/components/shared/submit-error';
+import { DataPanel } from '@/components/system';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,9 +13,9 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useCompanies } from '@/hooks/use-all-companies';
+import { useLoad } from '@/hooks/use-load';
 import {
   Calculator,
-  Calendar,
   CreditCard,
   DollarSign,
   Download,
@@ -29,9 +30,18 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { describeLoadError } from '@/utils/load-error';
 import z from 'zod';
 import Payslip from '../components/payroll/Payslip';
 import { getStatusColor } from './authorization-center/authorization-center.util';
+
+const fetchEmployeeStat = () => employeeService.getActiveEmployees({ rows: 1 });
+const fetchReports = () => payrollService.getUploadedPayrolls();
+
+// A figure that isn't known (still loading, or failed to load) is a dash, never zero.
+const UNKNOWN = '–';
+const formatTotal = (value) =>
+  `₦${Number(value ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const payPeriodRegex = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const generatePayrollSchema = z.object({
@@ -49,10 +59,7 @@ const generatePayrollSchema = z.object({
 });
 
 export default function Payroll() {
-  const [loading, setLoading] = useState(true);
   const [generatingPayroll, setGeneratingPayroll] = useState(false);
-  const [payrollRecords, setPayrollRecords] = useState([]);
-  const [uploadedReports, setUploadedReports] = useState([]);
   const [currentPeriod, setCurrentPeriod] = useState(new Date().toISOString().slice(0, 7));
   const [viewingPayslip, setViewingPayslip] = useState(null);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
@@ -62,16 +69,12 @@ export default function Payroll() {
   const [showPayrollOverwriteAlert, setShowPayrollOverwriteAlert] = useState(false);
   const [showDeleteUploadAlert, setShowDeleteUploadAlert] = useState(false);
   const [currentUploadedReport, setCurrentUploadedReport] = useState(null);
-  const [periodPayrollMeta, setPeriodPayrollMeta] = useState({ count: 0, totalNet: 0, totalGross: 0 });
-  const [activeEmployeesCount, setActiveEmployeesCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [rows, setRows] = useState(25);
-  const [pages, setPages] = useState(1);
-  const [, setPeriodTotal] = useState(0);
   const [companyId, setCompanyId] = useState('');
   const [submitError, setSubmitError] = useState(null);
 
-  const { allCompanies } = useCompanies();
+  const { allCompanies, loadingCompanies, companiesError, reloadCompanies } = useCompanies();
 
   const payslipRef = useRef(null);
 
@@ -81,108 +84,56 @@ export default function Payroll() {
     }
   }, [allCompanies]);
 
-  const loadPeriodPayroll = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (!companyId) {
-        return;
-      }
-      const payrollData = await payrollService.getPayrollByPeriod({
-        companyId,
-        payPeriod: currentPeriod,
-        rows,
-        page: currentPage,
-      });
-      setPayrollRecords(payrollData.data);
-      setPeriodPayrollMeta({
-        count: payrollData?.pagination?.total,
-        totalGross: payrollData?.meta?.totalGrossPay,
-        totalNet: payrollData?.meta?.totalNetPay,
-      });
-      setPages(payrollData?.pagination?.pages || 1);
-      setPeriodTotal(payrollData?.pagination?.total || 0);
-    } catch (error) {
-      toast.error('Error loading payroll data', {
-        description: `${error.message ? error.message : ''}`,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [currentPage, currentPeriod, companyId, rows]);
+  // Payroll belongs to one SBU, so its records wait until the SBU list has loaded.
+  const {
+    data: payrollData,
+    loading: loadingRecords,
+    error: recordsError,
+    reload: loadPeriodPayroll,
+  } = useLoad(
+    useCallback(
+      () => payrollService.getPayrollByPeriod({ companyId, payPeriod: currentPeriod, rows, page: currentPage }),
+      [companyId, currentPeriod, rows, currentPage],
+    ),
+    { enabled: Boolean(companyId) },
+  );
+  const payrollRecords = (payrollData?.data ?? []).filter((record) => record.payPeriod === currentPeriod);
+  const pages = payrollData?.pagination?.pages || 1;
+  const noCompanies = !loadingCompanies && !companiesError && !allCompanies.length;
 
-  const loadEmployeeStat = useCallback(async () => {
-    try {
-      const response = await employeeService.getActiveEmployees({ rows: 1 });
-      setActiveEmployeesCount(response.pagination?.total);
-    } catch (error) {
-      toast.error('Error loading employee stats:', {
-        description: `${error.message ? error.message : 'Kindly contact the system administrator'}`,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadReports = useCallback(async () => {
-    try {
-      const response = await payrollService.getUploadedPayrolls();
-
-      setUploadedReports(response.data);
-    } catch (error) {
-      toast.error('Error loading uploaded payroll reports:', {
-        description: `${error.message ? error.message : 'Kindly contact the system administrator'}`,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadPeriodPayroll();
-  }, [currentPeriod, loadPeriodPayroll]);
-
-  useEffect(() => {
-    loadEmployeeStat();
-  }, [loadEmployeeStat]);
-
-  useEffect(() => {
-    loadReports();
-  }, [loadReports]);
+  const { data: employeeStat, loading: loadingEmployeeStat, error: employeeStatError, reload: loadEmployeeStat } = useLoad(fetchEmployeeStat);
+  const { data: reportsData, loading: loadingReports, error: reportsError, reload: loadReports } = useLoad(fetchReports);
+  const uploadedReports = reportsData?.data ?? [];
 
   const summaryCards = useMemo(
     () => [
       {
         title: 'Active Employees',
-        value: activeEmployeesCount,
+        value: employeeStat ? (employeeStat.pagination?.total ?? 0) : UNKNOWN,
+        failed: Boolean(employeeStatError),
         icon: Users,
         color: 'text-blue-600',
       },
       {
         title: 'Generated This Month',
-        value: periodPayrollMeta.count,
+        value: payrollData ? (payrollData.pagination?.total ?? 0) : UNKNOWN,
         icon: Receipt,
         color: 'text-green-600',
       },
       {
         title: 'Total Gross Pay (Monthly)',
-        value: `₦${periodPayrollMeta.totalGross.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`,
+        value: payrollData ? formatTotal(payrollData.meta?.totalGrossPay) : UNKNOWN,
         icon: DollarSign,
         color: 'text-purple-600',
       },
       {
         title: 'Total Net Pay (Monthly)',
-        value: `₦${periodPayrollMeta.totalNet.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`,
+        value: payrollData ? formatTotal(payrollData.meta?.totalNetPay) : UNKNOWN,
         icon: CreditCard,
         color: 'text-orange-600',
       },
     ],
-    [activeEmployeesCount, periodPayrollMeta],
+    [employeeStat, employeeStatError, payrollData],
   );
 
   const generateMonthlyPayrollWithOverwrite = async (selectedPeriod) => {
@@ -248,7 +199,13 @@ export default function Payroll() {
   };
 
   const downloadPayrollReport = async (payPeriod) => {
-    const currentPeriodRecords = await payrollService.getPayrollByPeriod({ companyId, payPeriod, rows: 3000 });
+    let currentPeriodRecords;
+    try {
+      currentPeriodRecords = await payrollService.getPayrollByPeriod({ companyId, payPeriod, rows: 3000 });
+    } catch (error) {
+      toast.error("Couldn't download the payroll report", { description: describeLoadError(error) });
+      return;
+    }
 
     if (currentPeriodRecords.data.length === 0) {
       toast.info('No payroll data available for the selected period.');
@@ -283,7 +240,7 @@ export default function Payroll() {
       formData.append('payPeriod', uploadForm.payPeriod);
 
       await payrollService.uploadReport(formData);
-      await loadEmployeeStat();
+      loadReports();
       setUploadForm({ name: '', file: null, payPeriod: '' });
       setShowUploadDialog(false);
       toast.success('Report uploaded successfully!');
@@ -297,16 +254,12 @@ export default function Payroll() {
   const handleDeleteReport = async (reportId) => {
     try {
       await payrollService.deleteUploadedPayroll(reportId);
-      await loadEmployeeStat();
+      loadReports();
       toast.success('Payroll report deleted successfully.');
     } catch (error) {
       toast.error('Failed to delete report', { description: `${error.message ? error.message : ''}` });
     }
   };
-
-  if (loading) {
-    return <div className="p-8 text-center">Loading payroll data...</div>;
-  }
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8 print:hidden">
@@ -332,7 +285,13 @@ export default function Payroll() {
 
         <Card className="grid gap-5 lg:grid-cols-2 bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl shadow-gray-200/50 px-4 py-5 ">
           <div className="grid gap-2 lg:grid-flow-col lg:justify-items-start">
-            <Select value={currentPeriod} onValueChange={setCurrentPeriod}>
+            <Select
+              value={currentPeriod}
+              onValueChange={(value) => {
+                setCurrentPeriod(value);
+                setCurrentPage(1);
+              }}
+            >
               <SelectTrigger className="w-full lg:max-w-60">
                 <SelectValue />
               </SelectTrigger>
@@ -349,7 +308,13 @@ export default function Payroll() {
                 })}
               </SelectContent>
             </Select>
-            <Select value={String(companyId)} onValueChange={setCompanyId}>
+            <Select
+              value={String(companyId)}
+              onValueChange={(value) => {
+                setCompanyId(value);
+                setCurrentPage(1);
+              }}
+            >
               <SelectTrigger className="lg:max-w-60">
                 <SelectValue placeholder="Select SBU" />
               </SelectTrigger>
@@ -400,6 +365,16 @@ export default function Payroll() {
                   <div>
                     <p className="text-sm font-medium text-gray-600">{card.title}</p>
                     <p className={`text-xl font-bold text-gray-900`}>{card.value}</p>
+                    {card.failed ? (
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-primary underline"
+                        onClick={() => loadEmployeeStat()}
+                        disabled={loadingEmployeeStat}
+                      >
+                        Couldn&apos;t load. Try again
+                      </button>
+                    ) : null}
                   </div>
                   <card.icon className={`w-8 h-8 ${card.color}`} />
                 </div>
@@ -410,7 +385,37 @@ export default function Payroll() {
 
         <Card className="bg-white/90 backdrop-blur-sm border-gray-200 shadow-xl shadow-gray-200/50">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <DataPanel
+              className="border-0"
+              loading={!companiesError && !noCompanies && loadingRecords}
+              error={companiesError ?? recordsError}
+              onRetry={companiesError ? reloadCompanies : loadPeriodPayroll}
+              isEmpty={!payrollRecords.length}
+              empty={
+                noCompanies
+                  ? { title: 'No SBU available', description: 'Payroll records appear once an SBU is set up.' }
+                  : {
+                      title: 'No payroll records for this period',
+                      description: `Generate payroll for ${new Date(currentPeriod).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}.`,
+                      action: (
+                        <Button onClick={() => generateMonthlyPayroll(currentPeriod)} disabled={generatingPayroll}>
+                          Generate monthly payroll
+                        </Button>
+                      ),
+                    }
+              }
+              footer={
+                <div className="p-4 my-4">
+                  <PaginationIconsOnly
+                    currentPage={currentPage}
+                    pages={pages}
+                    setRows={setRows}
+                    setCurrentPage={setCurrentPage}
+                    rows={rows}
+                  />
+                </div>
+              }
+            >
               <Table>
                 <TableHeader>
                   <TableRow className="bg-gray-50">
@@ -424,7 +429,6 @@ export default function Payroll() {
                 </TableHeader>
                 <TableBody>
                   {payrollRecords
-                    .filter((record) => record.payPeriod === currentPeriod)
                     .map((record) => {
                       const employee = record.employee;
                       const taxBreakdown = record.tax_breakdown || {};
@@ -526,33 +530,7 @@ export default function Payroll() {
                     })}
                 </TableBody>
               </Table>
-              <div className="p-4 my-4">
-                <PaginationIconsOnly
-                  currentPage={currentPage}
-                  pages={pages}
-                  setRows={setRows}
-                  setCurrentPage={setCurrentPage}
-                  rows={rows}
-                />
-              </div>
-            </div>
-
-            {payrollRecords.filter((r) => r.payPeriod === currentPeriod).length === 0 ? (
-              <div className="p-12 text-center text-gray-500">
-                <Calendar className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                <h3 className="text-lg font-semibold mb-2">No payroll records for this period</h3>
-                <p className="mb-4">
-                  Generate payroll for {new Date(currentPeriod).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}
-                </p>
-                <Button
-                  onClick={() => generateMonthlyPayroll(currentPeriod)}
-                  disabled={generatingPayroll}
-                >
-                  <Calculator className="w-4 h-4 mr-2" />
-                  Generate Monthly Payroll
-                </Button>
-              </div>
-            ) : null}
+            </DataPanel>
           </CardContent>
         </Card>
 
@@ -564,12 +542,13 @@ export default function Payroll() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {uploadedReports.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                <p>No uploaded reports yet</p>
-              </div>
-            ) : (
+            <DataPanel
+              loading={loadingReports}
+              error={reportsError}
+              onRetry={loadReports}
+              isEmpty={!uploadedReports.length}
+              empty={{ title: 'No uploaded reports yet', description: 'Past payroll reports you upload will appear here.' }}
+            >
               <Table>
                 <TableHeader>
                   <TableRow className="bg-gray-50">
@@ -623,7 +602,7 @@ export default function Payroll() {
                   ))}
                 </TableBody>
               </Table>
-            )}
+            </DataPanel>
           </CardContent>
         </Card>
         <DeleteUploadedPayrollAlert

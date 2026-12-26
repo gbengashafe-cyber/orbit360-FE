@@ -1,28 +1,11 @@
 import { companyService } from '@/api/company.service';
-import { logger } from '@/utils';
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { useLoad } from './use-load';
+
+const NO_COMPANIES = [];
+const fetchCompanies = () => companyService.getCompanies({ rows: 40 });
 
 export const useCompanies = () => {
-  const [allCompanies, setAllCompanies] = useState([]);
+  const { data, loading, error, reload } = useLoad(fetchCompanies);
 
-  const loadAllCompanies = async () => {
-    try {
-      const allCompanies = await companyService.getCompanies({ rows: 40 });
-      setAllCompanies(allCompanies.data);
-    } catch (error) {
-      logger.error({ caller: 'Load all companies utils', payload: error });
-      toast.error('Error', { description: error.message ?? 'Error loading companies' });
-    }
-  };
-
-  useEffect(() => {
-    loadAllCompanies();
-
-    return () => {
-      // setAllDepartments([]);
-    };
-  }, []);
-
-  return { allCompanies };
+  return { allCompanies: data?.data ?? NO_COMPANIES, loadingCompanies: loading, companiesError: error, reloadCompanies: reload };
 };

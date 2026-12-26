@@ -3,21 +3,20 @@ import { DebouncedSearch } from '@/components/shared/debounced-search';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { ConfirmDialog, PageHeader } from '@/components/system';
+import { ConfirmDialog, DataPanel, PageHeader } from '@/components/system';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCompanies } from '@/hooks/use-all-companies';
+import { useLoad } from '@/hooks/use-load';
 import { useGlobalContext } from '@/state/context';
 import { EmployeeBioDataTable } from '@/pages/employees/employee-bio-data-table';
 import { logger } from '@/utils';
 import { FilterIcon, RefreshCw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { EmployeeForm } from './employee-form';
 
 export function Employees() {
-  const [employees, setEmployees] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [error, setError] = useState('');
@@ -28,75 +27,34 @@ export function Employees() {
   const [companyId, setCompanyId] = useState('all');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const abortRef = useRef(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [pendingAction, setPendingAction] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const { allCompanies } = useCompanies();
+  const { allCompanies, companiesError, reloadCompanies } = useCompanies();
   const { currentUser } = useGlobalContext();
   const canManageEmployees = (currentUser?.permissions ?? []).some(
     (permission) => permission?.toString().toUpperCase() === 'MANAGE_EMPLOYEES',
   );
 
-  const refresh = () => {
-    setRefreshKey((prev) => prev + 1);
-  };
+  const {
+    data,
+    loading,
+    error: loadError,
+    reload: refresh,
+  } = useLoad(
+    useCallback((signal) => {
+      const params = { page: currentPage, rows, search: searchQuery, companyId: companyId === 'all' ? '' : companyId };
+      return currentTab === 'active'
+        ? employeeService.getActiveEmployeesV2(params, { signal })
+        : employeeService.getEmployeesV1({ ...params, status: currentTab }, { signal });
+    }, [companyId, currentPage, currentTab, rows, searchQuery]),
+  );
+  const employees = data?.data ?? [];
 
+  // Kept while another page loads, so the pager stays usable.
   useEffect(() => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    const loadEmployees = async () => {
-      setLoading(true);
-      setIsSearching(!!searchQuery);
-
-      try {
-        const params = {
-          page: currentPage,
-          rows,
-          search: searchQuery,
-          companyId: companyId === 'all' ? '' : companyId,
-        };
-
-        let response;
-
-        if (currentTab === 'active') {
-          response = await employeeService.getActiveEmployeesV2(params, { signal: controller.signal });
-        } else {
-          response = await employeeService.getEmployeesV1(
-            {
-              ...params,
-              status: currentTab,
-            },
-            { signal: controller.signal },
-          );
-        }
-
-        setEmployees(response.data);
-        setPages(response?.pagination?.pages || 1);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        logger.error({ caller: 'Fetching employees', payload: error });
-        toast.error('Error', {
-          description: error.message || 'Unable to load employees data.',
-        });
-      } finally {
-        // A cancelled request has been replaced by a newer one, which is still loading.
-        if (!controller.signal.aborted) {
-          setLoading(false);
-          setIsSearching(false);
-        }
-      }
-    };
-
-    loadEmployees();
-    return () => {
-      controller.abort();
-    };
-  }, [companyId, currentPage, currentTab, rows, searchQuery, refreshKey]);
+    if (data) setPages(data.pagination?.pages || 1);
+  }, [data]);
 
   const handleFormSubmit = async (formData) => {
     const { employeeData } = formData;
@@ -154,7 +112,7 @@ export function Employees() {
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Employee directory" description="Add, manage and archive company employees." actions={<div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="icon" onClick={refresh} aria-label="Refresh employees" title="Refresh employees">
+            <Button variant="outline" size="icon" onClick={() => refresh()} aria-label="Refresh employees" title="Refresh employees">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             </Button>
             {canManageEmployees ? <Button onClick={() => {
@@ -165,6 +123,14 @@ export function Employees() {
           </div>} />
 
         <Card>
+          {companiesError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-7 pt-5 text-sm">
+              <p>The SBU list couldn&apos;t load, so you can&apos;t filter by SBU.</p>
+              <Button variant="secondary" size="sm" onClick={() => reloadCompanies()}>
+                Reload SBUs
+              </Button>
+            </div>
+          ) : null}
           <div className="grid gap-4 md:grid-flow-col px-7 pt-5">
             <div className="relative flex items-center">
               <FilterIcon className="absolute left-3 w-4 text-muted-foreground" />
@@ -201,7 +167,7 @@ export function Employees() {
                 setCurrentPage(1);
                 setSearchQuery(val);
               }}
-              loading={isSearching}
+              loading={loading && Boolean(searchQuery)}
             />
           </div>
           <Tabs
@@ -222,15 +188,15 @@ export function Employees() {
               </TabsList>
             </CardHeader>
             <CardContent className="p-0 min-h-[400px] relative">
-              {loading ? (
-                <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                  <div className="flex items-center gap-2 font-medium text-primary">
-                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                    Loading
-                  </div>
-                </div>
-              ) : (
-                <TabsContent value={currentTab}>
+              <TabsContent value={currentTab}>
+                <DataPanel
+                  className="rounded-none border-0"
+                  loading={loading}
+                  error={loadError}
+                  onRetry={refresh}
+                  isEmpty={!employees.length}
+                  empty={{ title: 'No employees found', description: 'Try another employee status or adjust your filters.' }}
+                >
                   <EmployeeBioDataTable
                     employees={employees}
                     onEdit={handleEdit}
@@ -240,21 +206,23 @@ export function Employees() {
                     canManage={canManageEmployees}
                     currentTab={currentTab}
                   />
-                </TabsContent>
-              )}
+                </DataPanel>
+              </TabsContent>
             </CardContent>
-            <CardFooter className="my-8 grid gap-y-4 text-center justify-center items-center">
-              <p className="text-sm">
-                Showing Page {currentPage} of {pages}
-              </p>
-              <PaginationIconsOnly
-                currentPage={currentPage}
-                pages={pages}
-                setRows={setRows}
-                setCurrentPage={setCurrentPage}
-                rows={rows}
-              />
-            </CardFooter>
+            {loadError ? null : (
+              <CardFooter className="my-8 grid gap-y-4 text-center justify-center items-center">
+                <p className="text-sm">
+                  Showing Page {currentPage} of {pages}
+                </p>
+                <PaginationIconsOnly
+                  currentPage={currentPage}
+                  pages={pages}
+                  setRows={setRows}
+                  setCurrentPage={setCurrentPage}
+                  rows={rows}
+                />
+              </CardFooter>
+            )}
           </Tabs>
         </Card>
       </div>

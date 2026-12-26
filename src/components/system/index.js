@@ -9,6 +9,7 @@ export { DataPanel, TablePagination } from './DataPanel';
 export { EmptyState } from './EmptyState';
 export { FileField } from './FileField';
 export { FormField, FormSection } from './FormSection';
+export { AccessDenied, LoadError } from './LoadState';
 export { PageHeader } from './PageHeader';
 export { RowActions } from './RowActions';
 export { StatCard } from './StatCard';

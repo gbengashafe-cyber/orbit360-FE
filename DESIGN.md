@@ -182,10 +182,11 @@ Replaces the native `<input type="date">`. The field shows `02 Dec 2026`; the ca
 | Situation                                                         | Feedback                                                           |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
 | An action finished and the screen doesn't already show the result | Success toast ("Leave request submitted")                          |
-| An action failed, or data couldn't load                           | Error toast ("Couldn't submit your request")                       |
+| An action failed                                                  | Error toast ("Couldn't submit your request")                       |
 | Something happened elsewhere that affects the user                | Info toast (real-time notification)                                |
 | A warning about time or state                                     | Pending toast ("Session ends in 2 minutes")                        |
 | Something was cancelled, removed or undone                        | Neutral toast ("Loan request cancelled")                           |
+| Page data couldn't load                                           | Inline error in the page, no toast                                 |
 | A form field is wrong                                             | Inline message under the field, no toast                           |
 | The result is already visible                                     | No toast                                                           |
 | Signing in                                                        | No toast: a greeting in the dashboard header ("Good morning, Ada") |
@@ -193,8 +194,11 @@ Replaces the native `<input type="date">`. The field shows `02 Dec 2026`; the ca
 ### Empty, loading and error states
 
 - Empty: a short title, one sentence, and at most one action. No illustrations or big icons.
-- Loading: skeleton rows for tables and lists.
-- Error: inline message in the panel with the cause and how to recover.
+- Loading: skeleton rows for tables and lists. The page header stays visible.
+- Error: inline message in the panel with the cause and how to recover (`LoadError`, built into `DataPanel`), never an empty state and never a toast.
+- Access denied: `AccessDenied` for a whole page; a refused list shows "Access denied" in its panel, without "Try again". Use it only when permissions are known.
+- A figure that is loading or failed to load shows "–", never zero.
+- Load page data with `useLoad` (`@/hooks/use-load`): it clears old data and errors, ignores replaced requests and supplies the retry. Pass `DataPanel` the rejected request, not only its message, so a 403 is recognised.
 
 ### Stat cards (`StatCard`)
 

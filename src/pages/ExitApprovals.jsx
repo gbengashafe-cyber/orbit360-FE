@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { apiClient, apiRoutes, userService } from '@/api';
+import { useLoad } from '@/hooks/use-load';
 import { showToast } from '@/utils/toast';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { EmptyState, PageHeader } from '@/components/system';
+import { AccessDenied, DataPanel, PageHeader } from '@/components/system';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,16 +13,108 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Loader2, CheckCircle, AlertCircle, Eye } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { CheckCircle, AlertCircle, Eye } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 
+const normalizeStatus = (value) => (value || '').toString().trim().toLowerCase();
+
+const isFinalized = (value) => ['approved', 'rejected', 'completed'].includes(normalizeStatus(value));
+
+const isPendingForHrOperations = (exit) => {
+  const exitStatus = normalizeStatus(exit?.status);
+  const hrApprovalStatus = normalizeStatus(exit?.hrApprovalStatus);
+  return exitStatus === 'submitted' || hrApprovalStatus === 'pending' || hrApprovalStatus === '';
+};
+
+// Exit requests come back in pages, so read them all: an unread page could hold the only pending request.
+const EXITS_PER_REQUEST = 100;
+const fetchAllExits = async () => {
+  const exits = [];
+  let pages = 1;
+  for (let page = 1; page <= pages; page += 1) {
+    const response = await apiClient.get(`${apiRoutes.GetExits}?page=${page}&rows=${EXITS_PER_REQUEST}`);
+    exits.push(...(Array.isArray(response?.data) ? response.data : []));
+    pages = response?.pagination?.pages || 1;
+  }
+  return exits;
+};
+
+const fetchApprovals = async () => {
+  const userResponse = await userService.getCurrentUser();
+  const user = userResponse?.data || userResponse;
+
+  const permissions = Array.isArray(user?.permissions)
+    ? user.permissions.map((permission) => permission?.toString().toLowerCase())
+    : [];
+  const jobTitle = (
+    user?.JobRole?.title
+    || user?.['JobRole.title']
+    || user?.jobRole?.title
+    || user?.jobRoleTitle
+    || ''
+  )
+    .toString()
+    .toLowerCase();
+  const userRole = (user?.role || '').toString().toLowerCase();
+
+  const hasExitPermission = permissions.includes('approve_exits')
+    || permissions.includes('approve_exit')
+    || permissions.includes('approve_exit_requests')
+    || permissions.includes('manage_exits')
+    || permissions.includes('manage_exit')
+    || permissions.includes('manage_employee_exit')
+    || permissions.includes('approve_all_requests');
+
+  const departmentName = (
+    user?.departmentName
+    || user?.department?.name
+    || user?.department
+    || user?.Employee?.departmentName
+    || ''
+  )
+    .toString()
+    .toLowerCase();
+
+  const isHrDepartment = departmentName.includes('hr')
+    || departmentName.includes('human resource')
+    || departmentName.includes('human resources');
+  const isHrLike = jobTitle.includes('hr')
+    || jobTitle.includes('human resource')
+    || jobTitle.includes('human resources')
+    || jobTitle.includes('compensation')
+    || jobTitle.includes('benefit')
+    || jobTitle.includes('people operations')
+    || jobTitle.includes('people ops')
+    || isHrDepartment;
+  const isOperationsRole = jobTitle.includes('operation') || userRole.includes('operation');
+  const isHrOperations = jobTitle.includes('hr operation')
+    || jobTitle.includes('hr operations')
+    || userRole.includes('hr_operation')
+    || userRole.includes('hr_operations')
+    || (isHrDepartment && isOperationsRole);
+  const isHrManager = (jobTitle.includes('hr') || jobTitle.includes('human resource') || isHrDepartment)
+    && (
+      jobTitle.includes('manager')
+      || jobTitle.includes('head')
+      || jobTitle.includes('chief')
+      || userRole.includes('hr_manager')
+    );
+  const isAdminLike = ['admin', 'admin_officer', 'super_admin'].includes(userRole);
+  const hasAccess = !isHrManager && (hasExitPermission || isHrLike || isHrOperations || isAdminLike);
+
+  if (!hasAccess) return { hasAccess, pendingExits: [] };
+
+  const exits = await fetchAllExits();
+  return {
+    hasAccess,
+    pendingExits: exits.filter((exit) => isPendingForHrOperations(exit) && !isFinalized(exit?.status)),
+  };
+};
+
 export default function ExitApprovals() {
-  const [, setCurrentUser] = useState(null);
-  const [pendingExits, setPendingExits] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [canViewApprovals, setCanViewApprovals] = useState(false);
+  const { data, loading, error, reload: loadData } = useLoad(fetchApprovals);
+  const pendingExits = data?.pendingExits ?? [];
   const [detailsDialog, setDetailsDialog] = useState({
     open: false,
     exit: null
@@ -33,109 +126,6 @@ export default function ExitApprovals() {
     finance: false,
     hr: false
   });
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const normalizeStatus = (value) => (value || '').toString().trim().toLowerCase();
-
-  const isFinalized = (value) => ['approved', 'rejected', 'completed'].includes(normalizeStatus(value));
-
-  const isPendingForHrOperations = (exit) => {
-    const exitStatus = normalizeStatus(exit?.status);
-    const hrApprovalStatus = normalizeStatus(exit?.hrApprovalStatus);
-    return exitStatus === 'submitted' || hrApprovalStatus === 'pending' || hrApprovalStatus === '';
-  };
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const userResponse = await userService.getCurrentUser();
-      const user = userResponse?.data || userResponse;
-      setCurrentUser(user);
-
-      const permissions = Array.isArray(user?.permissions)
-        ? user.permissions.map((permission) => permission?.toString().toLowerCase())
-        : [];
-      const jobTitle = (
-        user?.JobRole?.title
-        || user?.['JobRole.title']
-        || user?.jobRole?.title
-        || user?.jobRoleTitle
-        || ''
-      )
-        .toString()
-        .toLowerCase();
-      const userRole = (user?.role || '').toString().toLowerCase();
-
-      const hasExitPermission = permissions.includes('approve_exits')
-        || permissions.includes('approve_exit')
-        || permissions.includes('approve_exit_requests')
-        || permissions.includes('manage_exits')
-        || permissions.includes('manage_exit')
-        || permissions.includes('manage_employee_exit')
-        || permissions.includes('approve_all_requests');
-
-      const departmentName = (
-        user?.departmentName
-        || user?.department?.name
-        || user?.department
-        || user?.Employee?.departmentName
-        || ''
-      )
-        .toString()
-        .toLowerCase();
-
-      const isHrDepartment = departmentName.includes('hr')
-        || departmentName.includes('human resource')
-        || departmentName.includes('human resources');
-      const isHrLike = jobTitle.includes('hr')
-        || jobTitle.includes('human resource')
-        || jobTitle.includes('human resources')
-        || jobTitle.includes('compensation')
-        || jobTitle.includes('benefit')
-        || jobTitle.includes('people operations')
-        || jobTitle.includes('people ops')
-        || isHrDepartment;
-      const isOperationsRole = jobTitle.includes('operation') || userRole.includes('operation');
-      const isHrOperations = jobTitle.includes('hr operation')
-        || jobTitle.includes('hr operations')
-        || userRole.includes('hr_operation')
-        || userRole.includes('hr_operations')
-        || (isHrDepartment && isOperationsRole);
-      const isHrManager = (jobTitle.includes('hr') || jobTitle.includes('human resource') || isHrDepartment)
-        && (
-          jobTitle.includes('manager')
-          || jobTitle.includes('head')
-          || jobTitle.includes('chief')
-          || userRole.includes('hr_manager')
-        );
-      const isAdminLike = ['admin', 'admin_officer', 'super_admin'].includes(userRole);
-      const hasAccess = !isHrManager && (hasExitPermission || isHrLike || isHrOperations || isAdminLike);
-
-      setCanViewApprovals(hasAccess);
-      if (!hasAccess) {
-        showToast.error('You do not have permission to approve exit requests', 'Access Denied');
-        setLoading(false);
-        return;
-      }
-
-      const response = await apiClient.get(apiRoutes.GetExits);
-      const allExits = response?.data || response || [];
-      const pending = Array.isArray(allExits)
-        ? allExits.filter((exit) => isPendingForHrOperations(exit) && !isFinalized(exit?.status))
-        : [];
-      
-      console.log('Pending exits:', pending);
-      setPendingExits(pending);
-    } catch (error) {
-      console.error('Error loading exit approvals:', error);
-      showToast.error('Failed to load exit requests', 'Error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const toBooleanStatus = (value) => ['approved', 'cleared', 'completed', 'yes', true].includes(value);
 
@@ -225,24 +215,8 @@ export default function ExitApprovals() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-8 flex justify-center items-center h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-700" />
-      </div>
-    );
-  }
-
-  if (!canViewApprovals) {
-    return (
-      <div className="p-4 lg:p-8 min-h-screen" style={{ backgroundColor: '#F5F5F5' }}>
-        <div className="max-w-7xl mx-auto">
-          <Alert variant="destructive">
-            <AlertDescription>Access Denied: You do not have permission to view exit approvals.</AlertDescription>
-          </Alert>
-        </div>
-      </div>
-    );
+  if (data && !data.hasAccess) {
+    return <AccessDenied description="You don't have permission to view exit approvals." />;
   }
 
   return (
@@ -250,10 +224,14 @@ export default function ExitApprovals() {
       <div className="space-y-6">
         <PageHeader title="Exit request approvals" description="Review employee exit requests." />
 
-        {pendingExits.length === 0 ? (
-          <Card>
-            <CardContent><EmptyState title="No pending approvals" description="There are no exit requests awaiting your approval." /></CardContent>
-          </Card>
+        {!pendingExits.length ? (
+          <DataPanel
+            loading={loading}
+            error={error}
+            onRetry={loadData}
+            isEmpty
+            empty={{ title: 'No pending approvals', description: 'There are no exit requests awaiting your approval.' }}
+          />
         ) : (
           <div className="space-y-4">
             {pendingExits.map((exit) => (

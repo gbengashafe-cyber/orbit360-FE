@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { EmptyState, RowActions, StatusBadge, formatDate } from '@/components/system';
+import { RowActions, StatusBadge, formatDate } from '@/components/system';
 
 export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinstate, onSuspend, canManage = false }) => (
   <div className="overflow-x-auto px-5">
@@ -63,8 +63,5 @@ export const EmployeeBioDataTable = ({ employees, onEdit, onTerminate, onReinsta
         ))}
       </TableBody>
     </Table>
-    {!employees?.length ? (
-      <EmptyState title="No employees in this category" description="Try another employee status or adjust your filters." />
-    ) : null}
   </div>
 );

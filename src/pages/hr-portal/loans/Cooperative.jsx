@@ -1,32 +1,31 @@
 import { loanService } from '@/api/loan.service';
 import { LoanUtil } from '@/components/cooperative/loan.utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { PageHeader, StatusBadge, formatDate } from '@/components/system';
+import { DataPanel, LoadError, PageHeader, StatCard, StatusBadge, formatDate } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Banknote, RefreshCw, TrendingUp, Users } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useLoad } from '@/hooks/use-load';
+import { RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { LoanForm } from './loan-form';
 
+const fetchLoans = () => loanService.getLoans();
+const fetchTotals = () => loanService.getLoanDashboard();
+
 export default function Cooperative() {
-  const [loans, setLoans] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [showLoanForm, setShowLoanForm] = useState(false);
   const [editingLoan, setEditingLoan] = useState({ principalAmount: 0 });
-  const [totalLoaned, setTotalLoaned] = useState(0);
-  const [paidOff, setPaidOff] = useState(0);
-  const [activeLoans, setActiveLoaned] = useState(0);
+  const { data, loading, error, reload: reloadLoans } = useLoad(fetchLoans);
+  const { data: totalsData, loading: totalsLoading, error: totalsError, reload: reloadTotals } = useLoad(fetchTotals);
+  const totals = totalsData?.data;
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [loanDashboard, loansData] = await Promise.all([loanService.getLoanDashboard(), loanService.getLoans()]);
+  const loadData = () => {
+    reloadLoans();
+    reloadTotals();
+  };
 
-      setTotalLoaned(loanDashboard.data.activeLoanSum || 0);
-      setPaidOff(loanDashboard.data.paidOffLoans || 0);
-      setActiveLoaned(loanDashboard.data.activeLoans || 0);
-
-      const enrichedLoans = loansData.data.map((loan) => {
+  const loans = useMemo(
+    () =>
+      (data?.data ?? []).map((loan) => {
         const { monthlyDeduction, totalRepayment } = LoanUtil.calculations(loan);
         return {
           ...loan,
@@ -35,19 +34,9 @@ export default function Cooperative() {
           monthlyDeduction,
           totalRepayment,
         };
-      });
-
-      setLoans(enrichedLoans);
-    } catch (error) {
-      console.error('Error loading cooperative data:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+      }),
+    [data],
+  );
 
   const downloadRepaymentSchedule = (loan) => {
     const employeeName = loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : 'Unknown';
@@ -139,16 +128,12 @@ export default function Cooperative() {
     return employee ? `${employee.firstName} ${employee.lastName}` : 'Unknown';
   };
 
-  if (loading) {
-    return <div className="p-8 text-center text-muted-foreground">Loading loans…</div>;
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
         <PageHeader title="Cooperative / thrift and loans" description="Manage employee loans." actions={<div className="flex gap-2">
             <Button variant="outline" size="icon" onClick={loadData} aria-label="Refresh loans" title="Refresh loans">
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading || totalsLoading ? 'animate-spin' : ''}`} />
             </Button>
           </div>} />
         {showLoanForm ? (
@@ -162,84 +147,66 @@ export default function Cooperative() {
           />
         ) : null}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Disbursed (Active)</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">₦{totalLoaned.toLocaleString()}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Loans</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{activeLoans}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Paid Off Loans</CardTitle>
-              <Banknote className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{paidOff}</div>
-            </CardContent>
-          </Card>
-        </div>
+        {totalsError ? (
+          <LoadError
+            title="Couldn't load loan totals"
+            error={totalsError}
+            onRetry={reloadTotals}
+            className="rounded-lg border bg-card"
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy={totalsLoading}>
+            <StatCard label="Total disbursed (active)" value={totals ? `₦${(totals.activeLoanSum || 0).toLocaleString()}` : '–'} />
+            <StatCard label="Active loans" value={totals ? totals.activeLoans || 0 : '–'} />
+            <StatCard label="Paid off loans" value={totals ? totals.paidOffLoans || 0 : '–'} />
+          </div>
+        )}
 
-        <Card>
-          <CardContent className="pt-6">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Principal</TableHead>
-                  <TableHead>Monthly Deduction</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+        <DataPanel
+          loading={loading}
+          error={error}
+          onRetry={reloadLoans}
+          isEmpty={!loans.length}
+          empty={{ title: 'No loans yet', description: 'Employee loan requests will appear here.' }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Employee</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Principal</TableHead>
+                <TableHead>Monthly Deduction</TableHead>
+                <TableHead>Start Date</TableHead>
+                <TableHead>End Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loans.map((loan) => (
+                <TableRow key={loan.id}>
+                  <TableCell>{getEmployeeName(loan?.employee)}</TableCell>
+                  <TableCell className="capitalize">{loan.loanType?.name?.toUpperCase()}</TableCell>
+                  <TableCell>₦{loan.principalAmount?.toLocaleString()}</TableCell>
+                  <TableCell>₦{loan.monthlyDeduction?.toLocaleString()}</TableCell>
+                  <TableCell>{formatDate(loan.startDate)}</TableCell>
+                  <TableCell>{formatDate(loan.endDate)}</TableCell>
+                  <TableCell><StatusBadge status={loan.status} /></TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => handleEdit(loan)}>
+                        View
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>
+                        Schedule
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loans.map((loan) => (
-                  <TableRow key={loan.id}>
-                    <TableCell>{getEmployeeName(loan?.employee)}</TableCell>
-                    <TableCell className="capitalize">{loan.loanType?.name?.toUpperCase()}</TableCell>
-                    <TableCell>₦{loan.principalAmount?.toLocaleString()}</TableCell>
-                    <TableCell>₦{loan.monthlyDeduction?.toLocaleString()}</TableCell>
-                    <TableCell>{formatDate(loan.startDate)}</TableCell>
-                    <TableCell>{formatDate(loan.endDate)}</TableCell>
-                    <TableCell><StatusBadge status={loan.status} /></TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => handleEdit(loan)}>
-                          View
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => downloadRepaymentSchedule(loan)}>
-                          Schedule
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {loans.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center h-24">
-                      No loans found.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </DataPanel>
       </div>
     </div>
   );

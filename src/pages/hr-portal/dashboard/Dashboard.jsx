@@ -1,9 +1,11 @@
 import { dashboardService } from '@/api/dashboard-service';
-import { DateRangePicker, EmptyState, PageHeader, StatCard, formatDate } from '@/components/system';
+import { ProfileLoadError } from '@/components/shared/profile-load-error';
+import { AccessDenied, DateRangePicker, EmptyState, PageHeader, StatCard, formatDate } from '@/components/system';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isAccessDenied } from '@/utils/load-error';
 import { useGlobalContext } from '@/state/context';
 import { logger } from '@/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -44,6 +46,7 @@ const canViewAnalytics = (user) =>
   (user?.permissions ?? []).some((permission) => permission?.toString().toUpperCase() === 'VIEW_HR_ANALYTICS');
 
 const isForbidden = (error) =>
+  isAccessDenied(error) ||
   [error?.status, error?.statusCode, error?.code, error?.response?.status].map(Number).includes(403) ||
   /organizational assignment|outside your HR organizational assignment|not authorized/i.test(error?.message ?? '');
 
@@ -187,22 +190,18 @@ export function HRDashboard() {
   );
   const genderTotal = (data?.distributions?.gender ?? []).reduce((total, item) => total + Number(item.value), 0);
 
+  if (!isLoadingUser && !currentUser) return <ProfileLoadError />;
+
   if (!isLoadingUser && !permitted) {
-    return (
-      <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
-        <PageHeader title="Access denied" description="Your account is not authorized to view corporate HR analytics." />
-      </main>
-    );
+    return <AccessDenied description="Your account is not authorized to view corporate HR analytics." />;
   }
 
   if (accessDenied) {
     return (
-      <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
-        <PageHeader
-          title="Organizational access required"
-          description="Your account has analytics permission but no active HR organizational assignment for this request."
-        />
-      </main>
+      <AccessDenied
+        title="Organizational access required"
+        description="Your account has analytics permission but no active HR organizational assignment for this request."
+      />
     );
   }
 

@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { apiClient } from '@/api';
+import { ProfileLoadError } from '@/components/shared/profile-load-error';
+import { AccessDenied, DataPanel } from '@/components/system';
+import { useLoad } from '@/hooks/use-load';
 import { useGlobalContext } from '@/state/context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,41 +15,17 @@ const ROWS = 25;
 
 export default function AuditLeaves() {
   const { currentUser, isLoadingUser } = useGlobalContext();
-  const allowed = currentUser?.permissions?.includes('AUDIT_LIST_LEAVES');
+  const allowed = Boolean(currentUser?.permissions?.includes('AUDIT_LIST_LEAVES'));
   const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload } = useLoad(
+    useCallback(() => apiClient.get(`/v1/leaves/audit?page=${page}&rows=${ROWS}`), [page]),
+    { enabled: allowed && !isLoadingUser },
+  );
+  const requests = data?.data ?? [];
+  const pages = data?.pagination?.pages || 1;
 
-  useEffect(() => {
-    if (isLoadingUser || !allowed) return;
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-    apiClient
-      .get(`/v1/leaves/audit?page=${page}&rows=${ROWS}`)
-      .then((result) => {
-        if (cancelled) return;
-        setRequests(result.data || []);
-        setPages(result.pagination?.pages || 1);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setRequests([]);
-          setError(err?.message || 'Unable to load leave requests.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [allowed, isLoadingUser, page]);
-
-  if (isLoadingUser) return <div className="p-8">Loading user profile…</div>;
-  if (!allowed) return <div className="p-8">You do not have permission to view this page.</div>;
+  if (!isLoadingUser && !currentUser) return <ProfileLoadError />;
+  if (!isLoadingUser && !allowed) return <AccessDenied />;
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
@@ -59,18 +38,21 @@ export default function AuditLeaves() {
           <p className="mt-1 text-gray-600">Read-only request details. Contact details, notes and attachments are excluded.</p>
         </div>
       </header>
-      {error && (
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-800">
-          {error}
-        </div>
-      )}
-      {loading && <p role="status">Loading…</p>}
       <Card className="border-gray-200 bg-white/90 shadow-xl shadow-gray-200/50">
         <CardHeader>
           <CardTitle>Leave requests</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <DataPanel
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            isEmpty={!requests.length}
+            empty={{
+              title: 'No leave requests found',
+              description: 'Leave requests will appear here once employees submit them.',
+            }}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -95,16 +77,9 @@ export default function AuditLeaves() {
                     <TableCell className="whitespace-pre-wrap">{request.reason || '—'}</TableCell>
                   </TableRow>
                 ))}
-                {!loading && !error && !requests.length && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="p-4 text-gray-500">
-                      No leave requests found.
-                    </TableCell>
-                  </TableRow>
-                )}
               </TableBody>
             </Table>
-          </div>
+          </DataPanel>
           <div className="flex items-center justify-end gap-3 pt-4 text-sm">
             <Button
               type="button"

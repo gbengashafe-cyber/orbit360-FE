@@ -32,13 +32,21 @@ export const APIWithoutAuth = axios.create({
   withCredentials: true,
 });
 
+// Rejections keep the API's own body ({ message, … }) and add the HTTP status, so pages can tell a refusal from a failure.
+const toApiError = (error) => {
+  const body = error?.response?.data;
+  if (body instanceof Blob) return body;
+  if (body && typeof body === 'object') return { ...body, httpStatus: error.response.status };
+  return error || new Error('Oops! Something went wrong');
+};
+
 let isRefreshing = false;
 let failedQueue = [];
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach(({ resolve, reject, config }) => {
     if (error) {
-      reject(error.response?.data);
+      reject(toApiError(error));
     } else {
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
@@ -52,6 +60,9 @@ const processQueue = (error, token = null) => {
 API.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // The page replaced this request; not a failure.
+    if (axios.isCancel(error)) return Promise.reject(error);
+
     const originalConfig = error.config;
     const unauthorized = error.response?.status === 401;
     const attemptedRefreshToken = originalConfig?._retry;
@@ -59,7 +70,7 @@ API.interceptors.response.use(
 
     if (attemptedRefreshToken || isRefreshTokenCall || !unauthorized) {
       logger.error({ caller: 'API call: ' + originalConfig.url, payload: error });
-      return Promise.reject(error?.response?.data || error || new Error('Oops! Something went wrong'));
+      return Promise.reject(toApiError(error));
     }
 
     if (isRefreshing) {
@@ -90,7 +101,7 @@ API.interceptors.response.use(
       LocalStorageUtil.remove(localStorageKeys.ACCESS_TOKEN);
       LocalStorageUtil.remove(localStorageKeys.CURRENT_USER);
       window.location.href = '/login';
-      return Promise.reject(error?.response?.data || error || new Error('Oops! Something went wrong'));
+      return Promise.reject(toApiError(error));
     } finally {
       isRefreshing = false;
     }

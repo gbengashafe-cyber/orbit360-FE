@@ -1,23 +1,23 @@
 import { trainingService } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PageHeader, StatusBadge, formatDate } from '@/components/system';
-import { Card, CardContent } from '@/components/ui/card';
+import { DataPanel, PageHeader, StatusBadge, formatDate } from '@/components/system';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { logger } from '@/utils';
+import { useLoad } from '@/hooks/use-load';
 import { showToast } from '@/utils/toast';
-import { BookOpen, Eye, Loader2, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { Eye, Loader2, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { RequestDeleteConfirmation } from './request-delete-confirmation';
 import { TrainingRequestForm } from './training-request-form';
 
+const fetchRequests = () => trainingService.getRequestsByEmployee();
+
 export default function RequestTraining() {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, reload: loadData } = useLoad(fetchRequests);
+  const requests = data?.data ?? [];
   const [showRequestForm, setShowRequestForm] = useState(false);
 
   // Approval states
@@ -32,23 +32,6 @@ export default function RequestTraining() {
   const [requestToDelete, setRequestToDelete] = useState(null);
   const [isApproving, setIsApproving] = useState(false);
   const [processingAction, setProcessingAction] = useState('');
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const response = await trainingService.getRequestsByEmployee();
-      setRequests(response?.data);
-    } catch (error) {
-      logger.error({ caller: 'Error loading training requests', payload: error });
-      toast.error('Error', { description: error.message ?? 'Failed to load your training requests. Please refresh the page.' });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleApproval = async (requestId, approved, e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -87,10 +70,6 @@ export default function RequestTraining() {
     return colors[priority] || 'bg-gray-100 text-gray-700';
   };
 
-  if (loading) {
-    return <div className="p-8 text-center">Loading training requests...</div>;
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       <div className="space-y-6">
@@ -115,74 +94,68 @@ export default function RequestTraining() {
         </div>
 
         {/* All Training Requests */}
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-gray-50">
-                    <TableHead>Title</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Request Date</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {requests.map((request) => (
-                    <TableRow key={request.id}>
-                      <TableCell>{request?.trainingTitle}</TableCell>
-                      <TableCell>{request?.trainingType.replace('_', ' ')}</TableCell>
-                      <TableCell>
-                        <StatusBadge status={request.status} />
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getPriorityColor(request.priority)}>{request.priority}</Badge>
-                      </TableCell>
+        <DataPanel
+          loading={loading}
+          error={error}
+          onRetry={loadData}
+          isEmpty={!requests.length}
+          empty={{ title: 'No training requests yet', description: 'Training you request will appear here with its status.' }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-gray-50">
+                <TableHead>Title</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Request Date</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {requests.map((request) => (
+                <TableRow key={request.id}>
+                  <TableCell>{request?.trainingTitle}</TableCell>
+                  <TableCell>{request?.trainingType.replace('_', ' ')}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={request.status} />
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={getPriorityColor(request.priority)}>{request.priority}</Badge>
+                  </TableCell>
 
-                      <TableCell>{formatDate(request.createdAt || request.created_date)}</TableCell>
-                      <TableCell className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="bg-gray-100 text-gray-800 hover:bg-gray-200"
-                          onClick={() => {
-                            setSelectedRequest(request);
-                            setDetailsModal({ open: true });
-                          }}
-                        >
-                          <Eye className="w-4" />
-                          View
-                        </Button>
+                  <TableCell>{formatDate(request.createdAt || request.created_date)}</TableCell>
+                  <TableCell className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="bg-gray-100 text-gray-800 hover:bg-gray-200"
+                      onClick={() => {
+                        setSelectedRequest(request);
+                        setDetailsModal({ open: true });
+                      }}
+                    >
+                      <Eye className="w-4" />
+                      View
+                    </Button>
 
-                        {request?.status.toUpperCase() === 'PENDING_SUPERVISOR_APPROVAL' ? (
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            title="Delete training request"
-                            onClick={() => setRequestToDelete(request)}
-                            disabled={requestToDelete?.id === request.id}
-                          >
-                            <Trash2 className="w-4" />
-                            {requestToDelete?.id === request.id ? <Loader2 /> : null}
-                          </Button>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {requests.length === 0 && (
-              <div className="p-12 text-center text-gray-500">
-                <BookOpen className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                <h3 className="text-lg font-semibold mb-2">No training requests</h3>
-                <p>No requests submitted yet.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    {request?.status.toUpperCase() === 'PENDING_SUPERVISOR_APPROVAL' ? (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        title="Delete training request"
+                        onClick={() => setRequestToDelete(request)}
+                        disabled={requestToDelete?.id === request.id}
+                      >
+                        <Trash2 className="w-4" />
+                        {requestToDelete?.id === request.id ? <Loader2 /> : null}
+                      </Button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </DataPanel>
       </div>
 
       {/* Details Modal */}

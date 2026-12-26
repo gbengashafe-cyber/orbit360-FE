@@ -2,7 +2,7 @@ import { apiClient, apiRoutes } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/system';
+import { DataPanel, PageHeader } from '@/components/system';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -11,12 +11,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
+import { useLoad } from '@/hooks/use-load';
 import { showToast } from '@/utils/toast';
 import {
   AlertCircle,
   AlertTriangle,
   Briefcase,
-  Building,
   Calendar,
   Hand,
   Landmark,
@@ -25,7 +25,7 @@ import {
   User as UserIcon,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { FormSubmitErrorV1 } from '../shared/submit-error';
 
@@ -58,9 +58,7 @@ const ApprovalStatusDisplay = ({ title, status, date, comments }) => {
 };
 
 export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }) {
-  const [resignationRequests, setResignationRequests] = useState([]);
   const [showForm, setShowForm] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingSubmitData, setPendingSubmitData] = useState(null);
@@ -91,22 +89,15 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     would_recommend_org: false,
   });
 
-  useEffect(() => {
-    loadData();
-  }, [employee]);
-
-  const loadData = async () => {
-    try {
-      const res = await apiClient.get(apiRoutes.GetExitsByEmployee(employee.id));
-      const data = res.data || res;
-      setResignationRequests(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Error loading resignation data:', error);
-      setResignationRequests([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {
+    data: exitsData,
+    loading,
+    error: loadError,
+    reload,
+  } = useLoad(useCallback(() => apiClient.get(apiRoutes.GetExitsByEmployee(employee.id)), [employee.id]));
+  const resignationRequests = Array.isArray(exitsData?.data) ? exitsData.data : [];
+  // Keeps the form and checklist in place while an update is confirmed.
+  const loadData = () => reload({ silent: true });
 
   const handleDelete = (requestId) => {
     setPendingDeleteId(requestId);
@@ -356,7 +347,8 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Exit management" description="Submit and track your offboarding process." />
-        {!activeRequest && (
+        {/* Hidden until the exit records are known, so a failed load can't lead to a second request. */}
+        {exitsData && !activeRequest && (
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
               <Button>
@@ -787,18 +779,13 @@ export default function ExitManagement({ employee, isHrAdmin = false, onUpdate }
           </CardContent>
         </Card>
       ) : (
-        !loading && (
-          <Card className="bg-white/90 backdrop-blur-sm">
-            <CardHeader>
-              <CardTitle>Exit History</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center p-12 text-gray-500">
-              <Building className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-              <h3 className="text-lg font-semibold mb-2">No Active or Past Exit Records</h3>
-              <p>You have not initiated any exit processes.</p>
-            </CardContent>
-          </Card>
-        )
+        <DataPanel
+          loading={loading}
+          error={loadError}
+          onRetry={reload}
+          isEmpty
+          empty={{ title: 'No active exit request', description: 'You have not started an exit process.' }}
+        />
       )}
 
       {/* Handover Warning Modal */}

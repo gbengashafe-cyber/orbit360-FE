@@ -3,10 +3,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { EmptyState } from './EmptyState';
+import { LoadError } from './LoadState';
 
 /**
  * The shell around every table or list (DESIGN.md §6): a bordered panel with a header (title, count, filters),
- * and consistent loading, error and empty states. The table itself goes in `children`.
+ * and consistent loading, error, access-denied and empty states. The table itself goes in `children`. `error` is the
+ * rejected request (preferred: a 403 then reads as access denied) or a message.
  *
  * <DataPanel title="Your requests" count={total} toolbar={<Select …/>}
  *            loading={loading} error={error} onRetry={load}
@@ -39,19 +41,7 @@ export function DataPanel({
       </div>
     );
   } else if (error) {
-    body = (
-      <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" role="alert">
-        <p className="text-[15px] font-semibold text-foreground">Couldn&apos;t load this list</p>
-        <p className="max-w-[48ch] text-sm text-gray-600">
-          {typeof error === 'string' ? error : error?.message || 'Check your connection and try again.'}
-        </p>
-        {onRetry ? (
-          <Button variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : null}
-      </div>
-    );
+    body = <LoadError error={error} onRetry={onRetry} />;
   } else if (isEmpty) {
     body = <EmptyState {...empty} />;
   }

@@ -1,19 +1,19 @@
 import { complaintService } from '@/api';
 import { DateRangePicker } from '@/components/shared/date-picker';
 import { DebouncedSearch } from '@/components/shared/debounced-search';
+import { ProfileLoadError } from '@/components/shared/profile-load-error';
 import { FilterSelect } from '@/components/shared/filter-select';
 import { PaginationIconsOnly } from '@/components/shared/pagination';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/system';
+import { AccessDenied, DataPanel, PageHeader } from '@/components/system';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGlobalContext } from '@/state/context';
-import { logger } from '@/utils';
+import { useLoad } from '@/hooks/use-load';
 import { format } from 'date-fns';
-import { Eye, FilterX, RefreshCw, Shield } from 'lucide-react';
+import { Eye, FilterX, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { COMPLAINT_URGENCY, complaintTypeLabel, HR_STATUS_LABELS, submitterName } from './complaint.constants';
 import { ComplaintStatusBadge, UrgencyBadge } from './complaint-details';
 import { ComplaintReviewDialog } from './complaint-review-dialog';
@@ -39,14 +39,9 @@ export default function ComplaintManagement() {
   const canAuthorize = hasPermission(currentUser, 'APPROVE_COMPLAINTS');
 
   const [view, setView] = useState(canAuthorize && !canReview ? 'PENDING_APPROVAL' : 'PENDING_REVIEW');
-  const [complaints, setComplaints] = useState([]);
-  const [tabCounts, setTabCounts] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [rows, setRows] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pages, setPages] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState('');
 
@@ -76,73 +71,65 @@ export default function ComplaintManagement() {
     }
   }, [canAuthorize, canReview]);
 
-  const loadData = useCallback(async () => {
-    if (!allowed) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const response = await complaintService.getComplaints({
-        page: currentPage,
-        rows,
-        // Queue tabs fix the status; the status filter applies on "All Complaints".
-        status: view === 'all' ? filters.status || undefined : view,
-        severity: filters.severity || undefined,
-        search: filters.search || undefined,
-        dateFrom: filters.dateFrom || undefined,
-        dateTo: filters.dateTo || undefined,
-      });
-      setComplaints(response?.data ?? []);
-      setPages(response?.pagination?.pages || 1);
-    } catch (error) {
-      logger.error({ caller: 'Load complaints for HR', payload: { message: error?.message } });
-      setLoadError(error?.message || 'Unable to load complaints.');
-      toast.error('Error', { description: error?.message || 'Unable to load complaints.' });
-    } finally {
-      setLoading(false);
-    }
-  }, [allowed, currentPage, rows, view, filters]);
+  const {
+    data,
+    loading,
+    error: loadError,
+    reload: loadData,
+  } = useLoad(
+    useCallback(
+      () =>
+        complaintService.getComplaints({
+          page: currentPage,
+          rows,
+          // Queue tabs fix the status; the status filter applies on "All Complaints".
+          status: view === 'all' ? filters.status || undefined : view,
+          severity: filters.severity || undefined,
+          search: filters.search || undefined,
+          dateFrom: filters.dateFrom || undefined,
+          dateTo: filters.dateTo || undefined,
+        }),
+      [currentPage, rows, view, filters],
+    ),
+    { enabled: allowed },
+  );
+  const complaints = data?.data ?? [];
+  const pages = data?.pagination?.pages || 1;
 
   // Tab totals follow the search/urgency/date filters (each tab supplies its own status).
-  const loadCounts = useCallback(async () => {
-    if (!allowed) return;
-    try {
-      const response = await complaintService.getComplaintCounts({
-        severity: filters.severity || undefined,
-        search: filters.search || undefined,
-        dateFrom: filters.dateFrom || undefined,
-        dateTo: filters.dateTo || undefined,
-      });
-      setTabCounts(response?.data ?? {});
-    } catch (error) {
-      logger.error({ caller: 'Load complaint counts', payload: { message: error?.message } });
-    }
-  }, [allowed, filters.severity, filters.search, filters.dateFrom, filters.dateTo]);
+  const { data: countsData, reload: loadCounts } = useLoad(
+    useCallback(
+      () =>
+        complaintService.getComplaintCounts({
+          severity: filters.severity || undefined,
+          search: filters.search || undefined,
+          dateFrom: filters.dateFrom || undefined,
+          dateTo: filters.dateTo || undefined,
+        }),
+      [filters.severity, filters.search, filters.dateFrom, filters.dateTo],
+    ),
+    { enabled: allowed },
+  );
+  const tabCounts = countsData?.data;
 
   const refresh = useCallback(() => {
     loadData();
     loadCounts();
   }, [loadData, loadCounts]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    loadCounts();
-  }, [loadCounts]);
-
   if (isLoadingUser) {
-    return <div className="p-8 text-center">Loading...</div>;
-  }
-
-  if (!allowed) {
     return (
-      <div className="p-8 text-center">
-        <Shield className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-        <h2 className="text-xl font-semibold text-gray-700 mb-2">Access Denied</h2>
-        <p className="text-gray-500">You don&apos;t have permission to manage staff complaints.</p>
+      <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <PageHeader title="Staff complaints" />
+        <DataPanel loading />
       </div>
     );
+  }
+
+  if (!currentUser) return <ProfileLoadError />;
+
+  if (!allowed) {
+    return <AccessDenied description="You don't have permission to manage staff complaints." />;
   }
 
   return (
@@ -170,7 +157,7 @@ export default function ComplaintManagement() {
                   <TabsTrigger key={option.value} value={option.value} className="gap-2">
                     {option.label}
                     <span className="min-w-[1.5rem] rounded-full bg-gray-200 px-2 py-0.5 text-center text-xs font-semibold text-gray-700">
-                      {tabCounts[option.value] ?? 0}
+                      {tabCounts ? (tabCounts[option.value] ?? 0) : '–'}
                     </span>
                   </TabsTrigger>
                 ))}
@@ -225,7 +212,16 @@ export default function ComplaintManagement() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <DataPanel
+              loading={loading}
+              error={loadError}
+              onRetry={loadData}
+              isEmpty={!complaints.length}
+              empty={{
+                title: 'No complaints found',
+                description: hasActiveFilters ? 'Try clearing or changing the filters.' : 'Complaints in this queue will appear here.',
+              }}
+            >
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -240,54 +236,34 @@ export default function ComplaintManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center h-24">
-                        Loading complaints...
+                  {complaints.map((complaint) => (
+                    <TableRow key={complaint.id}>
+                      <TableCell className="font-medium whitespace-nowrap">{complaint.reference}</TableCell>
+                      <TableCell className={complaint.isAnonymous ? 'italic text-gray-500' : ''}>
+                        {submitterName(complaint)}
+                      </TableCell>
+                      <TableCell>{complaintTypeLabel(complaint.complaintType)}</TableCell>
+                      <TableCell className="max-w-56 truncate">{complaint.title}</TableCell>
+                      <TableCell>
+                        <UrgencyBadge value={complaint.severity} />
+                      </TableCell>
+                      <TableCell>
+                        <ComplaintStatusBadge status={complaint.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {complaint.submittedAt ? format(new Date(complaint.submittedAt), 'dd-MMM-yyyy') : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="outline" size="sm" onClick={() => setSelected(complaint)}>
+                          <Eye className="w-4 h-4 mr-1" />
+                          {canReview && complaint.status === 'PENDING_REVIEW' && !complaint.isOwnComplaint ? 'Review' : 'View'}
+                        </Button>
                       </TableCell>
                     </TableRow>
-                  ) : loadError ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center h-24 text-red-700">
-                        {loadError}
-                      </TableCell>
-                    </TableRow>
-                  ) : complaints.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center h-24">
-                        No complaints found.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    complaints.map((complaint) => (
-                      <TableRow key={complaint.id}>
-                        <TableCell className="font-medium whitespace-nowrap">{complaint.reference}</TableCell>
-                        <TableCell className={complaint.isAnonymous ? 'italic text-gray-500' : ''}>
-                          {submitterName(complaint)}
-                        </TableCell>
-                        <TableCell>{complaintTypeLabel(complaint.complaintType)}</TableCell>
-                        <TableCell className="max-w-56 truncate">{complaint.title}</TableCell>
-                        <TableCell>
-                          <UrgencyBadge value={complaint.severity} />
-                        </TableCell>
-                        <TableCell>
-                          <ComplaintStatusBadge status={complaint.status} />
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {complaint.submittedAt ? format(new Date(complaint.submittedAt), 'dd-MMM-yyyy') : '—'}
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="outline" size="sm" onClick={() => setSelected(complaint)}>
-                            <Eye className="w-4 h-4 mr-1" />
-                            {canReview && complaint.status === 'PENDING_REVIEW' && !complaint.isOwnComplaint ? 'Review' : 'View'}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
+                  ))}
                 </TableBody>
               </Table>
-            </div>
+            </DataPanel>
 
             {complaints.length > 0 && !loading ? (
               <div className="my-10">

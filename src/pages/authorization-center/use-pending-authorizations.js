@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import { authorizationService } from '@/api/authorization.service';
 import { logger } from '@/utils';
 
@@ -15,9 +14,12 @@ export function usePendingAuthorizations() {
   const [pageByModule, setPageByModule] = useState({});
   const [stats, setStats] = useState(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState(null);
   const [itemsByModule, setItemsByModule] = useState({});
   const [paginationByModule, setPaginationByModule] = useState({});
   const [loadedKey, setLoadedKey] = useState(null);
+  // The request that failed, so an error never shows for another tab, page or refresh.
+  const [failed, setFailed] = useState({ key: null, error: null });
   const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(() => setRefreshKey((previous) => previous + 1), []);
@@ -35,6 +37,7 @@ export function usePendingAuthorizations() {
   useEffect(() => {
     let active = true;
     setStatsLoading(true);
+    setStatsError(null);
     authorizationService
       .getPendingCount()
       .then((result) => {
@@ -43,7 +46,9 @@ export function usePendingAuthorizations() {
       .catch((error) => {
         if (!active) return;
         logger.error({ caller: 'List pending auth count', payload: error });
-        toast.error('Error', { description: error.message || 'Could not load pending authorization count' });
+        // Old counts would pass for current ones.
+        setStats(EMPTY_STATS);
+        setStatsError(error);
       })
       .finally(() => {
         if (active) setStatsLoading(false);
@@ -74,7 +79,7 @@ export function usePendingAuthorizations() {
       .catch((error) => {
         if (!active) return;
         logger.error({ caller: `Load pending ${activeModule} items`, payload: error });
-        toast.error('Error', { description: error.message || `Unable to load pending ${activeModule} items` });
+        setFailed({ key: requestKey, error });
         setLoadedKey(requestKey);
       });
     return () => {
@@ -90,7 +95,8 @@ export function usePendingAuthorizations() {
   }, []);
 
   // A module with nothing pending shows nothing, whatever an earlier response left in the cache.
-  const items = hasItems ? (itemsByModule[activeModule] ?? NO_ITEMS) : NO_ITEMS;
+  const itemsError = requestKey !== null && failed.key === requestKey ? failed.error : null;
+  const items = hasItems && !itemsError ? (itemsByModule[activeModule] ?? NO_ITEMS) : NO_ITEMS;
   const itemsLoading = requestKey !== null && loadedKey !== requestKey;
   const tabIsLoading = (statsLoading && modules.length === 0) || itemsLoading;
 
@@ -106,6 +112,8 @@ export function usePendingAuthorizations() {
     rows,
     setRows,
     statsLoading,
+    statsError,
+    itemsError,
     tabIsLoading,
     refresh,
   };

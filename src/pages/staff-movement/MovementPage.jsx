@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import {
-  BackButton,
+  AccessDenied, BackButton,
   DataPanel,
   PageHeader,
   RowActions,
@@ -322,7 +322,7 @@ export default function MovementPage() {
   const navigate = useNavigate();
   const state = useRead(() => movements.options(), [id]);
   if (state.error && /access|required|identity|forbidden/i.test(state.error)) {
-    return <main className="mx-auto w-full max-w-7xl p-4 sm:p-6"><PageHeader title="Access denied" description="You do not have an authorized Staff Movement role or organizational scope." /></main>;
+    return <AccessDenied description="You do not have an authorized Staff Movement role or organizational scope." />;
   }
   return (
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6">
