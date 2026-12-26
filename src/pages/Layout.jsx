@@ -102,7 +102,13 @@ const NAV = {
   },
   employees: { title: 'Employees', url: createPageUrl('employees'), icon: Users2 },
   recruitment: { title: 'Recruitment', url: createPageUrl('recruitment'), icon: UserCheck },
-  recruitmentApprovals: { title: 'Recruitment Approvals', url: '/recruitment-approvals', icon: CheckCircle2 },
+  // HR Managers approve job postings; HR Officers create them, so the item is hidden from officers.
+  recruitmentApprovals: {
+    title: 'Recruitment Approvals',
+    url: '/recruitment-approvals',
+    icon: CheckCircle2,
+    permissions: ['APPROVE_JOB_POSTINGS'],
+  },
   // The onboarding API requires MANAGE_ONBOARDING, so the item is hidden for users without it.
   onboarding: { title: 'Onboarding', url: createPageUrl('onboarding'), icon: ClipboardList, permissions: ['MANAGE_ONBOARDING'] },
   staffMovement: {

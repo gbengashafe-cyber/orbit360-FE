@@ -3,7 +3,7 @@ import { recruitmentService, userService } from '@/api';
 import { showToast } from '@/utils/toast';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { EmptyState, PageHeader, StatusBadge, formatDate } from '@/components/system';
+import { AccessDenied, EmptyState, PageHeader, StatusBadge, formatDate } from '@/components/system';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, Eye, MapPin, Briefcase as JobIcon, Calendar, DollarSign } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 export default function RecruitmentApprovals() {
   const [pendingJobs, setPendingJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
   const [approvalDialog, setApprovalDialog] = useState({
     open: false,
     jobId: null,
@@ -35,8 +36,7 @@ export default function RecruitmentApprovals() {
       const hasPermission = user?.permissions?.includes('APPROVE_JOB_POSTINGS');
 
       if (!hasPermission) {
-        showToast.error('You do not have permission to approve recruitment requests', 'Access Denied');
-        setLoading(false);
+        setDenied(true);
         return;
       }
 
@@ -97,6 +97,8 @@ export default function RecruitmentApprovals() {
       </div>
     );
   }
+
+  if (denied) return <AccessDenied description="Only HR Managers can approve job postings." />;
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">

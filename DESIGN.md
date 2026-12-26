@@ -264,8 +264,8 @@ Full audit, permission matrix and route map: [`docs/NAVIGATION-RESTRUCTURE.md`](
 | --- | --- |
 | Employee | Dashboard, Leave Management, Loan Requests, My Payslips, Request Training, Document Hub, Staff Complaints, Exit Management. No headings. |
 | Supervisor | Dashboard · **Team management:** Leave Approvals; Staff Movement when authoritative capabilities allow initiation · **Self service:** the employee items above. Direct-report leave eligibility still comes from the backend reporting relationship, not navigation. |
-| HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Recruitment Approvals, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): personal employee destinations only. |
-| HR Manager | **Authorization** first (collapsed): Authorization Center, shown once and not repeated in the Employee portal. Then the HR Officer groups. |
+| HR Officer | **HR resources** (expanded): HR Dashboard · **Workforce management:** Employees, Recruitment, Onboarding, Staff Movement, Exit Review · **HR operations:** Leave Approvals, Payrolls, Payslips, Cooperative & Loans, Training Requests Review, Documents · **Employee relations:** Staff Complaints (complaint permissions). **Employee portal** (collapsed): personal employee destinations only. |
+| HR Manager | **Authorization** first (collapsed): Authorization Center, shown once and not repeated in the Employee portal. Then the HR Officer groups, plus Recruitment Approvals (`APPROVE_JOB_POSTINGS`) after Recruitment. |
 | Super Admin | HR resources, Employee portal and **Administration** (collapsed): User Management. Authorization Center navigation remains HR Manager-only. |
 
 Reserved headings, added only when their modules ship: **Performance & development** (KPI Management, Performance, Appraisals) and Disciplinary Action under **Employee relations**.

@@ -548,8 +548,39 @@ const GROUPS = {
             await page.unroute(/\/payrolls\/companies\/\d+\/periods\//, totals);
           });
         }
+        await step(`navigation: Recruitment Approvals is ${email === MANAGER ? 'shown to HR Managers' : 'hidden from HR Officers'}`, async () => {
+          await page.setViewportSize({ width: 1440, height: 1000 });
+          await open(page, '/recruitment');
+          await page.getByRole('link', { name: 'Recruitment', exact: true }).waitFor();
+          assert.equal(await page.getByRole('link', { name: 'Recruitment Approvals' }).count(), email === MANAGER ? 1 : 0);
+          await open(page, '/recruitment-approvals');
+          await page.getByRole('heading', { name: email === MANAGER ? 'Recruitment approvals' : 'Access denied' }).waitFor();
+        });
+        if (email === OFFICER) {
+          await step('layout: Staff Movement filters and row text line up', async () => {
+            await open(page, '/staff-movement');
+            const row = page.locator('main tbody tr').first();
+            await row.waitFor();
+            const search = await page.getByLabel('Search movements').boundingBox();
+            const status = await page.getByRole('combobox', { name: 'Status' }).boundingBox();
+            assert.ok(Math.abs(search.y - status.y) <= 1 && Math.abs(search.height - status.height) <= 1, 'the filters are not level');
+            const tops = await row.locator('td').evaluateAll((cells) =>
+              cells.slice(0, 5).map((cell) => {
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                return range.getClientRects()[0].top;
+              }),
+            );
+            assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `first lines start at ${tops}`);
+            await page.getByRole('combobox', { name: 'Status' }).click();
+            await page.getByRole('option', { name: /HR Officer authorization/i }).click();
+            await row.waitFor();
+          });
+        }
         if (email === MANAGER) {
           await step('layout: the last of nine tabs is reached by keyboard and scrolls into view at 320px', async () => {
+            await page.setViewportSize({ width: 320, height: 700 });
+            await open(page, '/authorization-center');
             await page.getByRole('tab').first().focus();
             await page.keyboard.press('End');
             const last = page.getByRole('tab', { name: /Staff movement/ });

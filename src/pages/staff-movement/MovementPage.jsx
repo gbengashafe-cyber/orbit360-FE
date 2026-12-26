@@ -10,12 +10,15 @@ import {
   TablePagination,
   formatDate,
   formatDateTime,
+  rowOpenProps,
 } from '@/components/system';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import Combobox from '@/components/shared/combobox';
 import { movements } from '@/api/staff-movement.service';
-import { Comparison, Facts, Field } from './fields';
+import { Comparison, Facts } from './fields';
 import {
   actionCta,
   auditActionLabel,
@@ -32,6 +35,7 @@ import Decision from './Decision';
 import RequestForm from './RequestForm';
 
 const base = '/staff-movement';
+const statusOptions = [{ id: 'ALL', name: 'All statuses' }, ...statuses.map((item) => ({ id: item, name: label(item) }))];
 const successCopy = {
   SUBMIT: 'Movement request submitted',
   RESUBMIT: 'Movement request resubmitted',
@@ -292,25 +296,78 @@ function Dashboard({ options }) {
           onRetry={list.reload}
           isEmpty={!rows.length}
           empty={{ title: 'No matching movements', description: 'Requests available in this view will appear here.' }}
-          toolbar={<div className="flex flex-wrap gap-3"><Input aria-label="Search movements" placeholder="Search reference or employee" className="w-64" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />{!semanticFilter && !tab?.status && tab?.view !== 'drafts' && <Field name="statusFilter" title="Status" value={status || 'ALL'} options={[{ id: 'ALL', name: 'All statuses' }, ...statuses.map((item) => ({ id: item, name: label(item) }))]} onChange={(value) => { setStatus(value === 'ALL' ? '' : value); setPage(1); }} />}</div>}
+          toolbar={
+            <>
+              <Input
+                aria-label="Search movements"
+                placeholder="Search reference or employee"
+                className="w-full sm:w-64"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              />
+              {!semanticFilter && !tab?.status && tab?.view !== 'drafts' && (
+                <div className="w-full sm:w-64">
+                  <Combobox
+                    ariaLabel="Status"
+                    localSearch
+                    items={statusOptions}
+                    value={status || 'ALL'}
+                    getValue={(item) => item.id}
+                    getLabel={(item) => item.name}
+                    onSelect={(item) => { setStatus(item.id === 'ALL' ? '' : item.id); setPage(1); }}
+                    searchPlaceholder="Search status"
+                    emptyText="No matching status."
+                  />
+                </div>
+              )}
+            </>
+          }
           footer={!semanticFilter && list.data && <TablePagination page={page} pageSize={15} total={list.data.total} onPageChange={setPage} />}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead><tr><th className="p-3 font-medium">Reference</th><th className="p-3 font-medium">Employee</th><th className="p-3 font-medium">Current assignment</th><th className="p-3 font-medium">Proposed assignment</th><th className="p-3 font-medium">Expected resumption</th><th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Actions</th></tr></thead>
-              <tbody>{rows.map((record) => (
-                <tr key={record.id} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => navigate(base + '/' + record.id)}>
-                  <td className="p-3"><Link className="text-primary" to={base + '/' + record.id}>{record.reference || (record.legacy ? 'Legacy #' : 'Draft #') + record.id}</Link></td>
-                  <td className="p-3">{record.employee?.name || 'Restricted'}</td>
-                  <td className="p-3">{record.current?.departmentName || '—'}<span className="block text-xs text-muted-foreground">{record.current?.companyName}</span></td>
-                  <td className="p-3">{record.proposed?.departmentName || 'Incomplete draft'}<span className="block text-xs text-muted-foreground">{record.proposed?.companyName}</span></td>
-                  <td className="p-3 tabular-nums">{formatDate(record.expectedResumptionDate)}</td>
-                  <td className="p-3"><StatusBadge status={record.status} /></td>
-                  <td className="p-3"><RowActions items={[{ label: 'View details', onSelect: () => navigate(base + '/' + record.id) }, ...record.permittedActions.filter((item) => item !== 'RESUBMIT').map((item) => ({ label: record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionCta(item, record), destructive: ['WITHDRAW', 'CANCEL'].includes(item), onSelect: () => navigate(base + '/' + record.id, { state: { action: item } }) }))]} /></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="[&>th]:whitespace-nowrap">
+                <TableHead>Reference</TableHead>
+                <TableHead>Employee</TableHead>
+                <TableHead>Current assignment</TableHead>
+                <TableHead>Proposed assignment</TableHead>
+                <TableHead>Expected resumption</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((record) => {
+                const open = () => navigate(base + '/' + record.id);
+                const { className, ...rowProps } = rowOpenProps(open);
+                const reference = record.reference || (record.legacy ? 'Legacy #' : 'Draft #') + record.id;
+                return (
+                  // Baseline alignment keeps the first line of every cell level when a cell has two lines.
+                  <TableRow key={record.id} {...rowProps} className={className + ' [&>td]:align-baseline'}>
+                    <TableCell className="whitespace-nowrap"><Link className="text-primary" to={base + '/' + record.id} onClick={(event) => event.stopPropagation()}>{reference}</Link></TableCell>
+                    <TableCell className="whitespace-nowrap font-medium">{record.employee?.name || 'Restricted'}</TableCell>
+                    <TableCell>{record.current?.departmentName || '—'}<span className="block text-xs text-muted-foreground">{record.current?.companyName}</span></TableCell>
+                    <TableCell>{record.proposed?.departmentName || 'Incomplete draft'}<span className="block text-xs text-muted-foreground">{record.proposed?.companyName}</span></TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums">{formatDate(record.expectedResumptionDate)}</TableCell>
+                    <TableCell className="whitespace-nowrap"><StatusBadge status={record.status} /></TableCell>
+                    <TableCell className="!align-top !py-1">
+                      <RowActions
+                        ariaLabel={'Actions for ' + reference}
+                        items={[
+                          { label: 'View details', onSelect: open },
+                          ...record.permittedActions.filter((item) => item !== 'RESUBMIT').map((item) => ({
+                            label: record.status === 'RETURNED' && item === 'EDIT' ? 'Correct and resubmit' : actionCta(item, record),
+                            destructive: ['WITHDRAW', 'CANCEL'].includes(item),
+                            onSelect: () => navigate(base + '/' + record.id, { state: { action: item } }),
+                          })),
+                        ]}
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </DataPanel>
       )}
     </div>

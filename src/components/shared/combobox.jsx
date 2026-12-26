@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 
 export default function Combobox({
   id,
+  ariaLabel,
   disabled = false,
   invalid,
   localSearch = false,
@@ -35,6 +36,7 @@ export default function Combobox({
       <PopoverTrigger asChild>
         <Button
           id={id}
+          aria-label={ariaLabel}
           disabled={disabled}
           type="button"
           variant="outline"
