@@ -60,7 +60,7 @@ export function DataPanel({
           ) : (
             <span />
           )}
-          {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
+          {toolbar ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{toolbar}</div> : null}
         </div>
       ) : null}
       <div className="overflow-x-auto">{body}</div>

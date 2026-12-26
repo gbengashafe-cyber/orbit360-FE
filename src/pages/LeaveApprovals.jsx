@@ -165,8 +165,8 @@ export default function LeaveApprovalsPage() {
             isEmpty={!filteredRequests.length}
             empty={{ title: 'No leave requests', description: 'There are no requests to review with this filter.' }}
             toolbar={
-              <Tabs value={filterStatus} onValueChange={setFilterStatus}>
-                <TabsList className="flex h-auto flex-wrap justify-start">
+              <Tabs value={filterStatus} onValueChange={setFilterStatus} className="min-w-0">
+                <TabsList>
                   <TabsTrigger value="pending">Pending</TabsTrigger>
                   <TabsTrigger value="approved">Approved</TabsTrigger>
                   <TabsTrigger value="rejected">Rejected</TabsTrigger>

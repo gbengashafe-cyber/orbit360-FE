@@ -20,16 +20,21 @@ const headers = [
   'Status',
 ];
 
+// Names and job titles may contain commas or quotes.
+const text = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+/** Staff details are those in force when payroll was generated, as on the payslip. */
 export const generatePayrollCSV = (currentPeriodRecords) => {
   const csvContent = [
     headers.join(','),
     ...currentPeriodRecords.map((record) => {
       const employee = record.employee;
+      const details = record.employeeAtPayroll;
       return [
-        `"${employee?.firstName || ''} ${employee?.lastName || ''}"`,
-        employee?.employeeId || '',
-        employee?.jobRole || '',
-        employee?.department?.name || '',
+        text(`${employee?.firstName || ''} ${employee?.lastName || ''}`),
+        text(details?.staffId),
+        text(details?.jobRole),
+        text(details?.department),
         (record.basicSalary || 0).toFixed(2),
         (record.housingAllowance || 0).toFixed(2),
         (record.transportAllowance || 0).toFixed(2),

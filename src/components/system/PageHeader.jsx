@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils';
  */
 export function PageHeader({ title, description, actions, children, className }) {
   return (
-    <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between', className)}>
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className={cn('flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between', className)}>
+      {/* Actions move below the title when they would leave it less than 16rem. */}
+      <div className="flex min-w-0 flex-col gap-1 sm:flex-1 sm:basis-64">
         <h1 className="text-page-title text-balance text-foreground">{title}</h1>
         {description ? <p className="max-w-[68ch] text-sm text-gray-600">{description}</p> : null}
         {children}

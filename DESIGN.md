@@ -134,7 +134,7 @@ A page that isn't in the sidebar (opened from the bell, a link or a row) shows a
 
 ### Page header (`PageHeader`)
 
-Title (what the page is), one-line description (what you can do there), actions on the right. **No icon or coloured tile beside the title.**
+Title (what the page is), one-line description (what you can do there), actions on the right. **No icon or coloured tile beside the title.** Actions move below the title when they would squeeze it.
 
 Keep the page title, description and content hierarchy consistent across features, using the approved type scale and spacing.
 
@@ -142,7 +142,7 @@ Keep the page title, description and content hierarchy consistent across feature
 
 - Do not add table headings or descriptions that repeat the page title. Retain a heading when it is needed to distinguish multiple datasets.
 - Table toolbars contain only relevant functional controls, such as applicable filters, search and actions.
-- Use the Staff Complaints tab styling as the standard reference for tabs across the application.
+- Use the shared `Tabs` without local classes. Tabs stay on one row that scrolls sideways when space is short; they never wrap. Show a count with `TabsCount` inside the tab.
 
 ### Forms
 
@@ -208,7 +208,7 @@ Replaces the native `<input type="date">`. The field shows `02 Dec 2026`; the ca
 
 ### Stat cards (`StatCard`)
 
-Neutral surface. Colour only when the number is itself a status (e.g. a pending count uses the pending tone). Never a different colour per card.
+Neutral surface. Colour only when the number is itself a status (e.g. a pending count uses the pending tone). Never a different colour per card. Give cards that hold money at least 15rem, with fewer per row on narrow screens, so large amounts fit.
 
 ## 7. Status labels (`StatusBadge`)
 

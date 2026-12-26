@@ -8,3 +8,9 @@ export const TRAINING_STATUS = {
   PENDING_SUPERVISOR: 'PENDING_SUPERVISOR_APPROVAL',
   PENDING_HR: 'PENDING_HR_APPROVAL',
 };
+
+/** Tab label for a module name from the API: 'job roles' -> 'Job roles'. */
+export const moduleLabel = (moduleName) => {
+  const words = moduleName === 'staffMovement' ? 'staff movement' : moduleName;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};

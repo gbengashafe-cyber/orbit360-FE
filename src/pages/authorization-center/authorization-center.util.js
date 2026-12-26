@@ -1,5 +1,5 @@
 import { complaintTypeLabel, submitterName } from '@/pages/complaints/complaint.constants';
-import { format } from 'date-fns';
+import { formatCurrency, formatDate, formatPeriod } from '@/components/system/format';
 
 export const getStatusColor = (status) => {
   const colors = {
@@ -56,10 +56,10 @@ export const getStatusColor = (status) => {
 };
 
 export const getTransactionProps = (transaction, moduleName) => {
-  let type = '_',
-    description = '_',
-    initiator = '_',
-    createdAt = transaction.createdAt ? format(new Date(transaction.createdAt), 'dd-MMM-yyyy') : '_';
+  let type = '—',
+    description = '—',
+    initiator = '—',
+    createdAt = formatDate(transaction.createdAt);
 
   switch (moduleName) {
     case 'companies':
@@ -78,12 +78,12 @@ export const getTransactionProps = (transaction, moduleName) => {
       break;
     case 'loans':
       type = transaction?.loanType?.name;
-      description = `${transaction.employee.firstName} - ${transaction.principalAmount}`;
+      description = `${transaction.employee.firstName} ${transaction.employee.lastName ?? ''}, ${formatCurrency(transaction.principalAmount)}`;
       initiator = transaction?.reviewer?.firstName;
       break;
     case 'payrolls':
-      type = 'Monthly Salaries';
-      description = `Batch: ${transaction.payPeriod} | Count: ${transaction.recordCount}`;
+      type = 'Monthly salaries';
+      description = `${formatPeriod(transaction.payPeriod)}, ${transaction.recordCount} employee${transaction.recordCount === 1 ? '' : 's'}`;
       break;
     case 'employees':
       description = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
@@ -108,7 +108,7 @@ export const getTransactionProps = (transaction, moduleName) => {
 
       break;
     case 'exits':
-      type = 'Exit Request';
+      type = 'Exit request';
       description = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
       initiator = `${transaction.employee.firstName} ${transaction.employee.lastName}`;
       break;
@@ -117,7 +117,7 @@ export const getTransactionProps = (transaction, moduleName) => {
       description = `${transaction?.reference ?? ''} ${transaction?.title ?? ''}`.trim();
       // Anonymous complaints never carry submitter details.
       initiator = submitterName(transaction);
-      createdAt = transaction?.submittedAt ? format(new Date(transaction.submittedAt), 'dd-MMM-yyyy') : createdAt;
+      createdAt = transaction?.submittedAt ? formatDate(transaction.submittedAt) : createdAt;
       break;
     default:
       type = transaction.actionType;

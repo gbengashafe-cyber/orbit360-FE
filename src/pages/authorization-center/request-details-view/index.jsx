@@ -49,7 +49,7 @@ export function RequestDetailsView({ item, moduleName }) {
                 </TableBody>
               </Table>
             ) : (
-              <div className="grid grid-cols-2 gap-6 pb-8">
+              <div className="grid gap-4 pb-2 sm:grid-cols-2">
                 {section.fields.map((field, index) => {
                   let rawValue = resolvePath(item, field.path);
                   const formattedValue = field.formatter ? field.formatter(rawValue, item) : rawValue;

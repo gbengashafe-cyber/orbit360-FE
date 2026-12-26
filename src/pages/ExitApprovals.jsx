@@ -1,19 +1,30 @@
 import { useState } from 'react';
 import { apiClient, apiRoutes, userService } from '@/api';
 import { useLoad } from '@/hooks/use-load';
-import { showToast } from '@/utils/toast';
-import { Card, CardContent } from '@/components/ui/card';
+import { FormSubmitError } from '@/components/shared/submit-error';
 import { Button } from '@/components/ui/button';
-import { AccessDenied, DataPanel, PageHeader } from '@/components/system';
+import {
+  AccessDenied,
+  DataPanel,
+  DetailList,
+  FormField,
+  PageHeader,
+  StatusBadge,
+  fieldAria,
+  formatDate,
+  rowOpenProps,
+} from '@/components/system';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
+import { logger } from '@/utils';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { CheckCircle, AlertCircle, Eye } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -112,6 +123,13 @@ const fetchApprovals = async () => {
   };
 };
 
+const CLEARANCES = [
+  ['itAdmin', 'IT/Admin', 'Returns hardware, software and access cards.'],
+  ['supervisor', 'Supervisor', 'Confirms project handover and work completion.'],
+  ['finance', 'Finance', 'Clears final salary, reimbursements and dues.'],
+  ['hr', 'HR', 'Processes final documents, exit interviews and relieving letters.'],
+];
+
 export default function ExitApprovals() {
   const { data, loading, error, reload: loadData } = useLoad(fetchApprovals);
   const pendingExits = data?.pendingExits ?? [];
@@ -120,6 +138,26 @@ export default function ExitApprovals() {
     exit: null
   });
   const [rejectionReason, setRejectionReason] = useState('');
+  const [activeTab, setActiveTab] = useState('personal');
+  const [fieldError, setFieldError] = useState({}); // { clearance } or { reason }
+  const [apiError, setApiError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  // A problem on another tab is shown by opening that tab.
+  const showFieldError = (tab, error) => {
+    setFieldError(error);
+    setActiveTab(tab);
+    requestAnimationFrame(() => document.querySelector('[role=dialog] [aria-invalid=true]')?.focus());
+  };
+  const startSaving = () => {
+    setFieldError({});
+    setApiError(null);
+    setSaving(true);
+  };
+  const failSaving = (error, message) => {
+    logger.error({ caller: 'Exit review', payload: error });
+    setApiError(`${message} ${error?.message ?? 'Try again in a moment.'}`);
+  };
   const [clearanceChecks, setClearanceChecks] = useState({
     itAdmin: false,
     supervisor: false,
@@ -141,6 +179,9 @@ export default function ExitApprovals() {
   const handleOpenDetails = (exit) => {
     initializeClearanceChecks(exit);
     setRejectionReason(exit?.reviewerComment || '');
+    setActiveTab('personal');
+    setFieldError({});
+    setApiError(null);
     setDetailsDialog({ open: true, exit });
   };
 
@@ -156,29 +197,32 @@ export default function ExitApprovals() {
       supervisorApprovalStatus: clearanceChecks.supervisor ? 'approved' : 'pending'
     };
 
+    startSaving();
     try {
       await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), payload);
-      showToast.success('Clearance updated successfully', 'Success');
+      toast.success('Clearance updated');
       setDetailsDialog({
         open: true,
         exit: { ...detailsDialog.exit, ...payload }
       });
       await loadData();
     } catch (error) {
-      console.error('Error updating clearance:', error);
-      showToast.error(error?.response?.data?.message || 'Failed to update clearance', 'Error');
+      failSaving(error, "Clearance wasn't updated.");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleApproveFromDetails = async () => {
     if (!detailsDialog.exit?.id) return;
-    try {
-      const allClear = clearanceChecks.itAdmin && clearanceChecks.supervisor && clearanceChecks.finance && clearanceChecks.hr;
-      if (!allClear) {
-        showToast.error('All four clearance departments must be checked before submit', 'Validation Error');
-        return;
-      }
+    const allClear = clearanceChecks.itAdmin && clearanceChecks.supervisor && clearanceChecks.finance && clearanceChecks.hr;
+    if (!allClear) {
+      showFieldError('clearance', { clearance: 'All four departments must be cleared before you approve' });
+      return;
+    }
 
+    startSaving();
+    try {
       await apiClient.put(apiRoutes.UpdateExit(detailsDialog.exit.id), {
         itAdminClearance: clearanceChecks.itAdmin,
         supervisorClearance: clearanceChecks.supervisor,
@@ -188,30 +232,33 @@ export default function ExitApprovals() {
 
       await apiClient.post(apiRoutes.ApproveExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() || null });
 
-      showToast.success('Exit request approved successfully', 'Success');
+      toast.success('Exit review submitted');
       setDetailsDialog({ open: false, exit: null });
       await loadData();
     } catch (error) {
-      console.error('Error approving exit request:', error);
-      showToast.error(error?.response?.data?.message || 'Failed to process approval', 'Error');
+      failSaving(error, "The review wasn't submitted.");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleRejectFromDetails = async () => {
     if (!detailsDialog.exit?.id) return;
     if (!rejectionReason.trim()) {
-      showToast.error('Rejection reason is required', 'Validation Error');
+      showFieldError('feedback', { reason: 'Enter the reason for rejecting this request' });
       return;
     }
 
+    startSaving();
     try {
       await apiClient.post(apiRoutes.RejectExitReview(detailsDialog.exit.id), { comment: rejectionReason.trim() });
-      showToast.success('Exit request rejected successfully', 'Success');
+      toast.success('Exit request rejected');
       setDetailsDialog({ open: false, exit: null });
       await loadData();
     } catch (error) {
-      console.error('Error rejecting exit request:', error);
-      showToast.error(error?.response?.data?.message || 'Failed to reject exit request', 'Error');
+      failSaving(error, "The request wasn't rejected.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -224,257 +271,175 @@ export default function ExitApprovals() {
       <div className="space-y-6">
         <PageHeader title="Exit request approvals" description="Review employee exit requests." />
 
-        {!pendingExits.length ? (
-          <DataPanel
-            loading={loading}
-            error={error}
-            onRetry={loadData}
-            isEmpty
-            empty={{ title: 'No pending approvals', description: 'There are no exit requests awaiting your approval.' }}
-          />
-        ) : (
-          <div className="space-y-4">
-            {pendingExits.map((exit) => (
-              <Card key={exit.id}>
-                <CardContent className="p-6">
-                  <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-lg text-gray-900">
-                        {exit.employeeName || `Employee #${exit.employeeId}`}
-                      </h3>
-                      <p className="text-sm text-gray-600 mt-1">
-                        <span className="font-medium">Department:</span> {exit.employeeDepartment || 'N/A'} | <span className="font-medium">Position:</span> {exit.position || 'N/A'}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        <span className="font-medium">Last Working Date:</span> {exit.lastWorkingDate ? new Date(exit.lastWorkingDate).toLocaleDateString() : 'Invalid Date'}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        <span className="font-medium">Submitted:</span> {new Date(exit.createdAt).toLocaleDateString()}
-                      </p>
-                      
-                      {/* Approval Status Timeline */}
-                      <div className="mt-3 space-y-2">
-                        <p className="text-xs font-semibold text-gray-700 uppercase">Approval Status</p>
-                        <div className="space-y-1 text-xs">
-                          <div className="flex items-center gap-2">
-                            {exit.supervisorApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>Supervisor: <span className="font-medium capitalize">{exit.supervisorApprovalStatus || 'pending'}</span></span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {exit.hrApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>HR Officer: <span className="font-medium capitalize">{exit.hrApprovalStatus || 'pending'}</span></span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {exit.finalApprovalStatus === 'approved' ? <CheckCircle className="w-4 h-4 text-green-600" /> : <AlertCircle className="w-4 h-4 text-gray-400" />}
-                            <span>HR Manager: <span className="font-medium capitalize">{exit.finalApprovalStatus || 'pending'}</span></span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+        <DataPanel
+          loading={loading}
+          error={error}
+          onRetry={loadData}
+          isEmpty={!pendingExits.length}
+          empty={{ title: 'No pending approvals', description: 'There are no exit requests awaiting your approval.' }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Employee</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>Last working day</TableHead>
+                <TableHead>Submitted</TableHead>
+                <TableHead>Supervisor</TableHead>
+                <TableHead>HR Officer</TableHead>
+                <TableHead>HR Manager</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pendingExits.map((exit) => (
+                <TableRow key={exit.id} {...rowOpenProps(() => handleOpenDetails(exit))}>
+                  <TableCell>
+                    <p className="font-medium">{exit.employeeName || `Employee #${exit.employeeId}`}</p>
+                    <p className="text-xs text-muted-foreground">{exit.position}</p>
+                  </TableCell>
+                  <TableCell>{exit.employeeDepartment || '—'}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(exit.lastWorkingDate)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDate(exit.createdAt)}</TableCell>
+                  <TableCell><StatusBadge status={exit.supervisorApprovalStatus || 'pending'} /></TableCell>
+                  <TableCell><StatusBadge status={exit.hrApprovalStatus || 'pending'} /></TableCell>
+                  <TableCell><StatusBadge status={exit.finalApprovalStatus || 'pending'} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </DataPanel>
 
-                    <Button
-                      variant="outline"
-                      className="w-full lg:w-auto"
-                      onClick={() => handleOpenDetails(exit)}
+        <Dialog
+          open={detailsDialog.open}
+          onOpenChange={(open) => {
+            if (!open && !saving) setDetailsDialog({ open: false, exit: null });
+          }}
+        >
+          <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+            <DialogHeader className="border-b px-5 py-4 pr-14">
+              <DialogTitle>Exit request details</DialogTitle>
+              <DialogDescription>{detailsDialog.exit?.employeeName}</DialogDescription>
+            </DialogHeader>
+            {detailsDialog.exit ? (
+              <>
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                  <TabsList>
+                    <TabsTrigger value="personal">Personal info</TabsTrigger>
+                    <TabsTrigger value="clearance">Clearance</TabsTrigger>
+                    <TabsTrigger value="feedback">Feedback</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="personal" className="mt-4">
+                    <DetailList
+                      items={[
+                        { label: 'Employee', value: detailsDialog.exit.employeeName },
+                        { label: 'Email', value: detailsDialog.exit.employeeEmail },
+                        { label: 'Department', value: detailsDialog.exit.employeeDepartment },
+                        { label: 'Position', value: detailsDialog.exit.position },
+                        { label: 'Resignation date', value: formatDate(detailsDialog.exit.resignationDate) },
+                        { label: 'Last working day', value: formatDate(detailsDialog.exit.lastWorkingDate) },
+                        {
+                          label: 'Notice period',
+                          value: detailsDialog.exit.noticePeriod == null ? null : `${detailsDialog.exit.noticePeriod} days`,
+                        },
+                      ]}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="clearance" className="mt-4 space-y-5">
+                    <fieldset className="space-y-3">
+                      <legend className="text-[13px] font-medium text-gray-700">
+                        Clearance checklist ({Object.values(clearanceChecks).filter(Boolean).length} of 4 cleared)
+                      </legend>
+                      {CLEARANCES.map(([key, label, description]) => (
+                        <div key={key} className="flex items-start gap-3">
+                          <Checkbox
+                            id={`clearance-${key}`}
+                            checked={clearanceChecks[key]}
+                            aria-invalid={fieldError.clearance && !clearanceChecks[key] ? true : undefined}
+                            aria-describedby={fieldError.clearance ? 'clearance-message' : undefined}
+                            onCheckedChange={(checked) => setClearanceChecks((previous) => ({ ...previous, [key]: Boolean(checked) }))}
+                          />
+                          <label htmlFor={`clearance-${key}`} className="text-sm">
+                            <span className="font-medium">{label}</span>
+                            <span className="block text-muted-foreground">{description}</span>
+                          </label>
+                        </div>
+                      ))}
+                      {fieldError.clearance ? (
+                        <p id="clearance-message" role="alert" className="text-xs text-status-danger">
+                          {fieldError.clearance}
+                        </p>
+                      ) : null}
+                    </fieldset>
+                    <DetailList
+                      className="border-t pt-5"
+                      items={[
+                        { label: 'Assets to return', value: detailsDialog.exit.assetsToReturn, wide: true },
+                        {
+                          label: 'Handover status',
+                          value: detailsDialog.exit.handoverStatus ? <StatusBadge status={detailsDialog.exit.handoverStatus} /> : null,
+                        },
+                        {
+                          label: 'Handover recipient',
+                          value: [detailsDialog.exit.handoverRecipientName, detailsDialog.exit.handoverRecipientContact]
+                            .filter(Boolean)
+                            .join('\n'),
+                        },
+                        { label: 'Handover details', value: detailsDialog.exit.handoverDetails, wide: true },
+                        { label: 'Outstanding tasks', value: detailsDialog.exit.outstandingTasks, wide: true },
+                      ]}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="feedback" className="mt-4 space-y-5">
+                    <DetailList
+                      items={[
+                        {
+                          label: 'Experience rating',
+                          value: detailsDialog.exit.overallExperienceRating ? `${detailsDialog.exit.overallExperienceRating} of 5` : null,
+                        },
+                        { label: 'Would recommend the organization', value: detailsDialog.exit.wouldRecommendOrg ? 'Yes' : 'No' },
+                        { label: 'Positive experience', value: detailsDialog.exit.positiveExperience, wide: true },
+                        { label: 'Areas for improvement', value: detailsDialog.exit.areasForImprovementOrg, wide: true },
+                      ]}
+                    />
+                    <FormField
+                      label="Review comment"
+                      htmlFor="rejectionReason"
+                      error={fieldError.reason}
+                      hint="Required if you reject the request"
                     >
-                      <Eye className="w-4 h-4 mr-2" /> View Details
+                      <Textarea
+                        {...fieldAria('rejectionReason', fieldError.reason, true)}
+                        value={rejectionReason}
+                        onChange={(event) => {
+                          setRejectionReason(event.target.value);
+                          if (event.target.value.trim()) setFieldError({});
+                        }}
+                      />
+                    </FormField>
+                  </TabsContent>
+                </Tabs>
+
+                <div className="flex flex-col gap-3 border-t bg-gray-50 px-5 py-3.5">
+                  {apiError ? <FormSubmitError>{apiError}</FormSubmitError> : null}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="secondary" onClick={handleUpdateClearance} disabled={saving}>
+                      Update clearance
+                    </Button>
+                    <Button variant="secondary" onClick={handleRejectFromDetails} disabled={saving}>
+                      Reject
+                    </Button>
+                    <Button onClick={handleApproveFromDetails} disabled={saving}>
+                      Submit
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {/* Exit Details Dialog */}
-        <Dialog open={detailsDialog.open} onOpenChange={(open) => {
-          if (!open) setDetailsDialog({ open: false, exit: null });
-        }}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Exit Request Details - {detailsDialog.exit?.employeeName}</DialogTitle>
-            </DialogHeader>
-            {detailsDialog.exit && (
-              <Tabs defaultValue="personal" className="w-full">
-                 <TabsList className="grid w-full grid-cols-3">
-                   <TabsTrigger value="personal">Personal Info</TabsTrigger>
-                   <TabsTrigger value="clearance">Clearance</TabsTrigger>
-                   <TabsTrigger value="feedback">Feedback</TabsTrigger>
-                 </TabsList>
-                
-                <TabsContent value="personal" className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Employee Name</p>
-                      <p className="text-sm font-medium">{detailsDialog.exit.employeeName}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Email</p>
-                      <p className="text-sm font-medium">{detailsDialog.exit.employeeEmail}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Department</p>
-                      <p className="text-sm font-medium">{detailsDialog.exit.employeeDepartment}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Position</p>
-                      <p className="text-sm font-medium">{detailsDialog.exit.position}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Resignation Date</p>
-                      <p className="text-sm font-medium">{new Date(detailsDialog.exit.resignationDate).toLocaleDateString()}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-gray-500">Last Working Date</p>
-                      <p className="text-sm font-medium">{new Date(detailsDialog.exit.lastWorkingDate).toLocaleDateString()}</p>
-                    </div>
-                    <div className="col-span-2">
-                      <p className="text-xs font-semibold text-gray-500">Notice Period</p>
-                      <p className="text-sm font-medium">{detailsDialog.exit.noticePeriod} days</p>
-                    </div>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="clearance" className="space-y-4">
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Assets to Return</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.assetsToReturn || 'None listed'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Clearance Checklist</p>
-                    <div className="space-y-3 bg-gray-50 p-3 rounded">
-                      <label className="flex items-start gap-3">
-                        <Checkbox
-                          checked={clearanceChecks.itAdmin}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, itAdmin: Boolean(checked) }))
-                          }
-                        />
-                        <span className="text-sm text-gray-700">
-                          <span className="font-medium">IT/Admin</span>: Returns hardware, software, and access cards.
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-3">
-                        <Checkbox
-                          checked={clearanceChecks.supervisor}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, supervisor: Boolean(checked) }))
-                          }
-                        />
-                        <span className="text-sm text-gray-700">
-                          <span className="font-medium">Supervisor</span>: Confirms project handover and work completion.
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-3">
-                        <Checkbox
-                          checked={clearanceChecks.finance}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, finance: Boolean(checked) }))
-                          }
-                        />
-                        <span className="text-sm text-gray-700">
-                          <span className="font-medium">Finance</span>: Clears final salary, reimbursements, and dues.
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-3">
-                        <Checkbox
-                          checked={clearanceChecks.hr}
-                          onCheckedChange={(checked) =>
-                            setClearanceChecks((prev) => ({ ...prev, hr: Boolean(checked) }))
-                          }
-                        />
-                        <span className="text-sm text-gray-700">
-                          <span className="font-medium">HR</span>: Processes final documents, exit interviews, and relieving letters.
-                        </span>
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">
-                      Progress: {[clearanceChecks.itAdmin, clearanceChecks.supervisor, clearanceChecks.finance, clearanceChecks.hr].filter(Boolean).length}/4 cleared
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Handover Status</p>
-                    <Badge variant="outline">{detailsDialog.exit.handoverStatus || 'Not specified'}</Badge>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Handover Details</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.handoverDetails || 'No handover details provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Handover Recipient</p>
-                    <p className="text-sm">{detailsDialog.exit.handoverRecipientName || 'Not specified'}</p>
-                    <p className="text-xs text-gray-500">{detailsDialog.exit.handoverRecipientContact}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Outstanding Tasks</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.outstandingTasks || 'None'}</p>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="feedback" className="space-y-4">
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Experience Rating</p>
-                    <p className="text-sm font-medium">{detailsDialog.exit.overallExperienceRating}/5</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Positive Experience</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.positiveExperience || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Areas for Improvement</p>
-                    <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded">{detailsDialog.exit.areasForImprovementOrg || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Would Recommend Organization</p>
-                    <Badge variant={detailsDialog.exit.wouldRecommendOrg ? 'default' : 'outline'}>
-                      {detailsDialog.exit.wouldRecommendOrg ? 'Yes' : 'No'}
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 mb-2">Rejection Reason (Required for Reject)</p>
-                    <Textarea
-                      placeholder="Provide reason for rejection..."
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                    />
-                  </div>
-                </TabsContent>
-              </Tabs>
-            )}
-
-            {/* Action Buttons in Modal */}
-            {detailsDialog.exit && (
-              <div className="flex gap-3 mt-6 pt-4 border-t">
-                <Button
-                  variant="outline"
-                  onClick={() => setDetailsDialog({ open: false, exit: null })}
-                >
-                  Close
-                </Button>
-                <div className="ml-auto flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={handleUpdateClearance}
-                  >
-                    Update Clearance
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleRejectFromDetails}
-                  >
-                    Reject
-                  </Button>
-                  <Button
-                    onClick={handleApproveFromDetails}
-                  >
-                    Submit
-                  </Button>
                 </div>
-              </div>
-            )}
+              </>
+            ) : null}
           </DialogContent>
         </Dialog>
-
       </div>
     </div>
   );

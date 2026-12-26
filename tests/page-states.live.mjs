@@ -173,7 +173,7 @@ async function managerChecks(page) {
       await open(page, '/payroll');
       await alert(page).waitFor();
       assert.ok(!/₦0/.test(await text(page)));
-      assert.equal(await page.getByRole('button', { name: 'Generate monthly payroll' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Generate payroll' }).isEnabled().catch(() => false), false);
     });
     await intercept(page, at('/employees/directory'), failed, async () => {
       await open(page, '/payroll');

@@ -179,7 +179,7 @@ export function Employees() {
             value={currentTab}
           >
             <CardHeader>
-              <TabsList className="grid w-full grid-flow-col justify-start">
+              <TabsList>
                 <TabsTrigger value="active">Active employees</TabsTrigger>
                 <TabsTrigger value="pending_approval">Pending approval</TabsTrigger>
                 <TabsTrigger value="on_leave">On leave</TabsTrigger>

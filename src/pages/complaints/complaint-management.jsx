@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { AccessDenied, DataPanel, PageHeader, PriorityBadge, formatDate, rowOpenProps } from '@/components/system';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { hasPermission } from '@/utils/permissions';
 import { useGlobalContext } from '@/state/context';
 import { useLoad } from '@/hooks/use-load';
 import { FilterX, RefreshCw } from 'lucide-react';
@@ -27,9 +28,6 @@ const EMPTY_FILTERS = { status: '', severity: '', search: '', dateFrom: '', date
 
 const STATUS_OPTIONS = Object.entries(HR_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 const URGENCY_OPTIONS = COMPLAINT_URGENCY.map(({ value, label }) => ({ value, label }));
-
-const hasPermission = (user, permission) =>
-  (user?.permissions ?? []).some((value) => value?.toString().toUpperCase() === permission);
 
 // HR Officer / HR Manager: all complaints and their progress.
 export default function ComplaintManagement() {
@@ -151,13 +149,11 @@ export default function ComplaintManagement() {
                 setCurrentPage(1);
               }}
             >
-              <TabsList className="grid w-full grid-flow-col justify-start">
+              <TabsList>
                 {VIEWS.map((option) => (
-                  <TabsTrigger key={option.value} value={option.value} className="gap-2">
+                  <TabsTrigger key={option.value} value={option.value}>
                     {option.label}
-                    <span className="min-w-[1.5rem] rounded-full bg-gray-200 px-2 py-0.5 text-center text-xs font-semibold text-gray-700">
-                      {tabCounts ? (tabCounts[option.value] ?? 0) : '–'}
-                    </span>
+                    <TabsCount>{tabCounts ? (tabCounts[option.value] ?? 0) : '–'}</TabsCount>
                   </TabsTrigger>
                 ))}
               </TabsList>

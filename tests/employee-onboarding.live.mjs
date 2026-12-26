@@ -309,9 +309,9 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Add employee' }).count(), 0, 'Checker-only manager must not see maker action');
   await page.goto(`${origin}/authorization-center`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Authorization center' }).waitFor();
-  await page.getByRole('tab', { name: /employees \(1\)/i }).click();
+  await page.getByRole('tab', { name: /employees 1/i }).click();
   const employeeRow = page.getByRole('row').filter({ hasText: 'UX Stabilization' });
-  await employeeRow.getByRole('button', { name: 'View' }).click();
+  await employeeRow.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Authorize' }).click();
   await page.getByText(/approved|updated successfully/i).waitFor({ timeout: 20_000 });
 

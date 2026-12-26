@@ -281,7 +281,7 @@ function Dashboard({ options }) {
         actions={options.capabilities.initiate ? <Button onClick={() => navigate(base + '/new')}>New movement</Button> : null}
       />
       <Tabs value={tab?.key} onValueChange={(key) => { setSelected(key); setPage(1); setSearch(''); setStatus(''); navigate(base + '?view=' + key, { replace: true }); }}>
-        <TabsList className="h-auto max-w-full flex-wrap justify-start">
+        <TabsList>
           {tabList.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}
         </TabsList>
       </Tabs>

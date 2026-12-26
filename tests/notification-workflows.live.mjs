@@ -288,11 +288,11 @@ try {
   await goto(reviewer, '/cooperative', 'Cooperative / thrift and loans');
   const loanRow = reviewer.locator('tbody tr').first();
   assert.match(await loanRow.innerText(), new RegExp(employee.employeeName, 'i'));
-  await loanRow.getByRole('button', { name: 'View' }).click();
+  await loanRow.click();
   const loanReviewDialog = reviewer.getByRole('dialog');
   await selectOption(reviewer, loanReviewDialog.getByRole('combobox', { name: 'Recommendation' }), 'Reject');
-  await loanReviewDialog.getByLabel('Notes').fill('Revision 5 live rejection outcome');
-  await loanReviewDialog.getByRole('button', { name: 'Submit' }).click();
+  await loanReviewDialog.getByLabel('Note', { exact: true }).fill('Revision 5 live rejection outcome');
+  await loanReviewDialog.getByRole('button', { name: 'Submit recommendation' }).click();
   await waitRow('SELECT id FROM loans WHERE id=? AND status="PENDING_APPROVAL"', [created.loanId], 'loan pending final authorization');
   const loanAuthorization = await waitEvent('LOAN_AUTHORIZATION', created.loanId);
   await ensureTemporaryHrScope(loanAuthorization.recipientUserId, employee.companyId);
@@ -329,11 +329,10 @@ try {
   await assertNoEvent('EXIT_AUTHORIZATION', created.exitId);
   await login(reviewer, 'test-hr@gmail.com');
   await goto(reviewer, '/ExitApprovals', 'Exit request approvals');
-  const exitCard = reviewer.getByText(`Employee #${employee.employeeId}`, { exact: true }).locator('..').locator('..');
-  await exitCard.getByRole('button', { name: 'View Details' }).click();
+  await reviewer.locator('tbody tr').filter({ hasText: `Employee #${employee.employeeId}` }).click();
   const exitReviewDialog = reviewer.getByRole('dialog');
   await exitReviewDialog.getByRole('tab', { name: 'Feedback' }).click();
-  await exitReviewDialog.getByPlaceholder('Provide reason for rejection...').fill('Revision 5 live rejection outcome');
+  await exitReviewDialog.getByLabel('Review comment').fill('Revision 5 live rejection outcome');
   await exitReviewDialog.getByRole('button', { name: 'Reject' }).click();
   await waitRow('SELECT id FROM exits WHERE id=? AND status="rejected"', [created.exitId], 'rejected exit');
   await waitEvent('EXIT_REJECTED', created.exitId, employee.userId);

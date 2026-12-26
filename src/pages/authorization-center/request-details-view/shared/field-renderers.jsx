@@ -1,32 +1,12 @@
-import { Badge } from '@/components/ui/badge';
-import { getStatusColor } from '@/pages/authorization-center/authorization-center.util';
-import { format } from 'date-fns';
+import { StatusBadge, formatCurrency, formatDate, formatDateTime } from '@/components/system';
 
 export const TYPE_RENDERERS = {
-  string: (v) => v ?? 'N/A',
+  string: (v) => (v === null || v === undefined || v === '' ? '—' : v),
   number: (v) => (v != null ? v : '—'),
-  currency: (v) => (v != null ? `₦${Number(v).toLocaleString()}` : '—'),
+  currency: (v) => formatCurrency(v),
   percentage: (v) => (v != null ? `${v}%` : '—'),
-  date: (v) => {
-    if (!v) return 'N/A';
-    try {
-      return format(new Date(v), 'dd-MMM-yyyy');
-    } catch {
-      return v;
-    }
-  },
-  timestamp: (v) => {
-    if (!v) return 'N/A';
-    try {
-      return format(new Date(v), 'yyyy-MM-dd HH:mm:ss');
-    } catch {
-      return v;
-    }
-  },
-  badge: (v) => (
-    <Badge variant="outline" className={getStatusColor(v)}>
-      {v ?? 'unknown'}
-    </Badge>
-  ),
+  date: (v) => formatDate(v),
+  timestamp: (v) => formatDateTime(v),
+  badge: (v) => <StatusBadge status={v} />,
   node: (v) => v,
 };

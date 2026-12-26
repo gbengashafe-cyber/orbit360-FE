@@ -16,6 +16,7 @@ export function FileField({
   accept,
   disabled = false,
   invalid,
+  describedBy,
   placeholder = 'No file selected',
   className,
 }) {
@@ -40,8 +41,12 @@ export function FileField({
         accept={accept}
         disabled={disabled}
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className="peer sr-only"
-        onChange={(event) => onChange?.(event.target.files?.[0] ?? null)}
+        onChange={(event) => {
+          onChange?.(event.target.files?.[0] ?? null);
+          event.target.value = ''; // lets a corrected file with the same name be chosen again
+        }}
       />
       <label
         htmlFor={inputId}

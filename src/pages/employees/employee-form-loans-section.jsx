@@ -1,52 +1,39 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { LoanUtil } from '@/components/cooperative/loan.utils';
+import { DataPanel, formatCurrency, formatDate } from '@/components/system';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { LoanUtil } from '../../components/cooperative/loan.utils';
-import { EmployeeUtil } from './employee.utils';
-import { formatDate } from '@/components/system';
 
-export const EmployeeLoans = ({ employeeLoans, totalAnnualLoanDeduction, totalMonthlyLoanDeduction }) => {
-  return (
-    <Card className="mt-6">
-      <CardHeader>
-        <CardTitle>Active loans and deductions</CardTitle>
-      </CardHeader>
-      <CardContent className="pt-6">
-        <div className="space-y-4">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-100">
-                <TableHead className="text-xs">Loan Type</TableHead>
-                <TableHead className="text-xs">Principal</TableHead>
-                <TableHead className="text-xs">Monthly Deduction</TableHead>
-                <TableHead className="text-xs">Start Date</TableHead>
-                <TableHead className="text-xs">End Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {employeeLoans.map((loan) => (
-                <TableRow key={loan.id}>
-                  <TableCell className="text-xs capitalize">{loan.loanType?.replace('_', ' ')}</TableCell>
-                  <TableCell className="text-xs">₦{EmployeeUtil.formatCurrency(loan.principalAmount)}</TableCell>
-                  <TableCell className="text-xs font-semibold text-red-600">
-                    ₦{EmployeeUtil.formatCurrency(LoanUtil.calculations(loan).monthlyDeduction)}
-                  </TableCell>
-                  <TableCell className="text-xs">{formatDate(loan.startDate)}</TableCell>
-                  <TableCell className="text-xs">{formatDate(loan.endDate)}</TableCell>
-                </TableRow>
-              ))}
-              <TableRow className="bg-red-100 font-bold">
-                <TableCell colSpan={2} className="text-sm">
-                  Total Monthly Loan Deduction
-                </TableCell>
-                <TableCell className="text-sm text-red-700">₦{EmployeeUtil.formatCurrency(totalMonthlyLoanDeduction)}</TableCell>
-                <TableCell colSpan={2} className="text-xs text-gray-600">
-                  Annual: ₦{EmployeeUtil.formatCurrency(totalAnnualLoanDeduction)}
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
-  );
-};
+export const EmployeeLoans = ({ employeeLoans, totalAnnualLoanDeduction, totalMonthlyLoanDeduction }) => (
+  <DataPanel title="Active loans and deductions" className="mt-6">
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Loan type</TableHead>
+          <TableHead className="text-right">Principal</TableHead>
+          <TableHead className="text-right">Monthly deduction</TableHead>
+          <TableHead>Start date</TableHead>
+          <TableHead>End date</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {employeeLoans.map((loan) => (
+          <TableRow key={loan.id}>
+            <TableCell>{loan.loanType?.name ?? '—'}</TableCell>
+            <TableCell className="text-right tabular-nums">{formatCurrency(loan.principalAmount)}</TableCell>
+            <TableCell className="text-right tabular-nums">
+              {formatCurrency(LoanUtil.calculations(loan).monthlyDeduction)}
+            </TableCell>
+            <TableCell className="whitespace-nowrap">{formatDate(loan.startDate)}</TableCell>
+            <TableCell className="whitespace-nowrap">{formatDate(loan.endDate)}</TableCell>
+          </TableRow>
+        ))}
+        <TableRow className="bg-gray-50 font-semibold">
+          <TableCell colSpan={2}>Total monthly loan deduction</TableCell>
+          <TableCell className="text-right tabular-nums">{formatCurrency(totalMonthlyLoanDeduction)}</TableCell>
+          <TableCell colSpan={2} className="tabular-nums">
+            Annual: {formatCurrency(totalAnnualLoanDeduction)}
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  </DataPanel>
+);

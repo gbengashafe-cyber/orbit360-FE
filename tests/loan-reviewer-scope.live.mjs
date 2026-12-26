@@ -174,12 +174,12 @@ try {
   await reviewerPage.goto(`${origin}/cooperative`);
   await reviewerPage.getByText('Cooperative / thrift and loans', { exact: false }).first().waitFor();
   const reviewRow = reviewerPage.locator('tbody tr').filter({ hasText: applicant.employeeName }).first();
-  await reviewRow.getByRole('button', { name: 'View' }).click();
+  await reviewRow.click();
   const reviewDialog = reviewerPage.getByRole('dialog');
   await reviewDialog.getByRole('combobox', { name: 'Recommendation' }).click();
   await reviewerPage.getByRole('option', { name: 'Approve', exact: false }).click();
-  await reviewDialog.getByLabel('Notes').fill(tag);
-  await reviewDialog.getByRole('button', { name: 'Submit' }).click();
+  await reviewDialog.getByLabel('Note', { exact: true }).fill(tag);
+  await reviewDialog.getByRole('button', { name: 'Submit recommendation' }).click();
   await waitRow('SELECT id FROM loans WHERE id=? AND status="PENDING_APPROVAL"', [created.loanId], 'HR-reviewed loan');
   await waitRow('SELECT id FROM notifications WHERE event_type="LOAN_AUTHORIZATION" AND entity_id=? AND recipient_user_id=?', [String(created.loanId), approver.userId], 'approver notification');
 
@@ -190,7 +190,7 @@ try {
   await reviewerPage.goto(`${origin}/authorization-center`);
   await reviewerPage.getByText('Authorization center', { exact: false }).first().waitFor();
   const approvalRow = reviewerPage.locator('tbody tr').filter({ hasText: applicant.employeeName.split(' ')[0] }).first();
-  await approvalRow.getByRole('button', { name: 'View' }).click();
+  await approvalRow.click();
   await reviewerPage.getByRole('dialog').getByRole('button', { name: 'Authorize' }).click();
   await waitRow('SELECT id FROM loans WHERE id=? AND status="PENDING_DISBURSEMENT"', [created.loanId], 'authorized loan');
   await waitRow('SELECT id FROM notifications WHERE event_type="LOAN_APPROVED" AND entity_id=? AND recipient_user_id=?', [String(created.loanId), applicant.userId], 'employee outcome notification');
