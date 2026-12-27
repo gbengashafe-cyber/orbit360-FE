@@ -285,7 +285,7 @@ On mobile, the sidebar is a closed-by-default drawer. The menu button opens it, 
 3. ✅ Initial employee and HR portal standardisation: employee dashboard, HR analytics dashboard, employee loan requests and HR cooperative loans now use the shared page-header/status/formatting patterns. Legacy Material gradients, page-local backgrounds, decorative title tiles and local loan status badges were removed from these views.
 4. ✅ Employees and leave management: employee directory, employee list statuses/dates, employee leave requests, embedded approver view and leave approvals now use the shared page header, status, empty-state, date-range and statistic-card patterns. Legacy gradients, page-local backgrounds and local leave status badge styles were removed without changing the existing workflows.
    Additional partial coverage: the employee training request page and authorization center use shared page headers and status badges; authorization details and complaint details also use shared status badges, preserving audience-specific complaint labels.
-5. Future work: ESLint guard (flags `bg-gradient-*`, raw hex colours, `shadow-lg/xl/2xl` and Tailwind palette colours in pages) and removal of dead files (`Login copy.jsx`, `RequestTraining_NEW.jsx`, `RequestTraining_UPDATED.jsx`).
+5. Future work: ESLint guard (flags `bg-gradient-*`, raw hex colours, `shadow-lg/xl/2xl` and Tailwind palette colours in pages) and removal of dead files (`Login copy.jsx` and `RequestTraining_NEW.jsx` await developer confirmation; see B6 in `PROJECT-TODO.md`).
 
 When you change a screen, bring it in line with this document in the same change, without mixing in logic changes.
 
